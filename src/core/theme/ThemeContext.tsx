@@ -42,7 +42,7 @@ export function applyThemeToDocument(theme: Theme): void {
   document.documentElement.classList.toggle('dark', theme === 'dark');
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
-    metaTheme.setAttribute('content', theme === 'dark' ? '#020617' : '#f1f5f9');
+    metaTheme.setAttribute('content', theme === 'dark' ? '#0B0C0E' : '#E8EAEE');
   }
 }
 

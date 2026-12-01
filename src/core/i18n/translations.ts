@@ -357,6 +357,21 @@ export interface TranslationDict {
   msgOpenNotesFailed: string;
   msgOverwriteFailed: string;
   msgEmptyPdfNamed: string;
+
+  // Design Refresh Phase 1: Master Bar & Standby
+  masterMenuBtn: string;
+  masterMenuAria: string;
+  openFileMenuBtn: string;
+  openFileTooltip: string;
+  settingsMenuBtn: string;
+  settingsMenuAria: string;
+  standbyLabel: string;
+  onAirLabel: string;
+  liveBadgeLabel: string;
+  cropModeLabel: string;
+  themeLabel: string;
+  languageLabel: string;
+  recentSectionMeta: string;
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
@@ -711,6 +726,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgOpenNotesFailed: 'Error: Failed to open notes file',
     msgOverwriteFailed: 'Error: Failed to overwrite file',
     msgEmptyPdfNamed: 'Error: Empty PDF file',
+
+    masterMenuBtn: 'Menu',
+    masterMenuAria: 'Source & layout menu',
+    openFileMenuBtn: 'Open',
+    openFileTooltip: 'Open slide file (.pdf / .typ)',
+    settingsMenuBtn: 'Settings',
+    settingsMenuAria: 'System settings',
+    standbyLabel: 'STANDBY',
+    onAirLabel: 'ON AIR',
+    liveBadgeLabel: 'LIVE',
+    cropModeLabel: 'Crop Mode',
+    themeLabel: 'Appearance',
+    languageLabel: 'Language',
+    recentSectionMeta: 'Local IndexedDB Cache',
   },
 
   ja: {
@@ -1064,5 +1093,19 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgOpenNotesFailed: 'エラー: ノートファイルを開けませんでした',
     msgOverwriteFailed: 'エラー: ファイルの上書き保存に失敗しました',
     msgEmptyPdfNamed: 'エラー: 空の PDF ファイル (0 bytes) です:',
+
+    masterMenuBtn: 'メニュー',
+    masterMenuAria: '入力・表示メニュー',
+    openFileMenuBtn: '開く',
+    openFileTooltip: 'スライドを開く (.pdf / .typ)',
+    settingsMenuBtn: '設定',
+    settingsMenuAria: 'システム設定',
+    standbyLabel: 'STANDBY',
+    onAirLabel: 'ON AIR',
+    liveBadgeLabel: 'LIVE',
+    cropModeLabel: '分割クロップ',
+    themeLabel: '外観テーマ',
+    languageLabel: '表示言語',
+    recentSectionMeta: 'ローカル履歴',
   },
 };

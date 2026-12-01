@@ -21,17 +21,18 @@ import {
   History,
   LayoutGrid,
   ListTree,
+  Menu,
   Minus,
   Moon,
   Paperclip,
   Pencil,
   PenTool,
   Plus,
-  Presentation,
   QrCode,
   Radio,
   RefreshCw,
   Save,
+  Settings,
   Shield,
   ShieldCheck,
   Snowflake,
@@ -234,6 +235,9 @@ export function PresenterConsole() {
   const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
   const sidecarFileInputRef = useRef<HTMLInputElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const masterMenuRef = useRef<HTMLDivElement | null>(null);
+  const openFileMenuRef = useRef<HTMLDivElement | null>(null);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const laserMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const laserPopoverRef = useRef<HTMLDivElement | null>(null);
   const readingTimeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -349,6 +353,9 @@ export function PresenterConsole() {
   const [activeModal, setActiveModal] = useState<PresenterModalKind>('none');
   const [helpInitialTab, setHelpInitialTab] = useState<HelpModalTab>('shortcuts');
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
+  const [masterMenuOpen, setMasterMenuOpen] = useState<boolean>(false);
+  const [openFileMenuOpen, setOpenFileMenuOpen] = useState<boolean>(false);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState<boolean>(false);
   const [paneSplitRatio, setPaneSplitRatio] = useState<number>(DEFAULT_PANE_SPLIT_RATIO);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const [readingTimeAnchor, setReadingTimeAnchor] = useState<{
@@ -381,6 +388,51 @@ export function PresenterConsole() {
       window.removeEventListener('keydown', handleEsc);
     };
   }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!masterMenuOpen && !openFileMenuOpen && !settingsMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (masterMenuOpen && masterMenuRef.current && !masterMenuRef.current.contains(target)) {
+        setMasterMenuOpen(false);
+      }
+      if (
+        openFileMenuOpen &&
+        openFileMenuRef.current &&
+        !openFileMenuRef.current.contains(target)
+      ) {
+        setOpenFileMenuOpen(false);
+      }
+      if (
+        settingsMenuOpen &&
+        settingsMenuRef.current &&
+        !settingsMenuRef.current.contains(target)
+      ) {
+        setSettingsMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMasterMenuOpen(false);
+        setOpenFileMenuOpen(false);
+        setSettingsMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      window.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [masterMenuOpen, openFileMenuOpen, settingsMenuOpen]);
+
+  useEffect(() => {
+    if (!infoMessage) return;
+    const timer = window.setTimeout(() => {
+      setInfoMessage(null);
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [infoMessage]);
 
   useEffect(() => {
     if (!laserMenuAnchor) return;
@@ -2455,7 +2507,10 @@ export function PresenterConsole() {
   };
 
   const iconBtnClass =
-    'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-100 text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-40 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white';
+    'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
+
+  const neutralBtnClass =
+    'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
   const renderOutlineNodes = (nodes: OutlineNode[], depth = 0) => {
     return nodes.map((node, idx) => (
@@ -2469,11 +2524,11 @@ export function PresenterConsole() {
             }
           }}
           style={{ paddingLeft: `${12 + depth * 16}px` }}
-          className="flex w-full items-center justify-between rounded py-1.5 pr-3 text-left text-sm text-slate-800 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
         >
           <span className="truncate">{node.title || t.untitledSection}</span>
           {node.pageNumber && (
-            <span className="ml-2 shrink-0 text-xs text-slate-500 dark:text-slate-400">
+            <span className="ml-2 shrink-0 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
               p.{node.pageNumber}
             </span>
           )}
@@ -2491,7 +2546,7 @@ export function PresenterConsole() {
         e.stopPropagation();
       }}
       onDrop={handleDrop}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100"
+      className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--tp-bg-canvas)] text-[var(--tp-text-primary)]"
     >
       {/* Hidden persistent file inputs for PDF & Sidecar uploads */}
       <input
@@ -2511,132 +2566,344 @@ export function PresenterConsole() {
         className="sr-only"
       />
 
-      {/* Top Toolbar: Fixed 2-Row Layout (Zero Height Drift Across JP/EN & Light/Dark) */}
+      {/* Master Bar: Single-Row 40px Broadcast Switcher Console */}
       <header
         role="toolbar"
         aria-label="Presenter controls"
-        className="flex shrink-0 flex-col border-b border-slate-200 bg-white text-xs text-slate-900 select-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+        className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 text-xs text-[var(--tp-text-primary)] select-none"
       >
-        {/* Row 1: Files, Monitors, Audience & Global Toggles */}
-        <div className="flex h-10 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto overflow-y-hidden border-b border-slate-200/80 px-2.5 [scrollbar-width:none] dark:border-slate-800/80 [&::-webkit-scrollbar]:hidden">
-          <div className="flex min-w-0 shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-            <span className="mr-1 text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-              {t.appTitle}
-            </span>
-
+        {/* Left: Input Menu, File Open & Live Watch Status */}
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap">
+          {/* Master Menu Dropdown (History, Crop, Sample, Watch PDF) */}
+          <div ref={masterMenuRef} className="relative">
             <button
               type="button"
+              data-testid="master-menu-button"
               data-coachmark-group="row1"
               data-coachmark-block="deck-files"
-              onClick={() => pdfFileInputRef.current?.click()}
-              title={t.openPdf}
-              aria-label={t.openPdf}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-100 px-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
+              aria-haspopup="menu"
+              aria-expanded={masterMenuOpen}
+              aria-label={t.masterMenuAria}
+              title={t.masterMenuAria}
+              onClick={() => {
+                setMasterMenuOpen((prev) => !prev);
+                setOpenFileMenuOpen(false);
+                setSettingsMenuOpen(false);
+              }}
+              className={neutralBtnClass}
             >
-              <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.openPdf}</span>
+              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t.masterMenuBtn}</span>
             </button>
 
-            {tauriMode && (
-              <button
-                type="button"
-                data-testid="open-typst-button"
-                data-coachmark-group="row1"
-                data-coachmark-block="deck-files"
-                onClick={() => void typstLive.pickAndStartWatch()}
-                title={t.openTypstBtn}
-                aria-label={t.openTypstBtn}
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-100 px-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
+            {masterMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t.masterMenuAria}
+                className="absolute top-full left-0 z-50 mt-px w-64 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
               >
-                <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.openTypstBtn}</span>
-              </button>
-            )}
+                {meta && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="close-deck-button"
+                    onClick={() => {
+                      setMasterMenuOpen(false);
+                      void handleCloseDeck();
+                    }}
+                    className="flex w-full items-center gap-2 border-b border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    <History className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                    <span>{t.recentDecksTooltip}</span>
+                  </button>
+                )}
 
-            {tauriMode &&
-              (typstLive.watchedPath ||
-                typstLive.buildStatus === 'error' ||
-                (typstLive.cliStatus && !typstLive.cliStatus.available)) && (
                 <button
                   type="button"
-                  data-testid="typst-status-badge"
-                  onClick={() => typstLive.setDrawerOpen(true)}
-                  className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-semibold transition ${
-                    typstLive.buildStatus === 'error' ||
-                    (typstLive.cliStatus && !typstLive.cliStatus.available)
-                      ? 'border-red-400 bg-red-600 text-white hover:bg-red-500'
-                      : typstLive.buildStatus === 'compiling'
-                        ? 'border-amber-400 bg-amber-500 text-white hover:bg-amber-400'
-                        : 'border-emerald-500 bg-emerald-600 text-white hover:bg-emerald-500'
-                  }`}
+                  role="menuitem"
+                  data-testid="menu-sample-button"
+                  onClick={() => {
+                    setMasterMenuOpen(false);
+                    void handleLoadSampleDeck();
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
                 >
-                  <span>
-                    {typstLive.buildStatus === 'error' ||
-                    (typstLive.cliStatus && !typstLive.cliStatus.available)
-                      ? t.typstStatusError
-                      : typstLive.buildStatus === 'compiling'
-                        ? t.typstStatusCompiling
-                        : t.typstStatusOk}
-                  </span>
+                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                  <span>{t.loadSampleDeck}</span>
                 </button>
-              )}
 
-            <button
-              type="button"
-              data-coachmark-group="row1"
-              data-coachmark-block="deck-files"
-              onClick={handleLoadSampleDeck}
-              title={t.loadSampleDeck}
-              aria-label={t.loadSampleDeck}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded bg-blue-600 px-2 text-xs font-medium text-white transition hover:bg-blue-500"
-            >
-              <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.sampleShortBtn}</span>
-            </button>
+                {fsAccessSupported && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="watch-pdf-button"
+                    aria-pressed={pdfWatchStatus.active}
+                    onClick={() => {
+                      setMasterMenuOpen(false);
+                      void handleToggleWatchPdf();
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Radio
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          pdfWatchStatus.active ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
+                    </span>
+                    {pdfWatchStatus.active && (
+                      <span className="font-mono text-[10px] font-semibold text-emerald-500">
+                        {t.liveBadgeLabel}
+                      </span>
+                    )}
+                  </button>
+                )}
 
-            {meta && (
-              <button
-                type="button"
-                data-testid="close-deck-button"
-                data-coachmark-group="row1"
-                data-coachmark-block="deck-files"
-                title={t.recentDecksTooltip}
-                aria-label={t.recentDecksTooltip}
-                onClick={() => void handleCloseDeck()}
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-100 px-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-              >
-                <History className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.recentDecksBtn}</span>
-              </button>
+                <div className="mt-1 border-t border-[var(--tp-border-hairline)] px-3 py-2">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
+                    {t.cropModeLabel}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <select
+                      aria-label="Crop mode"
+                      data-testid="crop-mode-select"
+                      title={t.cropSelectTooltip}
+                      value={cropMode}
+                      onChange={(e) => handleSelectCropMode(e.target.value as CropMode)}
+                      className="h-7 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)]"
+                    >
+                      <option value="full">{t.cropFull}</option>
+                      <option value="split-horizontal">{t.cropSplitHorizontal}</option>
+                      <option value="split-vertical">{t.cropSplitVertical}</option>
+                    </select>
+                    <button
+                      type="button"
+                      aria-label={t.swapHalves}
+                      title={t.swapHalves}
+                      disabled={cropMode === 'full'}
+                      onClick={handleToggleSwapSplit}
+                      className={iconBtnClass}
+                    >
+                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
+          </div>
 
-            {fsAccessSupported && (
+          {/* Open File (.pdf / .typ) */}
+          <div ref={openFileMenuRef} className="relative">
+            {tauriMode ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="open-file-button"
+                  data-coachmark-group="row1"
+                  data-coachmark-block="deck-files"
+                  aria-haspopup="menu"
+                  aria-expanded={openFileMenuOpen}
+                  title={t.openFileTooltip}
+                  aria-label={t.openFileTooltip}
+                  onClick={() => {
+                    setOpenFileMenuOpen((prev) => !prev);
+                    setMasterMenuOpen(false);
+                    setSettingsMenuOpen(false);
+                  }}
+                  className={neutralBtnClass}
+                >
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.openFileMenuBtn}</span>
+                  <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+                </button>
+                {openFileMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t.openFileTooltip}
+                    className="absolute top-full left-0 z-50 mt-px w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenFileMenuOpen(false);
+                        pdfFileInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                      <span>{t.openPdf}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="open-typst-button"
+                      onClick={() => {
+                        setOpenFileMenuOpen(false);
+                        void typstLive.pickAndStartWatch();
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                      <span>{t.openTypstBtn}</span>
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
               <button
                 type="button"
-                data-testid="watch-pdf-button"
+                data-testid="open-file-button"
                 data-coachmark-group="row1"
                 data-coachmark-block="deck-files"
-                aria-pressed={pdfWatchStatus.active}
-                title={
-                  pdfWatchStatus.active
-                    ? `${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`
-                    : t.watchPdfTooltip
-                }
-                aria-label={pdfWatchStatus.active ? t.stopWatch : t.watchPdf}
-                onClick={() => void handleToggleWatchPdf()}
-                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded border px-2 text-xs font-medium transition ${
-                  pdfWatchStatus.active
-                    ? 'border-amber-500 bg-amber-600 text-white hover:bg-amber-500'
-                    : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
-                }`}
+                onClick={() => pdfFileInputRef.current?.click()}
+                title={t.openPdf}
+                aria-label={t.openPdf}
+                className={neutralBtnClass}
               >
-                <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
+                <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.openFileMenuBtn}</span>
               </button>
             )}
           </div>
 
-          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap">
+          {/* Live Watch / Typst Status Indicator (Only when active or error) */}
+          {tauriMode &&
+            (typstLive.watchedPath ||
+              typstLive.buildStatus === 'error' ||
+              (typstLive.cliStatus && !typstLive.cliStatus.available)) && (
+              <button
+                type="button"
+                data-testid="typst-status-badge"
+                onClick={() => typstLive.setDrawerOpen(true)}
+                className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition ${
+                  typstLive.buildStatus === 'error' ||
+                  (typstLive.cliStatus && !typstLive.cliStatus.available)
+                    ? 'border-red-500/70 bg-red-500/15 text-red-600 hover:bg-red-500/20 dark:text-red-400'
+                    : typstLive.buildStatus === 'compiling'
+                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                      : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    typstLive.buildStatus === 'error' ||
+                    (typstLive.cliStatus && !typstLive.cliStatus.available)
+                      ? 'bg-red-500'
+                      : typstLive.buildStatus === 'compiling'
+                        ? 'bg-amber-500'
+                        : 'bg-emerald-500'
+                  }`}
+                />
+                <span>
+                  {typstLive.buildStatus === 'error' ||
+                  (typstLive.cliStatus && !typstLive.cliStatus.available)
+                    ? t.typstStatusError
+                    : typstLive.buildStatus === 'compiling'
+                      ? t.typstStatusCompiling
+                      : t.liveBadgeLabel}
+                </span>
+              </button>
+            )}
+
+          {!tauriMode && pdfWatchStatus.active && (
+            <button
+              type="button"
+              data-testid="live-watch-indicator"
+              title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
+              aria-label={t.stopWatch}
+              onClick={() => void handleToggleWatchPdf()}
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>{t.liveBadgeLabel}</span>
+            </button>
+          )}
+
+          {meta && (
+            <span
+              title={meta.fileName}
+              className="hidden max-w-[160px] truncate font-mono text-[11px] text-[var(--tp-text-muted)] xl:inline-block"
+            >
+              {meta.fileName}
+            </span>
+          )}
+        </div>
+
+        {/* Center: Slide Navigation & Numeric Counter (Hidden Controls in Standby) */}
+        <div className="flex shrink-0 items-center justify-center">
+          {meta ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                data-coachmark-group="row2"
+                data-coachmark-block="slide-nav"
+                disabled={currentPage <= 1}
+                aria-label={t.prevSlideTooltip}
+                title={t.prevSlideTooltip}
+                onClick={() => navigateToSlide(currentPage - 1)}
+                className={iconBtnClass}
+              >
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <div
+                data-testid="slide-counter"
+                data-coachmark-group="row2"
+                data-coachmark-block="slide-nav"
+                title={t.jumpInputTooltip}
+                className="flex h-7 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+              >
+                <input
+                  type="number"
+                  aria-label="Jump to slide"
+                  min={1}
+                  max={meta.numPages}
+                  value={jumpInputText}
+                  onChange={(e) => setJumpInputText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      commitSlideJump(jumpInputText);
+                      (e.currentTarget as HTMLInputElement).blur();
+                    }
+                  }}
+                  onBlur={() => commitSlideJump(jumpInputText)}
+                  className="w-9 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
+                />
+                <span className="text-[var(--tp-text-muted)]">/ {meta.numPages}</span>
+                <span className="sr-only">
+                  {currentPage} / {meta.numPages}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                data-coachmark-group="row2"
+                data-coachmark-block="slide-nav"
+                disabled={currentPage >= meta.numPages}
+                aria-label={t.nextSlideTooltip}
+                title={t.nextSlideTooltip}
+                onClick={() => navigateToSlide(currentPage + 1)}
+                className={iconBtnClass}
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[var(--tp-text-muted)] uppercase">
+              {t.standbyLabel}
+            </span>
+          )}
+        </div>
+
+        {/* Right: Coupled Output Routing UI + Utilities */}
+        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          {/* Coupled Display Routing Group: [DISPLAY ▾ | ↻ | ● Audience / ON AIR] */}
+          <div className="inline-flex h-7 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
             {(tauriMode || monitors.length > 0) && (
               <select
                 data-testid="monitor-select"
@@ -2649,7 +2916,7 @@ export function PresenterConsole() {
                   const raw = e.target.value;
                   setSelectedMonitorIndex(raw === '' ? undefined : Number.parseInt(raw, 10));
                 }}
-                className="h-7 w-[116px] truncate rounded border border-slate-300 bg-white px-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="h-full max-w-[116px] truncate bg-transparent px-2 text-xs text-[var(--tp-text-primary)] focus:outline-none"
               >
                 {monitors.length === 0 ? (
                   <option value="">{t.defaultDisplay}</option>
@@ -2672,9 +2939,9 @@ export function PresenterConsole() {
                 aria-label={t.refreshDisplaysAria}
                 title={t.refreshDisplaysAria}
                 onClick={() => void refreshMonitors()}
-                className={iconBtnClass}
+                className="inline-flex h-full w-7 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] transition hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
               </button>
             )}
 
@@ -2682,658 +2949,200 @@ export function PresenterConsole() {
               type="button"
               data-coachmark-group="row1"
               data-coachmark-block="audience-display"
-              title={t.launchAudienceWindow}
+              title={`${t.launchAudienceWindow} (${t.audienceStatusTooltip})`}
               aria-label={t.launchAudienceWindow}
               onClick={() => void handleLaunchAudienceWindow()}
-              className="inline-flex h-7 shrink-0 items-center gap-1 rounded bg-emerald-600 px-2 text-xs font-medium text-white transition hover:bg-emerald-500"
-            >
-              <Presentation className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.audienceShortBtn}</span>
-            </button>
-
-            <span
-              data-testid="audience-status"
-              data-coachmark-group="row1"
-              data-coachmark-block="audience-display"
-              title={t.audienceStatusTooltip}
-              className={`inline-flex h-7 w-[92px] shrink-0 items-center justify-center gap-1 rounded border px-1.5 text-[11px] font-medium ${
+              className={`inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition ${
+                tauriMode || monitors.length > 0 || webScreenDetailsSupported
+                  ? 'border-l border-[var(--tp-border-hairline)]'
+                  : ''
+              } ${
                 audienceConnected
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700/50 dark:bg-emerald-950 dark:text-emerald-300'
-                  : 'border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'
+                  ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                  : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
               }`}
             >
               <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  audienceConnected ? 'bg-emerald-500' : 'bg-slate-400 dark:bg-slate-500'
-                }`}
-              />
-              <span>{audienceConnected ? t.audienceConnected : t.audienceDisconnected}</span>
-            </span>
-
-            <button
-              type="button"
-              data-testid="qr-overlay-button"
-              data-coachmark-group="row1"
-              data-coachmark-block="audience-display"
-              aria-label={t.qrBtn}
-              title={t.qrBtn}
-              aria-pressed={qrOverlay.visible}
-              onClick={() => setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                qrOverlay.visible
-                  ? 'border-blue-500 bg-blue-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
-              }`}
-            >
-              <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              data-testid="audience-progress-toggle"
-              data-coachmark-group="row1"
-              data-coachmark-block="audience-display"
-              aria-label={t.progressBarToggle}
-              title={t.progressBarToggle}
-              aria-pressed={audienceProgressBar}
-              onClick={handleToggleAudienceProgressBar}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                audienceProgressBar
-                  ? 'border-emerald-500 bg-emerald-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
-              }`}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 14 14"
-                fill="none"
-                aria-hidden="true"
+                data-testid="audience-status"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold"
               >
-                <rect
-                  x="1.5"
-                  y="2.5"
-                  width="11"
-                  height="7.5"
-                  rx="1"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                  opacity="0.7"
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    audienceConnected ? 'bg-emerald-500' : 'bg-[var(--tp-text-muted)]/60'
+                  }`}
                 />
-                <rect x="1.5" y="11.5" width="11" height="1.5" rx="0.75" fill="currentColor" opacity="0.3" />
-                <rect x="1.5" y="11.5" width="7" height="1.5" rx="0.75" fill="currentColor" />
-              </svg>
-            </button>
-
-            <div
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
-            />
-
-            <button
-              type="button"
-              data-testid="theme-toggle"
-              data-coachmark-group="row1"
-              data-coachmark-block="app-settings"
-              aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
-              title={theme === 'dark' ? t.themeToLight : t.themeToDark}
-              onClick={toggleTheme}
-              className={iconBtnClass}
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="locale-toggle"
-              data-coachmark-group="row1"
-              data-coachmark-block="app-settings"
-              title={t.localeToggleTitle}
-              aria-label={t.localeToggleTitle}
-              onClick={toggleLocale}
-              className="inline-flex h-7 w-[52px] shrink-0 items-center justify-center rounded border border-slate-300 bg-slate-100 px-1 font-mono text-[11px] font-semibold text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <span className={locale === 'ja' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}>
-                JP
+                <span>{audienceConnected ? t.onAirLabel : t.audienceShortBtn}</span>
+                <span className="sr-only">
+                  {audienceConnected ? t.audienceConnected : t.audienceDisconnected}
+                </span>
               </span>
-              <span className="mx-0.5 text-slate-400 dark:text-slate-500">/</span>
-              <span className={locale === 'en' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}>
-                EN
-              </span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="ui-guide-overlay-toggle"
-              data-coachmark-group="row1"
-              data-coachmark-block="app-settings"
-              aria-label={t.uiGuideBtn}
-              title={t.uiGuideBtn}
-              aria-pressed={activeModal === 'ui-guide'}
-              onClick={() => setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                activeModal === 'ui-guide'
-                  ? 'border-sky-500 bg-sky-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
-              }`}
-            >
-              <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              data-coachmark-group="row1"
-              data-coachmark-block="app-settings"
-              aria-label={t.helpBtn}
-              title={t.helpBtn}
-              onClick={() => {
-                setHelpInitialTab('shortcuts');
-                setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
-              }}
-              className={iconBtnClass}
-            >
-              <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
-        </div>
 
-        {/* Row 2: Slide Navigation, Stage Controls, Annotation Tools & View Modals */}
-        <div className="flex h-9 flex-nowrap items-center justify-between gap-1.5 overflow-x-auto overflow-y-hidden px-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {/* Left: Slide navigation & counter */}
-          <div className="flex h-7 min-w-[124px] shrink-0 flex-nowrap items-center gap-1">
-            {meta && (
-              <>
-                <button
-                  type="button"
-                  data-coachmark-group="row2"
-                  data-coachmark-block="slide-nav"
-                  disabled={currentPage <= 1}
-                  aria-label={t.prevSlideTooltip}
-                  title={t.prevSlideTooltip}
-                  onClick={() => navigateToSlide(currentPage - 1)}
-                  className={iconBtnClass}
-                >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                </button>
-
-                <div
-                  data-testid="slide-counter"
-                  data-coachmark-group="row2"
-                  data-coachmark-block="slide-nav"
-                  title={t.jumpInputTooltip}
-                  className="flex h-7 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-xs text-slate-700 dark:border-slate-700/70 dark:bg-slate-950 dark:text-slate-200"
-                >
-                  <input
-                    type="number"
-                    aria-label="Jump to slide"
-                    min={1}
-                    max={meta.numPages}
-                    value={jumpInputText}
-                    onChange={(e) => setJumpInputText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        commitSlideJump(jumpInputText);
-                        (e.currentTarget as HTMLInputElement).blur();
-                      }
-                    }}
-                    onBlur={() => commitSlideJump(jumpInputText)}
-                    className="w-9 rounded border border-slate-300 bg-white px-1 py-0.5 text-center text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                  />
-                  <span>/ {meta.numPages}</span>
-                  <span className="sr-only">
-                    {currentPage} / {meta.numPages}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  data-coachmark-group="row2"
-                  data-coachmark-block="slide-nav"
-                  disabled={currentPage >= meta.numPages}
-                  aria-label={t.nextSlideTooltip}
-                  title={t.nextSlideTooltip}
-                  onClick={() => navigateToSlide(currentPage + 1)}
-                  className={iconBtnClass}
-                >
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </>
+          {/* Guard Toggle */}
+          <button
+            type="button"
+            data-testid="guard-toggle"
+            data-coachmark-group="row2"
+            data-coachmark-block="views-guard"
+            aria-label={t.guardBtn}
+            title={t.guardBtn}
+            aria-pressed={guardEnabled}
+            onClick={() => setGuardEnabled((prev) => !prev)}
+            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-xs font-medium transition ${
+              guardEnabled
+                ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+            }`}
+          >
+            {guardEnabled ? (
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-          </div>
+            <span className="hidden sm:inline">Guard</span>
+          </button>
 
-          {/* Center: Crop, Curtains & Pointer/Ink tools */}
-          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-            <select
-              aria-label="Crop mode"
-              data-testid="crop-mode-select"
-              data-coachmark-group="row2"
-              data-coachmark-block="split-crop"
-              title={t.cropSelectTooltip}
-              value={cropMode}
-              onChange={(e) => handleSelectCropMode(e.target.value as CropMode)}
-              className="h-7 w-[92px] rounded border border-slate-300 bg-white px-1.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            >
-              <option value="full">{t.cropFull}</option>
-              <option value="split-horizontal">{t.cropSplitHorizontal}</option>
-              <option value="split-vertical">{t.cropSplitVertical}</option>
-            </select>
+          {/* UI Guide Overlay (I) */}
+          <button
+            type="button"
+            data-testid="ui-guide-overlay-toggle"
+            data-coachmark-group="row1"
+            data-coachmark-block="app-settings"
+            aria-label={t.uiGuideBtn}
+            title={t.uiGuideBtn}
+            aria-pressed={activeModal === 'ui-guide'}
+            onClick={() => setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))}
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border font-mono text-xs font-semibold transition ${
+              activeModal === 'ui-guide'
+                ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
 
+          {/* Help Modal (?) */}
+          <button
+            type="button"
+            data-testid="help-button"
+            data-coachmark-group="row1"
+            data-coachmark-block="app-settings"
+            aria-label={t.helpBtn}
+            title={t.helpBtn}
+            onClick={() => {
+              setHelpInitialTab('shortcuts');
+              setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
+            }}
+            className={iconBtnClass}
+          >
+            <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          {/* System Settings Popover (Theme, Language, Audience Progress Bar, Typst) */}
+          <div ref={settingsMenuRef} className="relative">
             <button
               type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="split-crop"
-              aria-label={t.swapHalves}
-              title={t.swapHalves}
-              disabled={cropMode === 'full'}
-              onClick={handleToggleSwapSplit}
-              className={iconBtnClass}
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <div
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
-            />
-
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="stage-curtain"
-              aria-label={t.blackoutBtn}
-              title={t.blackoutBtn}
-              aria-pressed={curtainMode === 'black'}
-              onClick={() => handleToggleCurtain('black')}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                curtainMode === 'black'
-                  ? 'border-amber-500 bg-amber-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              <BlackoutScreenIcon />
-            </button>
-
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="stage-curtain"
-              aria-label={t.whiteoutBtn}
-              title={t.whiteoutBtn}
-              aria-pressed={curtainMode === 'white'}
-              onClick={() => handleToggleCurtain('white')}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                curtainMode === 'white'
-                  ? 'border-amber-500 bg-amber-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              <WhiteoutScreenIcon />
-            </button>
-
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="stage-curtain"
-              aria-label={t.freezeBtn}
-              title={t.freezeBtn}
-              aria-pressed={frozen}
-              onClick={handleToggleFreeze}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                frozen
-                  ? 'border-cyan-500 bg-cyan-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <div
-              aria-hidden="true"
-              className="mx-0.5 h-4 w-px shrink-0 bg-slate-200 dark:bg-slate-700"
-            />
-
-            <div className="flex h-7 shrink-0 items-center overflow-hidden rounded border border-slate-200 bg-slate-100 dark:border-slate-700/70 dark:bg-slate-800">
-              <button
-                type="button"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                aria-label={t.laserBtn}
-                title={t.laserBtn}
-                aria-pressed={pointerTool === 'laser'}
-                onClick={() => handleToggleTool('laser')}
-                className={`relative inline-flex h-full w-7 shrink-0 items-center justify-center transition ${
-                  pointerTool === 'laser'
-                    ? 'bg-red-600 text-white'
-                    : 'text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: laserColor }}
-                  className="absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-white/80 dark:ring-slate-900"
-                />
-              </button>
-              <button
-                ref={laserMenuBtnRef}
-                type="button"
-                data-testid="laser-color-menu-button"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                aria-label={t.laserColorMenuTooltip}
-                title={t.laserColorMenuTooltip}
-                aria-haspopup="menu"
-                aria-expanded={laserMenuAnchor !== null}
-                onClick={() => {
-                  if (laserMenuAnchor) {
-                    setLaserMenuAnchor(null);
-                    return;
-                  }
-                  const rect = laserMenuBtnRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    setLaserMenuAnchor({
-                      top: Math.round(rect.bottom + 4),
-                      left: Math.max(8, Math.round(rect.left - 32)),
-                    });
-                  }
-                }}
-                className="inline-flex h-full w-4 shrink-0 items-center justify-center border-l border-slate-200 text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
-              >
-                <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              data-testid="zoom-toggle-button"
-              data-coachmark-group="row2"
-              data-coachmark-block="pointer-ink"
-              aria-label={t.zoomBtn}
-              title={t.zoomBtn}
-              aria-pressed={zoomMode || isZoomed(zoomState)}
-              onClick={handleToggleZoomMode}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                zoomMode || isZoomed(zoomState)
-                  ? 'border-blue-500 bg-blue-600 text-white'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            {/* Pen Tool Group: Toggle + Swatches + Live Thickness Stepper */}
-            <div className="flex h-7 shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50/90 px-1 dark:border-slate-800 dark:bg-slate-950/60">
-              <button
-                type="button"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                aria-label={t.penBtn}
-                title={t.penBtn}
-                aria-pressed={pointerTool === 'pen'}
-                onClick={() => handleToggleTool('pen')}
-                className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded transition ${
-                  pointerTool === 'pen'
-                    ? 'bg-red-600 text-white'
-                    : 'text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                }`}
-              >
-                <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-
-              <div
-                role="group"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                title={t.inkColorsLabel}
-                aria-label="Ink colors"
-                className="flex items-center gap-1 px-0.5"
-              >
-                {PEN_COLOR_SWATCHES.map((swatch) => {
-                  const selected = penColor === swatch.hex;
-                  const isWhite = swatch.id === 'white';
-                  return (
-                    <button
-                      key={swatch.id}
-                      type="button"
-                      data-testid={`pen-color-${swatch.id}`}
-                      aria-label={`Ink color ${swatch.label}`}
-                      aria-pressed={selected}
-                      title={swatch.label}
-                      onClick={() => handleSelectPenColor(swatch.hex)}
-                      style={{ backgroundColor: swatch.hex }}
-                      className={`h-3.5 w-3.5 rounded-full border transition ${
-                        selected
-                          ? 'scale-110 border-slate-900 ring-2 ring-blue-500 dark:border-white dark:ring-blue-400'
-                          : isWhite
-                            ? 'border-slate-500 opacity-95 hover:opacity-100'
-                            : 'border-slate-500/60 opacity-85 hover:opacity-100 dark:border-slate-600'
-                      }`}
-                    />
-                  );
-                })}
-              </div>
-
-              <span className="h-4 w-px bg-slate-200 dark:bg-slate-800" aria-hidden="true" />
-
-              <div
-                role="group"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                title={t.penWidthLabel}
-                aria-label="Pen width"
-                className="flex h-5 shrink-0 items-center overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-800"
-              >
-                <button
-                  type="button"
-                  aria-label="Pen size -"
-                  title={t.penMinus}
-                  onClick={() => handleAdjustPenSize(-0.004)}
-                  className="inline-flex h-full w-5 items-center justify-center text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                </button>
-                <span
-                  aria-hidden="true"
-                  className="flex h-full w-4 items-center justify-center bg-slate-100 dark:bg-slate-900"
-                >
-                  <span
-                    style={{
-                      backgroundColor: penColor,
-                      width: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                      height: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                    }}
-                    className={`rounded-full ${
-                      penColor.toLowerCase() === '#ffffff' ? 'ring-1 ring-slate-500' : ''
-                    }`}
-                  />
-                </span>
-                <button
-                  type="button"
-                  aria-label="Pen size +"
-                  title={t.penPlus}
-                  onClick={() => handleAdjustPenSize(0.004)}
-                  className="inline-flex h-full w-5 items-center justify-center text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            {/* Spotlight Tool Group: Toggle + Radius Percentage Stepper */}
-            <div className="flex h-7 shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50/90 px-1 dark:border-slate-800 dark:bg-slate-950/60">
-              <button
-                type="button"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                aria-label={t.spotlightBtn}
-                title={t.spotlightBtn}
-                aria-pressed={pointerTool === 'spotlight'}
-                onClick={() => handleToggleTool('spotlight')}
-                className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded transition ${
-                  pointerTool === 'spotlight'
-                    ? 'bg-amber-600 text-white'
-                    : 'text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Focus className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-
-              <div
-                role="group"
-                data-coachmark-group="row2"
-                data-coachmark-block="pointer-ink"
-                title={t.spotlightSizeLabel}
-                aria-label="Spotlight radius"
-                className="flex h-5 shrink-0 items-center overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-800"
-              >
-                <button
-                  type="button"
-                  data-testid="spotlight-size-down"
-                  aria-label="Spotlight size -"
-                  title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
-                  onClick={() => handleAdjustSpotlightRadius(-0.04)}
-                  className="inline-flex h-full w-5 items-center justify-center text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                </button>
-                <span
-                  data-testid="spotlight-radius-readout"
-                  aria-hidden="true"
-                  className="inline-flex h-full min-w-[26px] items-center justify-center bg-slate-100 px-1 font-mono text-[10px] font-semibold text-slate-700 tabular-nums dark:bg-slate-900 dark:text-slate-300"
-                >
-                  {Math.round(spotlightRadius * 100)}%
-                </span>
-                <button
-                  type="button"
-                  data-testid="spotlight-size-up"
-                  aria-label="Spotlight size +"
-                  title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
-                  onClick={() => handleAdjustSpotlightRadius(0.04)}
-                  className="inline-flex h-full w-5 items-center justify-center text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="ink-actions"
-              aria-label={t.undoBtn}
-              title={t.undoBtn}
-              onClick={handleUndoStroke}
-              className={iconBtnClass}
-            >
-              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="ink-actions"
-              aria-label={t.clearInkBtn}
-              title={t.clearInkBtn}
-              onClick={handleClearInk}
-              className={iconBtnClass}
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              data-testid="toggle-ink-visibility"
-              data-coachmark-group="row2"
-              data-coachmark-block="ink-actions"
-              aria-label={t.inkBtn}
-              title={t.inkBtn}
-              aria-pressed={inkVisible}
-              onClick={handleToggleInkVisibility}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                inkVisible
-                  ? 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-                  : 'border-purple-500 bg-purple-600 text-white hover:bg-purple-500'
-              }`}
-            >
-              {inkVisible ? (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </button>
-          </div>
-
-          {/* Right: Guard, Rehearsal Stats, Grid & Outline */}
-          <div className="flex shrink-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-            <button
-              type="button"
-              data-testid="guard-toggle"
-              data-coachmark-group="row2"
-              data-coachmark-block="views-guard"
-              aria-label={t.guardBtn}
-              title={t.guardBtn}
-              aria-pressed={guardEnabled}
-              onClick={() => setGuardEnabled((prev) => !prev)}
-              className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border transition ${
-                guardEnabled
-                  ? 'border-emerald-500 bg-emerald-600 text-white hover:bg-emerald-500'
-                  : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
-              }`}
-            >
-              {guardEnabled ? (
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              data-testid="open-stats-button"
-              data-coachmark-group="row2"
-              data-coachmark-block="views-guard"
-              aria-label={t.statsBtn}
-              title={t.statsBtn}
-              disabled={!meta}
+              data-testid="settings-menu-button"
+              data-coachmark-group="row1"
+              data-coachmark-block="app-settings"
+              aria-haspopup="menu"
+              aria-expanded={settingsMenuOpen}
+              aria-label={t.settingsMenuAria}
+              title={t.settingsMenuAria}
               onClick={() => {
-                if (!meta) return;
-                setNowTick(Date.now());
-                setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
+                setSettingsMenuOpen((prev) => !prev);
+                setMasterMenuOpen(false);
+                setOpenFileMenuOpen(false);
               }}
               className={iconBtnClass}
             >
-              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
 
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="views-guard"
-              aria-label={t.gridAria}
-              title={t.gridBtn}
-              onClick={() => setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))}
-              className={iconBtnClass}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            {settingsMenuOpen && (
+              <div
+                role="menu"
+                aria-label={t.settingsMenuAria}
+                className="absolute top-full right-0 z-50 mt-px w-60 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="theme-toggle"
+                  aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
+                  onClick={toggleTheme}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <span className="flex items-center gap-2">
+                    {theme === 'dark' ? (
+                      <Sun className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                    )}
+                    <span>{t.themeLabel}</span>
+                  </span>
+                  <span className="font-mono text-[11px] uppercase text-[var(--tp-text-muted)]">
+                    {theme}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              data-coachmark-group="row2"
-              data-coachmark-block="views-guard"
-              aria-label={t.outlineBtn}
-              title={t.outlineBtn}
-              onClick={() => setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))}
-              className={iconBtnClass}
-            >
-              <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="locale-toggle"
+                  aria-label={t.localeToggleTitle}
+                  onClick={toggleLocale}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <span>{t.languageLabel}</span>
+                  <span className="font-mono text-[11px] font-semibold">
+                    <span className={locale === 'ja' ? 'text-[var(--tp-text-primary)]' : 'text-[var(--tp-text-muted)]'}>
+                      JP
+                    </span>
+                    <span className="mx-1 text-[var(--tp-text-muted)]">/</span>
+                    <span className={locale === 'en' ? 'text-[var(--tp-text-primary)]' : 'text-[var(--tp-text-muted)]'}>
+                      EN
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  data-testid="audience-progress-toggle"
+                  aria-label={t.progressBarToggle}
+                  aria-checked={audienceProgressBar}
+                  onClick={handleToggleAudienceProgressBar}
+                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <span className="truncate">{t.progressBarToggle}</span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold uppercase ${
+                      audienceProgressBar ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
+                    }`}
+                  >
+                    {audienceProgressBar ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                {tauriMode && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSettingsMenuOpen(false);
+                      typstLive.setDrawerOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                    <span>{t.typstDrawerTitle}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -3362,7 +3171,7 @@ export function PresenterConsole() {
         />
       )}
 
-      {/* Fixed Laser Color Popover (positioned outside Row 2 overflow-y-hidden) */}
+      {/* Fixed Laser Color Popover */}
       {laserMenuAnchor && (
         <div
           ref={laserPopoverRef}
@@ -3370,7 +3179,7 @@ export function PresenterConsole() {
           data-testid="laser-color-popover"
           aria-label={t.laserColorMenuTooltip}
           style={{ top: `${laserMenuAnchor.top}px`, left: `${laserMenuAnchor.left}px` }}
-          className="fixed z-50 flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+          className="fixed z-50 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
         >
           {LASER_COLOR_SWATCHES.map((swatch) => {
             const selected = laserColor.toLowerCase() === swatch.hex.toLowerCase();
@@ -3390,10 +3199,10 @@ export function PresenterConsole() {
                 aria-label={label}
                 title={label}
                 onClick={() => handleSelectLaserColor(swatch.hex)}
-                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium transition ${
+                className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium transition ${
                   selected
-                    ? 'bg-slate-200 text-slate-900 ring-1 ring-blue-500 dark:bg-slate-700 dark:text-white'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70'
+                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-hover)] text-[var(--tp-text-primary)]'
+                    : 'border-transparent text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
                 }`}
               >
                 <span
@@ -3408,243 +3217,254 @@ export function PresenterConsole() {
         </div>
       )}
 
-      {/* Error banner */}
-      {errorMessage && (
-        <div
-          role="alert"
-          data-testid="error-banner"
-          className="flex items-center justify-between border-b border-red-300 bg-red-50 px-4 py-2 text-xs text-red-800 dark:border-red-800 dark:bg-red-950/90 dark:text-red-200"
-        >
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => setErrorMessage(null)}
-            className="ml-4 rounded bg-red-200 px-2 py-0.5 text-red-900 hover:bg-red-300 dark:bg-red-900 dark:text-red-100 dark:hover:bg-red-800"
-          >
-            {t.dismiss}
-          </button>
-        </div>
-      )}
-
-      {/* Info banner */}
-      {infoMessage && (
-        <div
-          role="status"
-          data-testid="info-banner"
-          className="flex items-center justify-between border-b border-blue-300 bg-blue-50 px-4 py-2 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/90 dark:text-blue-200"
-        >
-          <span>{infoMessage}</span>
-          <button
-            type="button"
-            onClick={() => setInfoMessage(null)}
-            className="ml-4 rounded bg-blue-200 px-2 py-0.5 text-blue-900 hover:bg-blue-300 dark:bg-blue-900 dark:text-blue-100 dark:hover:bg-blue-800"
-          >
-            {t.dismiss}
-          </button>
-        </div>
-      )}
-
-      {/* Popup-Blocked fallback banner */}
-      {popupBlockedUrl && (
-        <div
-          role="alert"
-          data-testid="popup-blocked-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-100"
-        >
-          <span>
-            {t.popupBlockedPrefix}{' '}
-            <code className="rounded bg-amber-200/70 px-1.5 py-0.5 font-mono dark:bg-black/40">
-              {popupBlockedUrl}
-            </code>
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard?.writeText(popupBlockedUrl).catch(() => {});
-              }}
-              className="rounded bg-amber-600 px-2.5 py-1 font-medium text-white hover:bg-amber-500"
-            >
-              {t.copyUrl}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPopupBlockedUrl(null)}
-              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-100 dark:border-transparent dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              {t.dismiss}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Touying Split-Page Auto-Detection Banner */}
-      {showSplitSuggestionBanner && (
-        <div
-          role="alert"
-          data-testid="split-banner"
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-300 bg-indigo-50 px-4 py-2 text-xs text-indigo-900 dark:border-indigo-700 dark:bg-indigo-950/90 dark:text-indigo-100"
-        >
-          <span>{t.splitDetectedMessage}</span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleSelectCropMode('split-horizontal')}
-              className="rounded bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"
-            >
-              {t.applySplitLR}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSplitBannerDismissed(true);
-                if (meta) {
-                  void storageService.updateDeckState(meta.deckId, {
-                    splitBannerDismissed: true,
-                  });
-                }
-              }}
-              className="rounded border border-slate-300 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-100 dark:border-transparent dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              {t.dismiss}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Content Area: Onboarding vs Active Presenter Workspace */}
-      {!meta ? (
-        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6">
-          <div
-            data-testid="pdf-dropzone"
-            aria-label="Drop PDF file here"
-            onClick={() => pdfFileInputRef.current?.click()}
-            className="flex w-full max-w-2xl cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white/90 p-8 text-center shadow-sm transition hover:border-blue-500 hover:bg-white dark:border-slate-700 dark:bg-slate-900/60 dark:shadow-none dark:hover:bg-slate-900"
-          >
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {t.onboardingDropTitle}
-            </h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              {t.onboardingDropDesc}
-            </p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {t.onboardingSupports}
-            </p>
+      {/* Non-intrusive Floating Notifications (Zero Layout Push) */}
+      {(errorMessage || infoMessage || popupBlockedUrl || showSplitSuggestionBanner) && (
+        <div className="pointer-events-none fixed right-3 bottom-3 z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5">
+          {errorMessage && (
             <div
-              className="mt-5 flex flex-wrap items-center justify-center gap-3"
-              onClick={(e) => e.stopPropagation()}
+              role="alert"
+              data-testid="error-banner"
+              className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-red-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
             >
+              <span className="min-w-0 break-words text-red-600 dark:text-red-400">{errorMessage}</span>
               <button
                 type="button"
-                onClick={() => pdfFileInputRef.current?.click()}
-                className="rounded-lg border border-slate-300 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+                aria-label={t.dismiss}
+                onClick={() => setErrorMessage(null)}
+                className="inline-flex h-5 shrink-0 items-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
               >
-                {t.choosePdfFile}
-              </button>
-              <button
-                type="button"
-                onClick={handleLoadSampleDeck}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
-              >
-                {t.loadSampleDeck}
-              </button>
-              <button
-                type="button"
-                data-testid="onboarding-quick-guide-button"
-                onClick={() => {
-                  setHelpInitialTab('quickstart');
-                  setActiveModal('help');
-                }}
-                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                {t.quickGuideBtn}
+                {t.dismiss}
               </button>
             </div>
-          </div>
-
-          {/* 3-Step Quick Start Strip */}
-          <section
-            data-testid="onboarding-quickstart"
-            aria-label={t.quickStartHeading}
-            className="mt-4 w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:shadow-none"
-          >
-            <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              {t.quickStartHeading}
-            </h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {t.quickStartStep1Title}
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                  {t.quickStartStep1Desc}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {t.quickStartStep2Title}
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                  {t.quickStartStep2Desc}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {t.quickStartStep3Title}
-                </div>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
-                  {t.quickStartStep3Desc}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {recentDecks.length > 0 && (
-            <section
-              data-testid="recent-decks-section"
-              aria-label="Recent decks"
-              className="mt-4 w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80 dark:shadow-none"
-            >
-              <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                {t.recentDecksTitle}
-              </h2>
-              <ul className="space-y-2">
-                {recentDecks.map((deck) => (
-                  <li
-                    key={deck.deckId}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-950/70"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium text-slate-900 dark:text-slate-100">
-                        {deck.fileName}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                        {new Date(deck.lastOpenedAt).toLocaleString()}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid={`open-recent-${deck.deckId}`}
-                        onClick={() => void handleOpenRecentDeck(deck.deckId)}
-                        className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500"
-                      >
-                        {t.openRecent}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid={`delete-recent-${deck.deckId}`}
-                        onClick={() => void handleDeleteRecentDeck(deck.deckId)}
-                        className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-transparent dark:bg-slate-800 dark:text-red-300 dark:hover:bg-red-900/60"
-                      >
-                        {t.deleteRecent}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
+
+          {infoMessage && (
+            <div
+              role="status"
+              data-testid="info-banner"
+              className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-emerald-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+            >
+              <span className="min-w-0 break-words">{infoMessage}</span>
+              <button
+                type="button"
+                aria-label={t.dismiss}
+                onClick={() => setInfoMessage(null)}
+                className="inline-flex h-5 shrink-0 items-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
+              >
+                {t.dismiss}
+              </button>
+            </div>
+          )}
+
+          {popupBlockedUrl && (
+            <div
+              role="alert"
+              data-testid="popup-blocked-banner"
+              className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+            >
+              <div className="break-all">
+                {t.popupBlockedPrefix}{' '}
+                <code className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 font-mono text-[11px]">
+                  {popupBlockedUrl}
+                </code>
+              </div>
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(popupBlockedUrl).catch(() => {});
+                  }}
+                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                >
+                  {t.copyUrl}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPopupBlockedUrl(null)}
+                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
+                >
+                  {t.dismiss}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {showSplitSuggestionBanner && (
+            <div
+              role="alert"
+              data-testid="split-banner"
+              className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+            >
+              <span>{t.splitDetectedMessage}</span>
+              <div className="flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCropMode('split-horizontal')}
+                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                >
+                  {t.applySplitLR}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitBannerDismissed(true);
+                    if (meta) {
+                      void storageService.updateDeckState(meta.deckId, {
+                        splitBannerDismissed: true,
+                      });
+                    }
+                  }}
+                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
+                >
+                  {t.dismiss}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Main Content Area: Standby vs Active 1px-Tiled Workspace */}
+      {!meta ? (
+        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--tp-bg-canvas)] p-4">
+          <div className="w-full max-w-2xl border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]">
+            {/* Section 1: File Drop & Source Selection */}
+            <div
+              data-testid="pdf-dropzone"
+              aria-label="Drop PDF file here"
+              onClick={() => pdfFileInputRef.current?.click()}
+              className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)]/40"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h1 className="text-lg font-semibold tracking-tight text-[var(--tp-text-primary)]">
+                  {t.onboardingDropTitle}
+                </h1>
+                <span className="font-mono text-[10px] tracking-widest text-[var(--tp-text-muted)] uppercase">
+                  {t.standbyLabel}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-[var(--tp-text-muted)]">
+                {t.onboardingDropDesc}
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-[var(--tp-text-muted)]">
+                {t.onboardingSupports}
+              </p>
+
+              <div
+                className="mt-5 flex flex-wrap items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  onClick={() => pdfFileInputRef.current?.click()}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.choosePdfFile}</span>
+                </button>
+
+                {tauriMode && (
+                  <button
+                    type="button"
+                    data-testid="standby-open-typst-button"
+                    onClick={() => void typstLive.pickAndStartWatch()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.openTypstBtn}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleLoadSampleDeck}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.loadSampleDeck}</span>
+                </button>
+
+                {fsAccessSupported && (
+                  <button
+                    type="button"
+                    data-testid="watch-pdf-button"
+                    aria-pressed={pdfWatchStatus.active}
+                    onClick={() => void handleToggleWatchPdf()}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-3 text-xs font-medium transition ${
+                      pdfWatchStatus.active
+                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                    }`}
+                  >
+                    <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="onboarding-quick-guide-button"
+                  onClick={() => {
+                    setHelpInitialTab('quickstart');
+                    setActiveModal('help');
+                  }}
+                  className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 text-xs text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+                >
+                  <CircleHelp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{t.quickGuideBtn}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Section 2: Dense Recent Decks Table */}
+            {recentDecks.length > 0 && (
+              <section
+                data-testid="recent-decks-section"
+                aria-label="Recent decks"
+                className="border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
+              >
+                <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-4 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--tp-text-muted)] uppercase">
+                  <span>{t.recentDecksTitle}</span>
+                  <span className="font-mono">{t.recentSectionMeta}</span>
+                </div>
+                <ul className="divide-y divide-[var(--tp-border-hairline)]">
+                  {recentDecks.map((deck) => (
+                    <li
+                      key={deck.deckId}
+                      className="flex items-center justify-between gap-3 px-4 py-2 text-xs transition hover:bg-[var(--tp-bg-hover)]/50"
+                    >
+                      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
+                        <span className="truncate font-medium text-[var(--tp-text-primary)]">
+                          {deck.fileName}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
+                          {new Date(deck.lastOpenedAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          data-testid={`open-recent-${deck.deckId}`}
+                          onClick={() => void handleOpenRecentDeck(deck.deckId)}
+                          className="h-6 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          {t.openRecent}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`delete-recent-${deck.deckId}`}
+                          onClick={() => void handleDeleteRecentDeck(deck.deckId)}
+                          className="h-6 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-500"
+                        >
+                          {t.deleteRecent}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
         </div>
       ) : (
         (() => {
@@ -3659,779 +3479,1183 @@ export function PresenterConsole() {
                   '--presenter-right-fr': rightFr,
                 } as React.CSSProperties
               }
-              className="presenter-split-layout flex-1 overflow-y-auto p-3 lg:overflow-hidden"
+              className="presenter-split-layout flex-1 overflow-y-auto bg-[var(--tp-bg-canvas)] lg:overflow-hidden"
             >
-              {/* Left / Center: Current Slide Stage */}
+              {/* Left / Center: Current Slide Stage + Phase 1 Provisional Stage Dock */}
               <div
                 data-testid="pane-left"
-                className="relative flex min-h-[260px] min-w-0 flex-col overflow-hidden rounded-lg border border-slate-200 bg-slate-200/70 p-2 shadow-sm lg:min-h-0 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
+                className="flex min-h-[280px] min-w-0 flex-col overflow-hidden bg-[var(--tp-bg-canvas)] lg:min-h-0"
               >
-            {qrOverlay.visible && (
-              <div
-                data-testid="presenter-qr-active-badge"
-                className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-full border border-blue-400/60 bg-slate-900/90 px-2.5 py-1 text-[11px] font-medium text-blue-100 shadow-md"
-              >
-                <QrCode className="h-3 w-3 text-blue-400" aria-hidden="true" />
-                <span>{t.qrActiveBadge}</span>
-                <button
-                  type="button"
-                  onClick={handleToggleQrOnAudience}
-                  className="ml-1 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-200 hover:bg-slate-700"
-                >
-                  {t.dismiss}
-                </button>
-              </div>
-            )}
-
-            {(zoomMode || isZoomed(zoomState)) && (
-              <div
-                data-testid="zoom-hud"
-                className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/90 px-2 py-1 text-[11px] text-slate-100 shadow-md"
-              >
-                <span className="font-mono font-semibold tabular-nums">
-                  {zoomState.scale.toFixed(1)}x
-                </span>
-                <button
-                  type="button"
-                  aria-label={t.zoomOutBtn}
-                  title={t.zoomOutBtn}
-                  onClick={() =>
-                    handleZoomChange(zoomAtPoint(zoomState, zoomState.scale / 1.25, 0.5, 0.5))
-                  }
-                  className="rounded bg-slate-800 px-1.5 py-0.5 hover:bg-slate-700"
-                >
-                  -
-                </button>
-                <button
-                  type="button"
-                  aria-label={t.zoomInBtn}
-                  title={t.zoomInBtn}
-                  onClick={() =>
-                    handleZoomChange(zoomAtPoint(zoomState, zoomState.scale * 1.25, 0.5, 0.5))
-                  }
-                  className="rounded bg-slate-800 px-1.5 py-0.5 hover:bg-slate-700"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  data-testid="zoom-reset-button"
-                  onClick={handleResetZoom}
-                  className="rounded bg-blue-600 px-1.5 py-0.5 font-medium text-white hover:bg-blue-500"
-                >
-                  {t.zoomResetBtn}
-                </button>
-              </div>
-            )}
-
-            <SlideStage
-              engine={engineRef.current}
-              deckId={meta.deckId}
-              pageNumber={currentPage}
-              cropRegion={slideRegion}
-              canvasTestId="presenter-slide-canvas"
-              stageTestId="presenter-stage"
-              interactive={true}
-              showLinks={true}
-              pointerTool={pointerTool}
-              penColor={penColor}
-              penWidth={penWidth}
-              laserColor={laserColor}
-              laserPoint={laserPoint}
-              spotlightPoint={spotlightPoint}
-              spotlightRadius={spotlightRadius}
-              strokes={strokesByPage[currentPage] ?? []}
-              inkVisible={inkVisible}
-              curtainMode={curtainMode}
-              isAudience={false}
-              zoomState={zoomState}
-              zoomMode={zoomMode}
-              onZoomChange={handleZoomChange}
-              onNavigatePage={navigateToSlide}
-              onSwipeNext={() => {
-                if (currentPage < meta.numPages) navigateToSlide(currentPage + 1);
-              }}
-              onSwipePrev={() => {
-                if (currentPage > 1) navigateToSlide(currentPage - 1);
-              }}
-              onLaserMove={(pt) => {
-                setLaserPoint(pt);
-                syncBridgeRef.current?.post({
-                  type: 'LASER_MOVE',
-                  active: pt !== null,
-                  point: pt,
-                  color: laserColor,
-                });
-              }}
-              onSpotlightMove={(pt) => {
-                setSpotlightPoint(pt);
-                syncBridgeRef.current?.post({
-                  type: 'SPOTLIGHT_MOVE',
-                  active: pt !== null,
-                  point: pt,
-                  radius: spotlightRadius,
-                });
-              }}
-              onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
-              onHoverPointChange={(pt) => {
-                lastStageHoverRef.current = pt;
-              }}
-              onStrokeLiveUpdate={handleStrokeLiveUpdate}
-              onStrokeCommit={handleStrokeCommit}
-            />
-          </div>
-
-          {/* Draggable Horizontal Pane Divider */}
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t.paneSplitHandleAria}
-            aria-valuemin={Math.round(MIN_PANE_SPLIT_RATIO * 100)}
-            aria-valuemax={Math.round(MAX_PANE_SPLIT_RATIO * 100)}
-            aria-valuenow={leftPercent}
-            title={t.paneSplitHandleTitle}
-            tabIndex={0}
-            data-testid="pane-split-handle"
-            data-split-ratio={paneSplitRatio.toFixed(2)}
-            onPointerDown={handleSplitPointerDown}
-            onDoubleClick={handleSplitDoubleClick}
-            onKeyDown={handleSplitKeyDown}
-            className={`group hidden cursor-col-resize select-none items-center justify-center focus:outline-none lg:flex ${
-              isDraggingSplit ? 'bg-blue-500/15' : ''
-            }`}
-          >
-            <div
-              className={`h-14 w-1 rounded-full transition-colors ${
-                isDraggingSplit
-                  ? 'bg-blue-500'
-                  : 'bg-slate-300 group-hover:bg-blue-400 group-focus-visible:bg-blue-500 dark:bg-slate-700 dark:group-hover:bg-blue-400'
-              }`}
-            />
-          </div>
-
-          {/* Right Column: Next Preview + Timer + Speaker Notes */}
-          <div data-testid="pane-right" className="flex min-w-0 flex-col gap-3 lg:overflow-hidden">
-            {/* Top row of right column: Next Slide Preview & Timer Panel */}
-            <div className="grid grid-cols-12 gap-2.5">
-              {/* Next Slide Preview */}
-              <section
-                aria-label="Next slide panel"
-                className="col-span-5 flex flex-col rounded-lg border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
-              >
-                <div className="mb-1.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold uppercase tracking-wider">{t.nextSlide}</span>
-                  <span>
-                    {currentPage < meta.numPages
-                      ? `${t.slideLabel} ${currentPage + 1}`
-                      : t.finalSlide}
-                  </span>
-                </div>
-                <div className="flex h-32 items-center justify-center overflow-hidden rounded border border-slate-200/80 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-950">
-                  {currentPage < meta.numPages ? (
-                    <ThumbnailCanvas
-                      engine={engineRef.current}
-                      deckId={meta.deckId}
-                      pageNumber={currentPage + 1}
-                      cropRegion={slideRegion}
-                      targetWidth={260}
-                      targetHeight={120}
-                      testId="next-slide-canvas"
-                      ariaLabel="Next slide preview"
-                      onClick={() => navigateToSlide(currentPage + 1)}
-                    />
-                  ) : (
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden p-2">
+                  {qrOverlay.visible && (
                     <div
-                      data-testid="end-of-presentation"
-                      className="text-center text-xs font-medium text-slate-500 dark:text-slate-400"
+                      data-testid="presenter-qr-active-badge"
+                      className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)]"
                     >
-                      {t.endOfPresentation}
+                      <QrCode className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                      <span>{t.qrActiveBadge}</span>
+                      <button
+                        type="button"
+                        onClick={handleToggleQrOnAudience}
+                        className="ml-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[10px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
+                      >
+                        {t.dismiss}
+                      </button>
                     </div>
                   )}
-                </div>
-              </section>
 
-              {/* Timer & Pacing Panel */}
-              <section
-                data-testid="timer-panel"
-                aria-label="Timer panel"
-                className="col-span-7 flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-2.5 text-xs shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {t.clock}{' '}
-                    <span
-                      data-testid="wall-clock"
-                      className="font-mono text-slate-800 dark:text-slate-200"
-                    >
-                      {formatWallClock(nowTick)}
-                    </span>{' '}
-                  </div>
-
-                  <div
-                    data-testid="pacing-badge"
-                    data-pacing={timerSnapshot.pacingStatus}
-                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                      timerSnapshot.pacingStatus === 'overtime'
-                        ? 'border border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300'
-                        : timerSnapshot.pacingStatus === 'warning'
-                          ? 'border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                          : timerSnapshot.pacingStatus === 'ahead'
-                            ? 'border border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                            : 'border border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                    }`}
-                  >
-                    {timerSnapshot.pacingStatus === 'overtime'
-                      ? t.pacingOvertime
-                      : timerSnapshot.pacingStatus === 'warning'
-                        ? t.pacingWarning
-                        : timerSnapshot.pacingStatus === 'ahead'
-                          ? t.pacingAhead
-                          : t.pacingOnTrack}
-                  </div>
-                </div>
-
-                {/* Elapsed & Countdown */}
-                <div className="my-1.5 grid grid-cols-2 gap-1.5">
-                  <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1 dark:border-transparent dark:bg-slate-950">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {t.elapsed}
-                    </div>
+                  {(zoomMode || isZoomed(zoomState)) && (
                     <div
-                      data-testid="elapsed-timer"
-                      aria-label="Elapsed time"
-                      className="font-mono text-base font-bold text-slate-900 dark:text-slate-100"
+                      data-testid="zoom-hud"
+                      className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-primary)]"
                     >
-                      {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+                      <span className="font-mono font-semibold tabular-nums">
+                        {zoomState.scale.toFixed(1)}x
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={t.zoomOutBtn}
+                        title={t.zoomOutBtn}
+                        onClick={() =>
+                          handleZoomChange(zoomAtPoint(zoomState, zoomState.scale / 1.25, 0.5, 0.5))
+                        }
+                        className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t.zoomInBtn}
+                        title={t.zoomInBtn}
+                        onClick={() =>
+                          handleZoomChange(zoomAtPoint(zoomState, zoomState.scale * 1.25, 0.5, 0.5))
+                        }
+                        className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="zoom-reset-button"
+                        onClick={handleResetZoom}
+                        className="rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-hover)] px-1.5 py-0.5 font-medium text-[var(--tp-text-primary)]"
+                      >
+                        {t.zoomResetBtn}
+                      </button>
                     </div>
-                  </div>
+                  )}
 
-                  <div
-                    className={`rounded px-2 py-1 ${
-                      timerSnapshot.remainingMs < 0
-                        ? 'border border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950/70 dark:text-red-300 danger overtime'
-                        : timerSnapshot.lastMinutesWarning
-                          ? 'border border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/70 dark:text-amber-300 warning'
-                          : 'border border-slate-200 bg-slate-50 text-slate-900 dark:border-transparent dark:bg-slate-950 dark:text-slate-100'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span>{t.remaining}</span>
-                      {timerSnapshot.lastMinutesWarning && (
-                        <span
-                          data-status="warning"
-                          data-warning="true"
-                          data-testid="timer-warning-badge"
-                          className="font-bold text-amber-600 dark:text-amber-400"
-                        >
-                          {t.warn}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      data-testid="countdown-timer"
-                      className={`font-mono text-base font-bold ${
-                        timerSnapshot.remainingMs < 0
-                          ? 'text-red-600 dark:text-red-400 overtime'
-                          : ''
+                  <SlideStage
+                    engine={engineRef.current}
+                    deckId={meta.deckId}
+                    pageNumber={currentPage}
+                    cropRegion={slideRegion}
+                    canvasTestId="presenter-slide-canvas"
+                    stageTestId="presenter-stage"
+                    interactive={true}
+                    showLinks={true}
+                    pointerTool={pointerTool}
+                    penColor={penColor}
+                    penWidth={penWidth}
+                    laserColor={laserColor}
+                    laserPoint={laserPoint}
+                    spotlightPoint={spotlightPoint}
+                    spotlightRadius={spotlightRadius}
+                    strokes={strokesByPage[currentPage] ?? []}
+                    inkVisible={inkVisible}
+                    curtainMode={curtainMode}
+                    isAudience={false}
+                    zoomState={zoomState}
+                    zoomMode={zoomMode}
+                    onZoomChange={handleZoomChange}
+                    onNavigatePage={navigateToSlide}
+                    onSwipeNext={() => {
+                      if (currentPage < meta.numPages) navigateToSlide(currentPage + 1);
+                    }}
+                    onSwipePrev={() => {
+                      if (currentPage > 1) navigateToSlide(currentPage - 1);
+                    }}
+                    onLaserMove={(pt) => {
+                      setLaserPoint(pt);
+                      syncBridgeRef.current?.post({
+                        type: 'LASER_MOVE',
+                        active: pt !== null,
+                        point: pt,
+                        color: laserColor,
+                      });
+                    }}
+                    onSpotlightMove={(pt) => {
+                      setSpotlightPoint(pt);
+                      syncBridgeRef.current?.post({
+                        type: 'SPOTLIGHT_MOVE',
+                        active: pt !== null,
+                        point: pt,
+                        radius: spotlightRadius,
+                      });
+                    }}
+                    onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
+                    onHoverPointChange={(pt) => {
+                      lastStageHoverRef.current = pt;
+                    }}
+                    onStrokeLiveUpdate={handleStrokeLiveUpdate}
+                    onStrokeCommit={handleStrokeCommit}
+                  />
+                </div>
+
+                {/* Stage Control Bar (Hidden in Standby; Phase 2 will refine context expansion) */}
+                <div className="flex h-9 shrink-0 items-center justify-between gap-1 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                    {/* Curtains & Freeze */}
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="stage-curtain"
+                      aria-label={t.blackoutBtn}
+                      title={t.blackoutBtn}
+                      aria-pressed={curtainMode === 'black'}
+                      onClick={() => handleToggleCurtain('black')}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        curtainMode === 'black'
+                          ? 'border-red-500/80 bg-red-500/20 text-red-600 dark:text-red-400'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                       }`}
                     >
-                      {formatCountdownMMSS(timerSnapshot.remainingMs)}
+                      <BlackoutScreenIcon />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="stage-curtain"
+                      aria-label={t.whiteoutBtn}
+                      title={t.whiteoutBtn}
+                      aria-pressed={curtainMode === 'white'}
+                      onClick={() => handleToggleCurtain('white')}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        curtainMode === 'white'
+                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
+                    >
+                      <WhiteoutScreenIcon />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="stage-curtain"
+                      aria-label={t.freezeBtn}
+                      title={t.freezeBtn}
+                      aria-pressed={frozen}
+                      onClick={handleToggleFreeze}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        frozen
+                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
+                    >
+                      <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <div
+                      aria-hidden="true"
+                      className="mx-0.5 h-4 w-px shrink-0 bg-[var(--tp-border-hairline)]"
+                    />
+
+                    {/* Laser */}
+                    <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
+                      <button
+                        type="button"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        aria-label={t.laserBtn}
+                        title={t.laserBtn}
+                        aria-pressed={pointerTool === 'laser'}
+                        onClick={() => handleToggleTool('laser')}
+                        className={`relative inline-flex h-full w-7 shrink-0 items-center justify-center transition ${
+                          pointerTool === 'laser'
+                            ? 'bg-red-500/20 text-red-600 dark:text-red-400'
+                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
+                        }`}
+                      >
+                        <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span
+                          aria-hidden="true"
+                          style={{ backgroundColor: laserColor }}
+                          className="absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full"
+                        />
+                      </button>
+                      <button
+                        ref={laserMenuBtnRef}
+                        type="button"
+                        data-testid="laser-color-menu-button"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        aria-label={t.laserColorMenuTooltip}
+                        title={t.laserColorMenuTooltip}
+                        aria-haspopup="menu"
+                        aria-expanded={laserMenuAnchor !== null}
+                        onClick={() => {
+                          if (laserMenuAnchor) {
+                            setLaserMenuAnchor(null);
+                            return;
+                          }
+                          const rect = laserMenuBtnRef.current?.getBoundingClientRect();
+                          if (rect) {
+                            setLaserMenuAnchor({
+                              top: Math.max(8, Math.round(rect.top - 36)),
+                              left: Math.max(8, Math.round(rect.left - 32)),
+                            });
+                          }
+                        }}
+                        className="inline-flex h-full w-4 shrink-0 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
+                      >
+                        <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
+                      </button>
                     </div>
-                  </div>
-                </div>
 
-                {/* Per-slide timer */}
-                <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] whitespace-nowrap text-slate-500 dark:text-slate-400">
-                  <span>
-                    {t.slidePrefix}{' '}
-                    <strong
-                      data-testid="slide-elapsed"
-                      className="font-mono text-slate-800 dark:text-slate-200"
-                    >
-                      {formatDurationMMSS(timerSnapshot.slideElapsedMs)}
-                    </strong>
-                    {currentSlideEntry?.targetSeconds
-                      ? ` / ${formatDurationMMSS(currentSlideEntry.targetSeconds * 1000)}`
-                      : ''}
-                  </span>
-                  <label className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap">
-                    <input
-                      type="checkbox"
-                      aria-label="Auto-start timer"
-                      checked={autoStartTimerOnFirstNav}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setAutoStartTimerOnFirstNav(checked);
-                        void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
-                      }}
-                    />
-                    <span>{t.autoStart}</span>
-                  </label>
-                </div>
-
-                {/* Start / Pause / Reset buttons */}
-                <div className="mb-1.5 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={startTimer}
-                    className="flex-1 whitespace-nowrap rounded bg-emerald-600 px-1.5 py-1 text-[11px] font-medium text-white hover:bg-emerald-500 xl:text-xs dark:bg-emerald-700 dark:hover:bg-emerald-600"
-                  >
-                    {t.start}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={pauseTimer}
-                    className="flex-1 whitespace-nowrap rounded bg-amber-600 px-1.5 py-1 text-[11px] font-medium text-white hover:bg-amber-500 xl:text-xs dark:bg-amber-700 dark:hover:bg-amber-600"
-                  >
-                    {t.pause}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={resetTimer}
-                    className="flex-1 whitespace-nowrap rounded border border-slate-300 bg-slate-100 px-1.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-200 xl:text-xs dark:border-transparent dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    {t.reset}
-                  </button>
-                </div>
-
-                {/* Duration & Warning inputs */}
-                <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                  <label className="flex min-w-0 flex-col text-slate-500 dark:text-slate-400">
-                    <span className="truncate">{t.durationMin}</span>
-                    <input
-                      type="number"
-                      aria-label="Countdown duration (min)"
-                      value={countdownInputText}
-                      onChange={(e) => setCountdownInputText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          commitDurationInput(countdownInputText);
-                        }
-                      }}
-                      onBlur={() => commitDurationInput(countdownInputText)}
-                      className="mt-0.5 rounded border border-slate-300 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                    />
-                  </label>
-
-                  <label className="flex min-w-0 flex-col text-slate-500 dark:text-slate-400">
-                    <span className="truncate">{t.warningMin}</span>
-                    <input
-                      type="number"
-                      aria-label="Last minutes warning"
-                      value={lastMinutesInputText}
-                      onChange={(e) => setLastMinutesInputText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          commitWarningInput(lastMinutesInputText);
-                        }
-                      }}
-                      onBlur={() => commitWarningInput(lastMinutesInputText)}
-                      className="mt-0.5 rounded border border-slate-300 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                    />
-                  </label>
-                </div>
-
-                {/* Conference Chime Controls (Default OFF) */}
-                <div
-                  data-testid="chime-controls"
-                  data-last-bell={lastBell ? String(lastBell.count) : ''}
-                  className="mt-1.5 flex items-center justify-between gap-1 border-t border-slate-200/80 pt-1.5 text-[10px] dark:border-slate-800"
-                >
-                  <button
-                    type="button"
-                    data-testid="chime-toggle"
-                    aria-pressed={chimeEnabled}
-                    title={t.chimeToggleTooltip}
-                    onClick={() => {
-                      setChimeEnabled((prev) => {
-                        const next = !prev;
-                        void storageService.savePrefs({ chimeEnabled: next });
-                        return next;
-                      });
-                    }}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-medium transition ${
-                      chimeEnabled
-                        ? 'border-amber-500 bg-amber-600 text-white'
-                        : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-                    }`}
-                  >
-                    {chimeEnabled ? (
-                      <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <BellOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{t.chimeLabel}</span>
-                  </button>
-
-                  <input
-                    type="range"
-                    data-testid="chime-volume"
-                    aria-label={t.chimeVolumeLabel}
-                    title={t.chimeVolumeLabel}
-                    min={0}
-                    max={1}
-                    step={0.1}
-                    value={chimeVolume}
-                    onChange={(e) => {
-                      const next = clampChimeVolume(Number.parseFloat(e.target.value));
-                      setChimeVolume(next);
-                      void storageService.savePrefs({ chimeVolume: next });
-                    }}
-                    className="h-1.5 w-14 cursor-pointer accent-amber-500"
-                  />
-
-                  <div className="flex items-center gap-1">
+                    {/* Zoom */}
                     <button
                       type="button"
-                      data-testid="chime-test-1"
-                      title={t.chimeTest1Label}
-                      aria-label={t.chimeTest1Label}
-                      onClick={() => ringManual(1)}
-                      className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                      data-testid="zoom-toggle-button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="pointer-ink"
+                      aria-label={t.zoomBtn}
+                      title={t.zoomBtn}
+                      aria-pressed={zoomMode || isZoomed(zoomState)}
+                      onClick={handleToggleZoomMode}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        zoomMode || isZoomed(zoomState)
+                          ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
                     >
-                      1🔔
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="chime-ring-3"
-                      title={t.chimeRing3Label}
-                      aria-label={t.chimeRing3Label}
-                      onClick={() => ringManual(3)}
-                      className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                    >
-                      3🔔
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            {/* Speaker Notes Panel */}
-            <section
-              data-testid="notes-panel"
-              aria-label="Speaker notes"
-              className="flex min-h-[220px] flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white p-3 shadow-sm lg:min-h-0 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none"
-            >
-              <div className="mb-2 flex h-9 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-slate-200 pb-1.5 text-xs dark:border-slate-800">
-                <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-700 xl:text-xs dark:text-slate-300">
-                    {t.speakerNotesTitle}
-                  </span>
-                  <button
-                    type="button"
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-font"
-                    aria-label={t.fontDecreaseTooltip}
-                    title={t.fontDecreaseTooltip}
-                    onClick={() => void handleAdjustFontSize(-2)}
-                    className="inline-flex h-6 items-center justify-center rounded border border-slate-200 bg-slate-100 px-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200 xl:h-7 xl:px-2 xl:text-xs dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    A-
-                  </button>
-                  <button
-                    type="button"
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-font"
-                    aria-label={t.fontIncreaseTooltip}
-                    title={t.fontIncreaseTooltip}
-                    onClick={() => void handleAdjustFontSize(2)}
-                    className="inline-flex h-6 items-center justify-center rounded border border-slate-200 bg-slate-100 px-1.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200 xl:h-7 xl:px-2 xl:text-xs dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    A+
-                  </button>
-                  <label
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-target"
-                    title={t.slideTargetTooltip}
-                    className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400"
-                  >
-                    <span>{t.targetLabel}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={3600}
-                      placeholder="--"
-                      aria-label="Slide target seconds"
-                      data-testid="slide-target-seconds-input"
-                      value={slideTargetInputText}
-                      onChange={(e) => setSlideTargetInputText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          void commitSlideTargetInput(slideTargetInputText);
-                          (e.currentTarget as HTMLInputElement).blur();
-                        }
-                      }}
-                      onBlur={() => void commitSlideTargetInput(slideTargetInputText)}
-                      className="h-6 w-9 rounded border border-slate-300 bg-slate-50 px-1 text-center font-mono text-xs text-slate-900 [appearance:textfield] xl:w-10 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                    />
-                    <span>{t.secondsUnit}</span>
-                  </label>
-                </div>
-
-                <div className="flex shrink-0 flex-nowrap items-center gap-1">
-                  {!isEditingNotes ? (
-                    <button
-                      type="button"
-                      data-coachmark-group="notes"
-                      data-coachmark-block="notes-io"
-                      aria-label={t.editNotesBtn}
-                      title={t.editNotesBtn}
-                      onClick={openNotesEditor}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded bg-blue-600 text-white transition hover:bg-blue-500 xl:h-7 xl:w-7"
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      data-coachmark-group="notes"
-                      data-coachmark-block="notes-io"
-                      aria-label={t.saveNotesBtn}
-                      title={t.saveNotesBtn}
-                      onClick={() => void saveNotesEditor()}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded bg-emerald-600 text-white transition hover:bg-emerald-500 xl:h-7 xl:w-7"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    data-testid="open-notes-import-button"
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-io"
-                    aria-label={t.importNotesBtn}
-                    title={t.importNotesBtn}
-                    onClick={() => setActiveModal('notes-import')}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-100 text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 xl:h-7 xl:w-7 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-                  >
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="button"
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-io"
-                    aria-label={t.importEmbeddedBtn}
-                    title={t.importEmbeddedBtn}
-                    onClick={() => void handleImportEmbeddedNotes()}
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-100 text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 xl:h-7 xl:w-7 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-                  >
-                    <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-
-                  <div ref={exportMenuRef} className="relative">
-                    <button
-                      type="button"
-                      data-coachmark-group="notes"
-                      data-coachmark-block="notes-io"
-                      aria-haspopup="menu"
-                      aria-expanded={exportMenuOpen}
-                      aria-label={t.exportNotesBtn}
-                      title={t.exportNotesBtn}
-                      onClick={() => setExportMenuOpen((prev) => !prev)}
-                      className="inline-flex h-6 items-center gap-0.5 rounded border border-slate-200 bg-slate-100 px-1.5 text-slate-700 transition hover:bg-slate-200 hover:text-slate-900 xl:h-7 xl:px-2 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <ChevronDown className="h-3 w-3 opacity-75" aria-hidden="true" />
+                      <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
 
-                    {exportMenuOpen && (
+                    {/* Pen Tool Group */}
+                    <div className="flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1">
+                      <button
+                        type="button"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        aria-label={t.penBtn}
+                        title={t.penBtn}
+                        aria-pressed={pointerTool === 'pen'}
+                        onClick={() => handleToggleTool('pen')}
+                        className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-[2px] transition ${
+                          pointerTool === 'pen'
+                            ? 'bg-red-500/20 text-red-600 dark:text-red-400'
+                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
+                        }`}
+                      >
+                        <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+
                       <div
-                        role="menu"
-                        aria-label={t.exportNotesBtn}
-                        className="absolute right-0 z-30 mt-1 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                        role="group"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        title={t.inkColorsLabel}
+                        aria-label="Ink colors"
+                        className="flex items-center gap-1 px-0.5"
                       >
-                        {linkedNotesSource && (
-                          <button
-                            type="button"
-                            role="menuitem"
-                            data-testid="overwrite-notes-md-button"
-                            onClick={() => {
-                              setExportMenuOpen(false);
-                              void handleOverwriteLinkedMarkdown();
-                            }}
-                            className="flex w-full items-center gap-1.5 border-b border-slate-100 px-3 py-1.5 text-left text-xs font-medium text-blue-700 hover:bg-slate-100 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-slate-700"
-                          >
-                            <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{t.overwriteNotesMdItem}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            handleExportNotes('md');
-                          }}
-                          className="flex w-full items-center px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                        >
-                          {t.exportMdItem}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            handleExportNotes('json');
-                          }}
-                          className="flex w-full items-center px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                        >
-                          {t.exportJsonItem}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setExportMenuOpen(false);
-                            handleExportNotes('pdfpc');
-                          }}
-                          className="flex w-full items-center px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                        >
-                          {t.exportPdfpcItem}
-                        </button>
+                        {PEN_COLOR_SWATCHES.map((swatch) => {
+                          const selected = penColor === swatch.hex;
+                          const isWhite = swatch.id === 'white';
+                          return (
+                            <button
+                              key={swatch.id}
+                              type="button"
+                              data-testid={`pen-color-${swatch.id}`}
+                              aria-label={`Ink color ${swatch.label}`}
+                              aria-pressed={selected}
+                              title={swatch.label}
+                              onClick={() => handleSelectPenColor(swatch.hex)}
+                              style={{ backgroundColor: swatch.hex }}
+                              className={`h-3.5 w-3.5 rounded-full border transition ${
+                                selected
+                                  ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
+                                  : isWhite
+                                    ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
+                                    : 'border-black/30 opacity-85 hover:opacity-100'
+                              }`}
+                            />
+                          );
+                        })}
                       </div>
-                    )}
-                  </div>
-                </div>
-              </div>
 
-              {hasRepeatedLabels && (
-                <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] dark:border-slate-800 dark:bg-slate-950/70">
-                  <label className="flex cursor-pointer items-center gap-1.5 text-slate-700 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      data-testid="logical-slide-toggle"
-                      checked={shareNotesByPageLabel}
-                      onChange={(e) => {
-                        const next = e.target.checked;
-                        setShareNotesByPageLabel(next);
-                        void storageService.savePrefs({ shareNotesByPageLabel: next });
-                      }}
-                    />
-                    <span>{t.logicalShareLabel}</span>
-                  </label>
-                  <div className="flex items-center gap-1.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                    <span>
-                      #{resolvedNote.group.label} ({resolvedNote.group.subIndex}/
-                      {resolvedNote.group.subCount})
-                    </span>
-                    {resolvedNote.inheritedFromPage !== null && (
-                      <span
-                        data-testid="logical-inherited-badge"
-                        className="rounded bg-blue-100 px-1.5 py-0.5 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
-                      >
-                        {t.logicalInheritedFrom}
-                        {resolvedNote.inheritedFromPage}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
+                      <span className="h-4 w-px bg-[var(--tp-border-hairline)]" aria-hidden="true" />
 
-              {isEditingNotes ? (
-                <div className="flex flex-1 flex-col gap-2">
-                  <textarea
-                    aria-label="Speaker notes editor"
-                    value={draftNoteText}
-                    onChange={(e) => setDraftNoteText(e.target.value)}
-                    placeholder={t.notesEditorPlaceholder}
-                    className="flex-1 resize-none rounded border border-slate-300 bg-slate-50 p-2.5 font-mono text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                </div>
-              ) : (
-                <div
-                  data-testid="notes-content"
-                  style={{ fontSize: `${noteFontSizePx}px` }}
-                  className="prose prose-sm max-w-none flex-1 overflow-y-auto leading-relaxed text-slate-800 [overflow-wrap:anywhere] dark:prose-invert dark:text-slate-200"
-                >
-                  {currentSlideMarkdown.trim().length > 0 ? (
-                    <ReactMarkdown>{currentSlideMarkdown}</ReactMarkdown>
-                  ) : (
-                    <div className="flex flex-col items-start gap-2.5 py-2">
-                      <p
-                        style={{ fontSize: `${noteFontSizePx}px` }}
-                        className="m-0 italic text-slate-400 dark:text-slate-500"
+                      <div
+                        role="group"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        title={t.penWidthLabel}
+                        aria-label="Pen width"
+                        className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
                       >
-                        {t.noNotesPlaceholder}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <button
                           type="button"
-                          onClick={openNotesEditor}
-                          className="rounded border border-slate-300 bg-slate-100 px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          aria-label="Pen size -"
+                          title={t.penMinus}
+                          onClick={() => handleAdjustPenSize(-0.004)}
+                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
                         >
-                          {t.quickEditHintBtn}
+                          <Minus className="h-2.5 w-2.5" aria-hidden="true" />
                         </button>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-full w-4 items-center justify-center bg-[var(--tp-bg-canvas)]"
+                        >
+                          <span
+                            style={{
+                              backgroundColor: penColor,
+                              width: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
+                              height: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
+                            }}
+                            className={`rounded-full ${
+                              penColor.toLowerCase() === '#ffffff' ? 'ring-1 ring-[var(--tp-border-strong)]' : ''
+                            }`}
+                          />
+                        </span>
                         <button
                           type="button"
-                          onClick={() => setActiveModal('notes-import')}
-                          className="rounded border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                          aria-label="Pen size +"
+                          title={t.penPlus}
+                          onClick={() => handleAdjustPenSize(0.004)}
+                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
                         >
-                          {t.quickImportHintBtn}
+                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
-                  )}
+
+                    {/* Spotlight Tool Group */}
+                    <div className="flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1">
+                      <button
+                        type="button"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        aria-label={t.spotlightBtn}
+                        title={t.spotlightBtn}
+                        aria-pressed={pointerTool === 'spotlight'}
+                        onClick={() => handleToggleTool('spotlight')}
+                        className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-[2px] transition ${
+                          pointerTool === 'spotlight'
+                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
+                        }`}
+                      >
+                        <Focus className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+
+                      <div
+                        role="group"
+                        data-coachmark-group="row2"
+                        data-coachmark-block="pointer-ink"
+                        title={t.spotlightSizeLabel}
+                        aria-label="Spotlight radius"
+                        className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
+                      >
+                        <button
+                          type="button"
+                          data-testid="spotlight-size-down"
+                          aria-label="Spotlight size -"
+                          title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
+                          onClick={() => handleAdjustSpotlightRadius(-0.04)}
+                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Minus className="h-2.5 w-2.5" aria-hidden="true" />
+                        </button>
+                        <span
+                          data-testid="spotlight-radius-readout"
+                          aria-hidden="true"
+                          className="inline-flex h-full min-w-[26px] items-center justify-center bg-[var(--tp-bg-canvas)] px-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] tabular-nums"
+                        >
+                          {Math.round(spotlightRadius * 100)}%
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="spotlight-size-up"
+                          aria-label="Spotlight size +"
+                          title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
+                          onClick={() => handleAdjustSpotlightRadius(0.04)}
+                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="ink-actions"
+                      aria-label={t.undoBtn}
+                      title={t.undoBtn}
+                      onClick={handleUndoStroke}
+                      className={iconBtnClass}
+                    >
+                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="ink-actions"
+                      aria-label={t.clearInkBtn}
+                      title={t.clearInkBtn}
+                      onClick={handleClearInk}
+                      className={iconBtnClass}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="toggle-ink-visibility"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="ink-actions"
+                      aria-label={t.inkBtn}
+                      title={t.inkBtn}
+                      aria-pressed={inkVisible}
+                      onClick={handleToggleInkVisibility}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        inkVisible
+                          ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                          : 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {inkVisible ? (
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Right Group inside Stage Dock: QR / Stats / Grid / Outline */}
+                  <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                    <button
+                      type="button"
+                      data-testid="qr-overlay-button"
+                      data-coachmark-group="row1"
+                      data-coachmark-block="audience-display"
+                      aria-label={t.qrBtn}
+                      title={t.qrBtn}
+                      aria-pressed={qrOverlay.visible}
+                      onClick={() => setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        qrOverlay.visible
+                          ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
+                    >
+                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="open-stats-button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="views-guard"
+                      aria-label={t.statsBtn}
+                      title={t.statsBtn}
+                      disabled={!meta}
+                      onClick={() => {
+                        if (!meta) return;
+                        setNowTick(Date.now());
+                        setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
+                      }}
+                      className={iconBtnClass}
+                    >
+                      <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="views-guard"
+                      aria-label={t.gridAria}
+                      title={t.gridBtn}
+                      onClick={() => setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))}
+                      className={iconBtnClass}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      data-coachmark-group="row2"
+                      data-coachmark-block="views-guard"
+                      aria-label={t.outlineBtn}
+                      title={t.outlineBtn}
+                      onClick={() => setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))}
+                      className={iconBtnClass}
+                    >
+                      <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </div>
-              )}
-
-              {/* Pinned Notes Script Count & Auto-Estimate Bar */}
-              <div className="mt-1.5 flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 pt-1.5 text-[11px] dark:border-slate-800">
-                <span
-                  data-testid="notes-reading-stats"
-                  className="min-w-0 truncate font-mono text-slate-500 tabular-nums dark:text-slate-400"
-                >
-                  {currentReadingEstimate.cjkChars > 0 || currentReadingEstimate.latinWords > 0
-                    ? locale === 'ja'
-                      ? `${currentReadingEstimate.cjkChars} 字・${currentReadingEstimate.latinWords} 語`
-                      : `${currentReadingEstimate.cjkChars} chars · ${currentReadingEstimate.latinWords} words`
-                    : t.readingTimeEmptyCount}
-                </span>
-
-                <button
-                  ref={readingTimeBtnRef}
-                  type="button"
-                  data-testid="reading-time-button"
-                  aria-haspopup="dialog"
-                  aria-expanded={readingTimeAnchor !== null}
-                  aria-label={t.readingTimeBtnTooltip}
-                  title={t.readingTimeBtnTooltip}
-                  onClick={() => {
-                    if (readingTimeAnchor) {
-                      setReadingTimeAnchor(null);
-                      return;
-                    }
-                    const rect = readingTimeBtnRef.current?.getBoundingClientRect();
-                    if (rect) {
-                      setReadingTimeAnchor({
-                        top: Math.round(rect.bottom + 6),
-                        left: Math.round(rect.left),
-                        triggerTop: Math.round(rect.top),
-                        triggerRight: Math.round(rect.right),
-                      });
-                    }
-                  }}
-                  className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition ${
-                    readingTimeAnchor
-                      ? 'border-blue-500 bg-blue-600 text-white shadow-sm'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-600/60 dark:hover:bg-slate-700 dark:hover:text-white'
-                  }`}
-                >
-                  <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="tabular-nums">
-                    {currentReadingEstimate.estimatedSeconds > 0
-                      ? `${t.readingTimeEstimatePrefix} ${currentReadingEstimate.estimatedSeconds}${t.secondsUnit} · ${t.readingTimeBtnLabel}`
-                      : t.readingTimeBtnLabel}
-                  </span>
-                </button>
               </div>
-            </section>
-          </div>
-        </div>
+
+              {/* 1px Hairline Draggable Pane Divider */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={t.paneSplitHandleAria}
+                aria-valuemin={Math.round(MIN_PANE_SPLIT_RATIO * 100)}
+                aria-valuemax={Math.round(MAX_PANE_SPLIT_RATIO * 100)}
+                aria-valuenow={leftPercent}
+                title={t.paneSplitHandleTitle}
+                tabIndex={0}
+                data-testid="pane-split-handle"
+                data-split-ratio={paneSplitRatio.toFixed(2)}
+                onPointerDown={handleSplitPointerDown}
+                onDoubleClick={handleSplitDoubleClick}
+                onKeyDown={handleSplitKeyDown}
+                className={`group relative z-10 -mx-[2px] hidden w-[5px] shrink-0 cursor-col-resize select-none items-center justify-center focus:outline-none lg:flex`}
+              >
+                <div
+                  className={`h-full w-px transition-colors ${
+                    isDraggingSplit
+                      ? 'bg-[var(--tp-text-primary)]'
+                      : 'bg-[var(--tp-border-hairline)] group-hover:bg-[var(--tp-border-strong)] group-focus-visible:bg-[var(--tp-text-primary)]'
+                  }`}
+                />
+              </div>
+
+              {/* Right Column: 1px-Tiled Next Preview + Timer + Speaker Notes */}
+              <div
+                data-testid="pane-right"
+                className="flex min-w-0 flex-col border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] lg:overflow-hidden lg:border-t-0"
+              >
+                {/* Top row of right column: Next Slide Preview & Timer Panel */}
+                <div className="grid grid-cols-12 border-b border-[var(--tp-border-hairline)]">
+                  {/* Next Slide Preview */}
+                  <section
+                    aria-label="Next slide panel"
+                    className="col-span-5 flex flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-2.5"
+                  >
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] text-[var(--tp-text-muted)]">
+                      <span className="font-mono font-semibold uppercase tracking-wider">
+                        {t.nextSlide}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        {currentPage < meta.numPages
+                          ? `${t.slideLabel} ${currentPage + 1}`
+                          : t.finalSlide}
+                      </span>
+                    </div>
+                    <div className="flex h-32 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
+                      {currentPage < meta.numPages ? (
+                        <ThumbnailCanvas
+                          engine={engineRef.current}
+                          deckId={meta.deckId}
+                          pageNumber={currentPage + 1}
+                          cropRegion={slideRegion}
+                          targetWidth={260}
+                          targetHeight={120}
+                          testId="next-slide-canvas"
+                          ariaLabel="Next slide preview"
+                          onClick={() => navigateToSlide(currentPage + 1)}
+                        />
+                      ) : (
+                        <div
+                          data-testid="end-of-presentation"
+                          className="text-center text-xs font-medium text-[var(--tp-text-muted)]"
+                        >
+                          {t.endOfPresentation}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+
+                  {/* Timer & Pacing Panel */}
+                  <section
+                    data-testid="timer-panel"
+                    aria-label="Timer panel"
+                    className="col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
+                        {t.clock}{' '}
+                        <span
+                          data-testid="wall-clock"
+                          className="font-mono tabular-nums text-[var(--tp-text-primary)]"
+                        >
+                          {formatWallClock(nowTick)}
+                        </span>
+                      </div>
+
+                      <div
+                        data-testid="pacing-badge"
+                        data-pacing={timerSnapshot.pacingStatus}
+                        className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          timerSnapshot.pacingStatus === 'overtime'
+                            ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
+                            : timerSnapshot.pacingStatus === 'warning'
+                              ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : timerSnapshot.pacingStatus === 'ahead'
+                                ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
+                        }`}
+                      >
+                        {timerSnapshot.pacingStatus === 'overtime'
+                          ? t.pacingOvertime
+                          : timerSnapshot.pacingStatus === 'warning'
+                            ? t.pacingWarning
+                            : timerSnapshot.pacingStatus === 'ahead'
+                              ? t.pacingAhead
+                              : t.pacingOnTrack}
+                      </div>
+                    </div>
+
+                    {/* Elapsed & Countdown */}
+                    <div className="my-1.5 grid grid-cols-2 gap-px border border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
+                      <div className="bg-[var(--tp-bg-elevated)] px-2 py-1">
+                        <div className="text-[10px] text-[var(--tp-text-muted)]">{t.elapsed}</div>
+                        <div
+                          data-testid="elapsed-timer"
+                          aria-label="Elapsed time"
+                          className="font-mono text-base font-bold tabular-nums text-[var(--tp-text-primary)]"
+                        >
+                          {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+                        </div>
+                      </div>
+
+                      <div
+                        className={`px-2 py-1 ${
+                          timerSnapshot.remainingMs < 0
+                            ? 'bg-red-500/15 text-red-600 dark:text-red-400 danger overtime'
+                            : timerSnapshot.lastMinutesWarning
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 warning'
+                              : 'bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span>{t.remaining}</span>
+                          {timerSnapshot.lastMinutesWarning && (
+                            <span
+                              data-status="warning"
+                              data-warning="true"
+                              data-testid="timer-warning-badge"
+                              className="font-mono font-bold text-amber-600 dark:text-amber-400"
+                            >
+                              {t.warn}
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          data-testid="countdown-timer"
+                          className={`font-mono text-base font-bold tabular-nums ${
+                            timerSnapshot.remainingMs < 0 ? 'text-red-600 dark:text-red-400 overtime' : ''
+                          }`}
+                        >
+                          {formatCountdownMMSS(timerSnapshot.remainingMs)}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Per-slide timer */}
+                    <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] whitespace-nowrap text-[var(--tp-text-muted)]">
+                      <span>
+                        {t.slidePrefix}{' '}
+                        <strong
+                          data-testid="slide-elapsed"
+                          className="font-mono tabular-nums text-[var(--tp-text-primary)]"
+                        >
+                          {formatDurationMMSS(timerSnapshot.slideElapsedMs)}
+                        </strong>
+                        {currentSlideEntry?.targetSeconds
+                          ? ` / ${formatDurationMMSS(currentSlideEntry.targetSeconds * 1000)}`
+                          : ''}
+                      </span>
+                      <label className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          aria-label="Auto-start timer"
+                          checked={autoStartTimerOnFirstNav}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setAutoStartTimerOnFirstNav(checked);
+                            void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
+                          }}
+                        />
+                        <span>{t.autoStart}</span>
+                      </label>
+                    </div>
+
+                    {/* Start / Pause / Reset buttons (Neutral Instrument Controls) */}
+                    <div className="mb-1.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={startTimer}
+                        className={`flex-1 whitespace-nowrap rounded-[3px] border px-1.5 py-1 text-[11px] font-medium transition xl:text-xs ${
+                          timerRunning
+                            ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
+                        }`}
+                      >
+                        {t.start}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={pauseTimer}
+                        className="flex-1 whitespace-nowrap rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] xl:text-xs"
+                      >
+                        {t.pause}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={resetTimer}
+                        className="flex-1 whitespace-nowrap rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-1 text-[11px] font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] xl:text-xs"
+                      >
+                        {t.reset}
+                      </button>
+                    </div>
+
+                    {/* Duration & Warning inputs */}
+                    <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                      <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
+                        <span className="truncate">{t.durationMin}</span>
+                        <input
+                          type="number"
+                          aria-label="Countdown duration (min)"
+                          value={countdownInputText}
+                          onChange={(e) => setCountdownInputText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitDurationInput(countdownInputText);
+                            }
+                          }}
+                          onBlur={() => commitDurationInput(countdownInputText)}
+                          className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 py-0.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+                        />
+                      </label>
+
+                      <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
+                        <span className="truncate">{t.warningMin}</span>
+                        <input
+                          type="number"
+                          aria-label="Last minutes warning"
+                          value={lastMinutesInputText}
+                          onChange={(e) => setLastMinutesInputText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitWarningInput(lastMinutesInputText);
+                            }
+                          }}
+                          onBlur={() => commitWarningInput(lastMinutesInputText)}
+                          className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 py-0.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+                        />
+                      </label>
+                    </div>
+
+                    {/* Conference Chime Controls (Default OFF; zero emojis) */}
+                    <div
+                      data-testid="chime-controls"
+                      data-last-bell={lastBell ? String(lastBell.count) : ''}
+                      className="mt-1.5 flex items-center justify-between gap-1 border-t border-[var(--tp-border-hairline)] pt-1.5 text-[10px]"
+                    >
+                      <button
+                        type="button"
+                        data-testid="chime-toggle"
+                        aria-pressed={chimeEnabled}
+                        title={t.chimeToggleTooltip}
+                        onClick={() => {
+                          setChimeEnabled((prev) => {
+                            const next = !prev;
+                            void storageService.savePrefs({ chimeEnabled: next });
+                            return next;
+                          });
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-medium transition ${
+                          chimeEnabled
+                            ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
+                        }`}
+                      >
+                        {chimeEnabled ? (
+                          <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        ) : (
+                          <BellOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{t.chimeLabel}</span>
+                      </button>
+
+                      <input
+                        type="range"
+                        data-testid="chime-volume"
+                        aria-label={t.chimeVolumeLabel}
+                        title={t.chimeVolumeLabel}
+                        min={0}
+                        max={1}
+                        step={0.1}
+                        value={chimeVolume}
+                        onChange={(e) => {
+                          const next = clampChimeVolume(Number.parseFloat(e.target.value));
+                          setChimeVolume(next);
+                          void storageService.savePrefs({ chimeVolume: next });
+                        }}
+                        className="h-1.5 w-14 cursor-pointer accent-amber-500"
+                      />
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          data-testid="chime-test-1"
+                          title={t.chimeTest1Label}
+                          aria-label={t.chimeTest1Label}
+                          onClick={() => ringManual(1)}
+                          className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                          <span>1</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="chime-ring-3"
+                          title={t.chimeRing3Label}
+                          aria-label={t.chimeRing3Label}
+                          onClick={() => ringManual(3)}
+                          className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                          <span>3</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+
+                {/* Speaker Notes Panel */}
+                <section
+                  data-testid="notes-panel"
+                  aria-label="Speaker notes"
+                  className="flex min-h-[220px] flex-1 flex-col overflow-hidden bg-[var(--tp-bg-panel)] p-3 lg:min-h-0"
+                >
+                  <div className="mb-2 flex h-8 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] pb-1.5 text-xs">
+                    <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]">
+                        {t.speakerNotesTitle}
+                      </span>
+                      <button
+                        type="button"
+                        data-coachmark-group="notes"
+                        data-coachmark-block="notes-font"
+                        aria-label={t.fontDecreaseTooltip}
+                        title={t.fontDecreaseTooltip}
+                        onClick={() => void handleAdjustFontSize(-2)}
+                        className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        A-
+                      </button>
+                      <button
+                        type="button"
+                        data-coachmark-group="notes"
+                        data-coachmark-block="notes-font"
+                        aria-label={t.fontIncreaseTooltip}
+                        title={t.fontIncreaseTooltip}
+                        onClick={() => void handleAdjustFontSize(2)}
+                        className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        A+
+                      </button>
+                      <label
+                        data-coachmark-group="notes"
+                        data-coachmark-block="notes-target"
+                        title={t.slideTargetTooltip}
+                        className="flex items-center gap-1 text-[11px] text-[var(--tp-text-muted)]"
+                      >
+                        <span>{t.targetLabel}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={3600}
+                          placeholder="--"
+                          aria-label="Slide target seconds"
+                          data-testid="slide-target-seconds-input"
+                          value={slideTargetInputText}
+                          onChange={(e) => setSlideTargetInputText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void commitSlideTargetInput(slideTargetInputText);
+                              (e.currentTarget as HTMLInputElement).blur();
+                            }
+                          }}
+                          onBlur={() => void commitSlideTargetInput(slideTargetInputText)}
+                          className="h-6 w-9 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        />
+                        <span>{t.secondsUnit}</span>
+                      </label>
+                    </div>
+
+                    <div className="flex shrink-0 flex-nowrap items-center gap-1">
+                      {!isEditingNotes ? (
+                        <button
+                          type="button"
+                          data-coachmark-group="notes"
+                          data-coachmark-block="notes-io"
+                          aria-label={t.editNotesBtn}
+                          title={t.editNotesBtn}
+                          onClick={openNotesEditor}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-coachmark-group="notes"
+                          data-coachmark-block="notes-io"
+                          aria-label={t.saveNotesBtn}
+                          title={t.saveNotesBtn}
+                          onClick={() => void saveNotesEditor()}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition"
+                        >
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        data-testid="open-notes-import-button"
+                        data-coachmark-group="notes"
+                        data-coachmark-block="notes-io"
+                        aria-label={t.importNotesBtn}
+                        title={t.importNotesBtn}
+                        onClick={() => setActiveModal('notes-import')}
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+
+                      <button
+                        type="button"
+                        data-coachmark-group="notes"
+                        data-coachmark-block="notes-io"
+                        aria-label={t.importEmbeddedBtn}
+                        title={t.importEmbeddedBtn}
+                        onClick={() => void handleImportEmbeddedNotes()}
+                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+
+                      <div ref={exportMenuRef} className="relative">
+                        <button
+                          type="button"
+                          data-coachmark-group="notes"
+                          data-coachmark-block="notes-io"
+                          aria-haspopup="menu"
+                          aria-expanded={exportMenuOpen}
+                          aria-label={t.exportNotesBtn}
+                          title={t.exportNotesBtn}
+                          onClick={() => setExportMenuOpen((prev) => !prev)}
+                          className="inline-flex h-6 items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ChevronDown className="h-3 w-3 opacity-75" aria-hidden="true" />
+                        </button>
+
+                        {exportMenuOpen && (
+                          <div
+                            role="menu"
+                            aria-label={t.exportNotesBtn}
+                            className="absolute right-0 z-30 mt-1 w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1"
+                          >
+                            {linkedNotesSource && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                data-testid="overwrite-notes-md-button"
+                                onClick={() => {
+                                  setExportMenuOpen(false);
+                                  void handleOverwriteLinkedMarkdown();
+                                }}
+                                className="flex w-full items-center gap-1.5 border-b border-[var(--tp-border-hairline)] px-3 py-1.5 text-left text-xs font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                              >
+                                <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{t.overwriteNotesMdItem}</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                handleExportNotes('md');
+                              }}
+                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              {t.exportMdItem}
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                handleExportNotes('json');
+                              }}
+                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              {t.exportJsonItem}
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setExportMenuOpen(false);
+                                handleExportNotes('pdfpc');
+                              }}
+                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              {t.exportPdfpcItem}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {hasRepeatedLabels && (
+                    <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px]">
+                      <label className="flex cursor-pointer items-center gap-1.5 text-[var(--tp-text-primary)]">
+                        <input
+                          type="checkbox"
+                          data-testid="logical-slide-toggle"
+                          checked={shareNotesByPageLabel}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setShareNotesByPageLabel(next);
+                            void storageService.savePrefs({ shareNotesByPageLabel: next });
+                          }}
+                        />
+                        <span>{t.logicalShareLabel}</span>
+                      </label>
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--tp-text-muted)]">
+                        <span>
+                          #{resolvedNote.group.label} ({resolvedNote.group.subIndex}/
+                          {resolvedNote.group.subCount})
+                        </span>
+                        {resolvedNote.inheritedFromPage !== null && (
+                          <span
+                            data-testid="logical-inherited-badge"
+                            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[var(--tp-text-primary)]"
+                          >
+                            {t.logicalInheritedFrom}
+                            {resolvedNote.inheritedFromPage}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {isEditingNotes ? (
+                    <div className="flex flex-1 flex-col gap-2">
+                      <textarea
+                        aria-label="Speaker notes editor"
+                        value={draftNoteText}
+                        onChange={(e) => setDraftNoteText(e.target.value)}
+                        placeholder={t.notesEditorPlaceholder}
+                        className="flex-1 resize-none border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-2.5 font-mono text-sm text-[var(--tp-text-primary)] focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      data-testid="notes-content"
+                      style={{ fontSize: `${noteFontSizePx}px` }}
+                      className="prose prose-sm max-w-none flex-1 overflow-y-auto leading-relaxed text-[var(--tp-text-primary)] [overflow-wrap:anywhere] dark:prose-invert"
+                    >
+                      {currentSlideMarkdown.trim().length > 0 ? (
+                        <ReactMarkdown>{currentSlideMarkdown}</ReactMarkdown>
+                      ) : (
+                        <div className="flex flex-col items-start gap-2.5 py-2">
+                          <p
+                            style={{ fontSize: `${noteFontSizePx}px` }}
+                            className="m-0 italic text-[var(--tp-text-muted)]"
+                          >
+                            {t.noNotesPlaceholder}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={openNotesEditor}
+                              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              {t.quickEditHintBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setActiveModal('notes-import')}
+                              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+                            >
+                              {t.quickImportHintBtn}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Pinned Notes Script Count & Auto-Estimate Bar */}
+                  <div className="mt-1.5 flex shrink-0 items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] pt-1.5 text-[11px]">
+                    <span
+                      data-testid="notes-reading-stats"
+                      className="min-w-0 truncate font-mono tabular-nums text-[var(--tp-text-muted)]"
+                    >
+                      {currentReadingEstimate.cjkChars > 0 || currentReadingEstimate.latinWords > 0
+                        ? locale === 'ja'
+                          ? `${currentReadingEstimate.cjkChars} 字・${currentReadingEstimate.latinWords} 語`
+                          : `${currentReadingEstimate.cjkChars} chars · ${currentReadingEstimate.latinWords} words`
+                        : t.readingTimeEmptyCount}
+                    </span>
+
+                    <button
+                      ref={readingTimeBtnRef}
+                      type="button"
+                      data-testid="reading-time-button"
+                      aria-haspopup="dialog"
+                      aria-expanded={readingTimeAnchor !== null}
+                      aria-label={t.readingTimeBtnTooltip}
+                      title={t.readingTimeBtnTooltip}
+                      onClick={() => {
+                        if (readingTimeAnchor) {
+                          setReadingTimeAnchor(null);
+                          return;
+                        }
+                        const rect = readingTimeBtnRef.current?.getBoundingClientRect();
+                        if (rect) {
+                          setReadingTimeAnchor({
+                            top: Math.round(rect.bottom + 6),
+                            left: Math.round(rect.left),
+                            triggerTop: Math.round(rect.top),
+                            triggerRight: Math.round(rect.right),
+                          });
+                        }
+                      }}
+                      className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 text-[11px] font-medium transition ${
+                        readingTimeAnchor
+                          ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
+                    >
+                      <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="tabular-nums">
+                        {currentReadingEstimate.estimatedSeconds > 0
+                          ? `${t.readingTimeEstimatePrefix} ${currentReadingEstimate.estimatedSeconds}${t.secondsUnit} · ${t.readingTimeBtnLabel}`
+                          : t.readingTimeBtnLabel}
+                      </span>
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
           );
         })()
       )}
@@ -4443,21 +4667,21 @@ export function PresenterConsole() {
           aria-modal="true"
           aria-label="Slide grid overview"
           data-testid="slide-grid-dialog"
-          className="fixed inset-0 z-40 flex flex-col bg-slate-100/95 p-6 text-slate-900 backdrop-blur-sm dark:bg-slate-950/95 dark:text-slate-100"
+          className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)]/95 p-6 text-[var(--tp-text-primary)] backdrop-blur-sm"
         >
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <div className="mb-4 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
+            <h2 className="text-base font-semibold tracking-tight text-[var(--tp-text-primary)]">
               {t.gridOverviewTitle}
             </h2>
             <button
               type="button"
               onClick={() => setActiveModal('none')}
-              className="rounded border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.closeEsc}
             </button>
           </div>
-          <div className="grid flex-1 content-start grid-cols-3 gap-4 overflow-y-auto p-2 md:grid-cols-4">
+          <div className="grid flex-1 content-start grid-cols-3 gap-3 overflow-y-auto p-1 md:grid-cols-4">
             {Array.from({ length: meta.numPages }, (_, i) => i + 1).map((pageNum) => (
               <div
                 key={pageNum}
@@ -4465,13 +4689,13 @@ export function PresenterConsole() {
                   navigateToSlide(pageNum);
                   setActiveModal('none');
                 }}
-                className={`flex cursor-pointer flex-col items-center rounded-lg border p-2 transition ${
+                className={`flex cursor-pointer flex-col items-center border p-2 transition ${
                   pageNum === currentPage
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                    : 'border-slate-200 bg-white hover:border-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-600'
+                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-elevated)]'
+                    : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] hover:border-[var(--tp-border-strong)]'
                 }`}
               >
-                <div className="flex h-36 w-full items-center justify-center overflow-hidden rounded bg-slate-100 dark:bg-slate-950/50">
+                <div className="flex h-36 w-full items-center justify-center overflow-hidden bg-[var(--tp-bg-canvas)]">
                   <ThumbnailCanvas
                     engine={engineRef.current}
                     deckId={meta.deckId}
@@ -4487,7 +4711,7 @@ export function PresenterConsole() {
                     }}
                   />
                 </div>
-                <span className="mt-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                <span className="mt-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
                   {t.slideLabel} {pageNum}
                 </span>
               </div>
@@ -4503,16 +4727,16 @@ export function PresenterConsole() {
           aria-modal="true"
           aria-label="Document outline"
           data-testid="outline-drawer"
-          className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col border-r border-slate-200 bg-white p-4 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+          className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-4 text-[var(--tp-text-primary)]"
         >
-          <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-2 dark:border-slate-800">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+          <div className="mb-3 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-2">
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.outlineTitle}
             </h2>
             <button
               type="button"
               onClick={() => setActiveModal('none')}
-              className="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.close}
             </button>
@@ -4521,7 +4745,7 @@ export function PresenterConsole() {
             {meta && meta.outline.length > 0 ? (
               renderOutlineNodes(meta.outline)
             ) : (
-              <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              <p className="py-6 text-center text-sm text-[var(--tp-text-muted)]">
                 {t.noOutlineAvailable}
               </p>
             )}
@@ -4653,18 +4877,18 @@ export function PresenterConsole() {
               setCloseGuardModalOpen(false);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px] dark:bg-black/75"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-            <h2 className="text-base font-bold">{t.closeGuardModalTitle}</h2>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          <div className="w-full max-w-md rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] p-5 text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold">{t.closeGuardModalTitle}</h2>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--tp-text-muted)]">
               {t.closeGuardModalDesc}
             </p>
             <div className="mt-4 flex justify-end gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setCloseGuardModalOpen(false)}
-                className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
               >
                 {t.closeGuardKeepPresenting}
               </button>
@@ -4676,7 +4900,7 @@ export function PresenterConsole() {
                   setGuardEnabled(false);
                   void forceCloseApp();
                 }}
-                className="rounded bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
+                className="rounded-[3px] border border-red-500/80 bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
               >
                 {t.closeGuardForceExit}
               </button>

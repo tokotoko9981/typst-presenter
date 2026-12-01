@@ -2,25 +2,49 @@
 @custom-variant dark (&:where(.dark, .dark *));
 @import "pdfjs-dist/web/pdf_viewer.css";
 
+:root {
+  --tp-bg-canvas: #e8eaee;
+  --tp-bg-panel: #f7f8fa;
+  --tp-bg-elevated: #ffffff;
+  --tp-bg-hover: #eceff4;
+  --tp-border-hairline: #cdd2da;
+  --tp-border-strong: #aeb6c2;
+  --tp-text-primary: #111317;
+  --tp-text-muted: #5c6370;
+}
+
+html.dark {
+  --tp-bg-canvas: #0b0c0e;
+  --tp-bg-panel: #131518;
+  --tp-bg-elevated: #1a1d22;
+  --tp-bg-hover: #22262d;
+  --tp-border-hairline: #262a32;
+  --tp-border-strong: #363c47;
+  --tp-text-primary: #f2f4f7;
+  --tp-text-muted: #8e95a2;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   overscroll-behavior-x: none;
+  background-color: var(--tp-bg-canvas);
+  color: var(--tp-text-primary);
 }
 
 .presenter-split-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: 0;
 }
 
 @media (min-width: 1024px) {
   .presenter-split-layout {
     grid-template-columns:
       minmax(320px, var(--presenter-left-fr, 58fr))
-      10px
+      1px
       minmax(410px, var(--presenter-right-fr, 42fr));
     column-gap: 0;
     row-gap: 0;

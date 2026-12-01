@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#020617" />
+    <meta name="theme-color" content="#0B0C0E" />
     <meta
       name="description"
       content="Dual-window presentation console with speaker notes and pacing timers for Typst and general PDFs."
@@ -23,12 +23,12 @@
                 : 'dark';
           document.documentElement.classList.toggle('dark', theme === 'dark');
           var metaTheme = document.querySelector('meta[name="theme-color"]');
-          if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#020617' : '#f1f5f9');
+          if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#0B0C0E' : '#E8EAEE');
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+  <body class="bg-[#E8EAEE] text-[#111317] dark:bg-[#0B0C0E] dark:text-[#F2F4F7] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

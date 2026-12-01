@@ -57,6 +57,8 @@ export interface TranslationDict {
   laserColorBlue: string;
   zoomBtn: string;
   zoomResetBtn: string;
+  zoomInBtn: string;
+  zoomOutBtn: string;
   qrBtn: string;
   qrModalTitle: string;
   qrModalDesc: string;
@@ -246,6 +248,8 @@ export interface TranslationDict {
   helpFormatPdfpcBody: string;
   helpFormatEmbeddedTitle: string;
   helpFormatEmbeddedBody: string;
+  helpFormatTypstSingleTitle: string;
+  helpFormatTypstSingleBody: string;
 
   // Grid & Outline Modals
   gridOverviewTitle: string;
@@ -268,6 +272,13 @@ export interface TranslationDict {
   applyActualAsTargets: string;
   exportReportMd: string;
   exportReportCsv: string;
+  rehearsalGroupLogical: string;
+  rehearsalGroupPhysical: string;
+  pacingOnTrack: string;
+  pacingAhead: string;
+  pacingWarning: string;
+  pacingOvertime: string;
+  pacingNoTarget: string;
 
   // Audience View
   audienceStandbyTitle: string;
@@ -303,6 +314,12 @@ export interface TranslationDict {
   typstStatusOk: string;
   typstStatusError: string;
   typstStatusCompiling: string;
+  typstBuildIdle: string;
+  typstBuildCompiling: string;
+  typstBuildOk: string;
+  typstBuildError: string;
+  typstOptionInputHint: string;
+  typstOptionFontPathHint: string;
   logicalShareLabel: string;
   logicalInheritedFrom: string;
   overwriteNotesMdItem: string;
@@ -316,6 +333,11 @@ export interface TranslationDict {
   paneSplitHandleAria: string;
   paneSplitHandleTitle: string;
   readingTimeBtnTooltip: string;
+  readingTimeBtnLabel: string;
+  readingTimeEstimatePrefix: string;
+  readingTimeDeckTotalLabel: string;
+  readingTimeUnitSlides: string;
+  readingTimeEmptyCount: string;
   readingTimePopoverAria: string;
   readingTimeTitle: string;
   readingSpeedSlow: string;
@@ -326,6 +348,15 @@ export interface TranslationDict {
   readingTimeApplyMissing: string;
   readingTimeApplyAll: string;
   readingTimeAppliedToast: string;
+  msgWatchingPdf: string;
+  msgAutoReloadedPdf: string;
+  msgWatchFailed: string;
+  msgWatchStartFailed: string;
+  msgSampleLoadFailed: string;
+  msgSidecarParseFailed: string;
+  msgOpenNotesFailed: string;
+  msgOverwriteFailed: string;
+  msgEmptyPdfNamed: string;
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
@@ -365,6 +396,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     laserColorBlue: 'Blue',
     zoomBtn: 'Zoom & Pan (Z)',
     zoomResetBtn: 'Reset (0)',
+    zoomInBtn: 'Zoom in',
+    zoomOutBtn: 'Zoom out',
     qrBtn: 'Q&A QR Code Overlay (Q)',
     qrModalTitle: 'Q&A QR Code Overlay',
     qrModalDesc: 'Generate an offline QR code for handouts or links and project it onto the Audience display.',
@@ -398,13 +431,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     undoBtn: 'Undo Stroke',
     clearInkBtn: 'Clear Ink (C)',
     inkBtn: 'Toggle Ink Visibility (H)',
-    guardBtn: 'Reload Guard',
+    guardBtn: 'Presentation Guard (Prevent Reload / Exit)',
     statsBtn: 'Rehearsal Stats (R)',
     gridBtn: 'Slide Grid (G)',
     gridAria: 'Thumbnail Overview (G)',
     outlineBtn: 'Outline (O)',
     helpBtn: 'Help & Shortcuts (?)',
-    uiGuideBtn: 'Show All Tooltips (I)',
+    uiGuideBtn: 'Show UI Guide (I)',
     uiGuideHeaderTitle: 'UI Controls Guide (I)',
     uiGuideRow1: 'Top Bar',
     uiGuideRow2: 'Stage & Tools',
@@ -418,10 +451,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideBlockStageCurtain: 'Blackout (B / .) · Whiteout (W) · Freeze (F)',
     uiGuideBlockPointerInk: 'Laser (L) · Pen (D) · Spotlight (S) · Zoom (Z)',
     uiGuideBlockInkActions: 'Undo · Clear (C) · Show/Hide Ink (H)',
-    uiGuideBlockViewsGuard: 'Focus Guard · Stats (R) · Grid (G) · Outline (O)',
+    uiGuideBlockViewsGuard: 'Guard · Stats (R) · Grid (G) · Outline (O)',
     uiGuideBlockNotesFont: 'Note Font Size (A- / A+)',
-    uiGuideBlockNotesTarget: 'Slide Target & Auto-Estimate',
-    uiGuideBlockNotesIo: 'Edit (E) · Import · Embedded · Export Notes',
+    uiGuideBlockNotesTarget: 'Slide Target Seconds',
+    uiGuideBlockNotesIo: 'Edit (E) · Import · Embedded · Export',
     quickGuideBtn: 'Quick Guide (?)',
     localeToggleTitle: 'Switch language (JP / EN)',
     themeToLight: 'Switch to Light Mode',
@@ -448,11 +481,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     deleteRecent: 'Delete',
     quickStartHeading: 'Quick Start',
     quickStartStep1Title: '1. Load Slides',
-    quickStartStep1Desc: 'Drop a PDF (and optional notes), or try Sample.',
-    quickStartStep2Title: '2. Load or Edit Notes',
-    quickStartStep2Desc: 'Import .md, Marp, .pdfpc, or embedded PDF notes; press E to edit.',
+    quickStartStep1Desc: 'Drop a PDF or .typ (Desktop), or try Sample.',
+    quickStartStep2Title: '2. Prepare Notes & Pacing',
+    quickStartStep2Desc: 'Import .md/.pdfpc/embedded notes, press E to edit, or auto-estimate targets.',
     quickStartStep3Title: '3. Present Dual-Window',
-    quickStartStep3Desc: 'Click Audience for the projector view, plus Laser (L) and Spotlight (S).',
+    quickStartStep3Desc: 'Open Audience for the projector, and use Laser (L), Zoom (Z), or QR (Q).',
 
     nextSlide: 'Next Slide',
     slideLabel: 'Slide',
@@ -519,18 +552,18 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpTabQuickStart: 'Quick Start',
     helpTabShortcuts: 'Shortcuts',
     helpTabFormats: 'Notes Format',
-    helpQuickStep1Title: '1. Load or Watch PDF',
+    helpQuickStep1Title: '1. Load or Live-Compile Slides',
     helpQuickStep1Body:
-      'Open or drop a PDF (portrait, mixed aspect ratios, and Touying split slides fit cleanly). Use Watch on Chromium to reload automatically when typst watch rebuilds.',
-    helpQuickStep2Title: '2. Prepare Notes & Targets',
+      'Open or drop a PDF (portrait, mixed aspect ratios, and Touying split slides fit cleanly). On Desktop, open a .typ file to live-compile; on Chromium, use Watch to auto-reload.',
+    helpQuickStep2Title: '2. Prepare Notes & Target Times',
     helpQuickStep2Body:
-      'Import Markdown, Marp/Slidev, .pdfpc, or embedded PDF notes, or press E to edit per slide. Set <!-- target: 45 --> for slide pacing.',
+      'Import Markdown, Marp/Slidev, .pdfpc, or embedded PDF notes, or press E to edit. Use the Estimate button at the bottom of the notes panel to auto-calculate slide targets.',
     helpQuickStep3Title: '3. Open Audience Display',
     helpQuickStep3Body:
       'Click Audience to open the projector window and press F (or double-click) for fullscreen. Sync runs locally via BroadcastChannel and IndexedDB.',
-    helpQuickStep4Title: '4. Deliver & Review Timing',
+    helpQuickStep4Title: '4. Deliver & Review Pacing',
     helpQuickStep4Body:
-      'Use Laser (L), Pen (D), Spotlight (S; click to pin, wheel or [ / ] to resize), curtains (B/W), Freeze (F), and Stats (R) to inspect rehearsal pacing.',
+      'Use Laser (L), Pen (D), Spotlight (S), Zoom (Z; wheel to zoom, drag to pan, 0 to reset), curtains (B/W), Freeze (F), Q&A QR (Q), and Stats (R) to review pacing.',
 
     shortcutNav: 'Next / Previous Slide',
     shortcutHomeEnd: 'First / Last Slide',
@@ -565,6 +598,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpFormatEmbeddedTitle: 'Typst #pdf.attach & PDF Annotations',
     helpFormatEmbeddedBody:
       'Embedded Presio JSON, pdfpc attachments, and Text/FreeText PDF annotations are imported automatically when the PDF loads.',
+    helpFormatTypstSingleTitle: 'Single .typ File (presenter-notes.typ / <pdfpc>)',
+    helpFormatTypstSingleBody:
+      'In the desktop app, open a .typ file directly to live-compile slides and auto-extract notes written with #speaker-note / #presenter-config or Polylux / Touying <pdfpc> labels.',
 
     gridOverviewTitle: 'Slide Grid Overview (G)',
     outlineTitle: 'Outline / Table of Contents (O)',
@@ -585,6 +621,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     applyActualAsTargets: 'Apply Actual as Targets',
     exportReportMd: 'Export Report (.md)',
     exportReportCsv: 'Export Report (.csv)',
+    rehearsalGroupLogical: 'Logical Slides',
+    rehearsalGroupPhysical: 'Physical Pages',
+    pacingOnTrack: 'On track',
+    pacingAhead: 'Ahead',
+    pacingWarning: 'Warning',
+    pacingOvertime: 'Overtime',
+    pacingNoTarget: 'No target',
 
     audienceStandbyTitle: 'Typst Presenter — Audience Display',
     audienceStandbySubtitle: 'Standby — Waiting for slides from Presenter Console...',
@@ -607,7 +650,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstCliStatusLabel: 'Typst CLI',
     typstCliRecheck: 'Re-check',
     typstCliMissingGuide:
-      'typst CLI was not found on PATH. Install Typst using one of the commands below:',
+      'typst CLI was not found on PATH or standard install locations. Install Typst using one of the commands below:',
     typstWatchedFileLabel: 'Watched .typ File',
     typstNoFileSelected: 'No .typ file selected',
     typstRecompileBtn: 'Recompile',
@@ -622,6 +665,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstStatusOk: 'Typst OK',
     typstStatusError: 'Typst Error',
     typstStatusCompiling: 'Compiling…',
+    typstBuildIdle: 'Idle',
+    typstBuildCompiling: 'Compiling…',
+    typstBuildOk: 'OK',
+    typstBuildError: 'Error',
+    typstOptionInputHint: 'key=value, comma or newline separated',
+    typstOptionFontPathHint: 'comma or newline separated',
     logicalShareLabel: 'Share subslide notes',
     logicalInheritedFrom: 'Inherited from p.',
     overwriteNotesMdItem: 'Overwrite linked .md',
@@ -637,7 +686,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'Single .typ file: use typst/presenter-notes.typ (#speaker-note / #presenter-config) or Polylux/Touying <pdfpc>.',
     paneSplitHandleAria: 'Resize presenter panes',
     paneSplitHandleTitle: 'Drag to resize panes (double-click to reset)',
-    readingTimeBtnTooltip: 'Auto-estimate target time',
+    readingTimeBtnTooltip: 'Auto-estimate target time from script length',
+    readingTimeBtnLabel: 'Estimate',
+    readingTimeEstimatePrefix: 'Est.',
+    readingTimeDeckTotalLabel: 'Deck total',
+    readingTimeUnitSlides: 'slides',
+    readingTimeEmptyCount: 'No script',
     readingTimePopoverAria: 'Target time estimator',
     readingTimeTitle: 'Estimate Target Time',
     readingSpeedSlow: 'Slow',
@@ -648,6 +702,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     readingTimeApplyMissing: 'Fill unset slides',
     readingTimeApplyAll: 'Overwrite all slides',
     readingTimeAppliedToast: 'Estimated target time applied to',
+    msgWatchingPdf: 'Watching for changes:',
+    msgAutoReloadedPdf: 'Auto-reloaded',
+    msgWatchFailed: 'Error: File watch failed',
+    msgWatchStartFailed: 'Error: Failed to start PDF watch',
+    msgSampleLoadFailed: 'Error: Failed to load sample deck',
+    msgSidecarParseFailed: 'Error: Failed to parse notes file',
+    msgOpenNotesFailed: 'Error: Failed to open notes file',
+    msgOverwriteFailed: 'Error: Failed to overwrite file',
+    msgEmptyPdfNamed: 'Error: Empty PDF file',
   },
 
   ja: {
@@ -684,8 +747,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     laserColorRed: '赤',
     laserColorGreen: '緑',
     laserColorBlue: '青',
-    zoomBtn: '部分拡大・パン (Z)',
+    zoomBtn: 'スライド拡大・パン (Z)',
     zoomResetBtn: 'リセット (0)',
+    zoomInBtn: '拡大',
+    zoomOutBtn: '縮小',
     qrBtn: 'Q&A 用 QR コード投影 (Q)',
     qrModalTitle: 'Q&A 用 QR コード投影',
     qrModalDesc: '外部通信なしで URL の QR コードを生成し、聴衆画面へ即時投影します。',
@@ -696,53 +761,53 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrShowOnAudience: '聴衆画面に表示',
     qrHideFromAudience: '聴衆画面から消す',
     qrActiveBadge: 'QR 投影中',
-    progressBarToggle: '聴衆極薄プログレスバー (2px)',
+    progressBarToggle: '聴衆画面にプログレスバーを表示',
     chimeLabel: 'チャイム',
-    chimeToggleTooltip: '学会タイマー鈴を切替 (警告=1鈴, 終了=2鈴, +1分=3鈴)',
+    chimeToggleTooltip: '学会チャイムを切替（警告: 1鈴 / 終了: 2鈴 / +1分: 3鈴）',
     chimeVolumeLabel: 'チャイム音量',
-    chimeTest1Label: 'テスト 1鈴',
-    chimeRing3Label: '手動 3鈴',
+    chimeTest1Label: '1鈴をテスト再生',
+    chimeRing3Label: '3鈴を手動再生（発表終了）',
     penBtn: 'ペン (D)',
     spotlightBtn: 'スポットライト (S)',
-    spotMinus: 'スポット半径 縮小 ([)',
-    spotPlus: 'スポット半径 拡大 (])',
-    spotlightSizeLabel: 'スポット半径 ([ / ])',
-    penMinus: 'ペン細く (-)',
-    penPlus: 'ペン太く (+)',
-    penWidthLabel: 'ペン太さ (- / +)',
-    inkColorsLabel: 'ペン色 (5色)',
-    jumpInputTooltip: 'ページ番号移動 (数字 + Enter)',
+    spotMinus: 'スポットライトを縮小 ([)',
+    spotPlus: 'スポットライトを拡大 (])',
+    spotlightSizeLabel: 'スポットライトのサイズ ([ / ])',
+    penMinus: 'ペンを細く (-)',
+    penPlus: 'ペンを太く (+)',
+    penWidthLabel: 'ペンの太さ (- / +)',
+    inkColorsLabel: 'ペンの色（赤・青・黄・緑・白）',
+    jumpInputTooltip: 'ページ番号で移動 (数字 + Enter)',
     cropSelectTooltip: '画面分割モード切替',
     monitorSelectTooltip: '聴衆用の投影先ディスプレイ',
     audienceStatusTooltip: '聴衆画面との接続状態',
     slideTargetTooltip: 'このスライドの目標時間 (秒)',
-    undoBtn: '直前の線を戻す',
+    undoBtn: '直前の手書きを取り消す',
     clearInkBtn: '手書きを消去 (C)',
     inkBtn: '手書きの表示切替 (H)',
-    guardBtn: '誤リロード防止',
-    statsBtn: 'リハーサル分析 (R)',
+    guardBtn: '誤操作ガード（終了・リロード防止）',
+    statsBtn: 'リハーサル時間分析 (R)',
     gridBtn: 'スライド一覧 (G)',
     gridAria: '一覧サムネイル (G)',
     outlineBtn: '目次アウトライン (O)',
     helpBtn: 'ヘルプ・ショートカット (?)',
-    uiGuideBtn: 'ボタン説明を一括表示 (I)',
-    uiGuideHeaderTitle: 'ボタン説明オーバーレイ (I)',
+    uiGuideBtn: '操作ガイドを表示 (I)',
+    uiGuideHeaderTitle: 'UI 操作ガイド (I)',
     uiGuideRow1: '上部バー',
     uiGuideRow2: '操作・強調',
     uiGuideNotes: 'ノート欄',
     uiGuideCloseHint: '画面クリックまたは Esc / I で閉じる',
-    uiGuideBlockDeckFiles: 'PDF 読み込み・サンプル・履歴・自動監視',
-    uiGuideBlockAudienceDisplay: 'ディスプレイ選択・聴衆起動・QR・進捗バー',
+    uiGuideBlockDeckFiles: 'PDF 読込・サンプル・履歴・自動監視',
+    uiGuideBlockAudienceDisplay: '投影先・聴衆画面・QR・進捗バー',
     uiGuideBlockAppSettings: 'テーマ・言語・操作ガイド (I)・ヘルプ (?)',
     uiGuideBlockSlideNav: 'スライド前後移動・番号ジャンプ',
     uiGuideBlockSplitCrop: 'ノート分割クロップ・左右入替',
     uiGuideBlockStageCurtain: '黒画面 (B / .)・白画面 (W)・画面固定 (F)',
     uiGuideBlockPointerInk: 'レーザー (L)・ペン (D)・スポット (S)・拡大 (Z)',
-    uiGuideBlockInkActions: '戻す・全消去 (C)・描線表示切替 (H)',
-    uiGuideBlockViewsGuard: 'フォーカスガード・時間分析 (R)・一覧 (G)・目次 (O)',
+    uiGuideBlockInkActions: '戻す・手書き消去 (C)・表示切替 (H)',
+    uiGuideBlockViewsGuard: '誤操作ガード・分析 (R)・一覧 (G)・目次 (O)',
     uiGuideBlockNotesFont: 'ノート文字サイズ (A- / A+)',
-    uiGuideBlockNotesTarget: 'スライド目標秒数・自動見積もり',
-    uiGuideBlockNotesIo: 'ノート編集 (E)・取込・埋め込み読込・書出',
+    uiGuideBlockNotesTarget: 'スライド目標秒数',
+    uiGuideBlockNotesIo: '編集 (E)・取込・埋込抽出・書出',
     quickGuideBtn: '使い方ガイド (?)',
     localeToggleTitle: '表示言語を切替 (JP / EN)',
     themeToLight: 'ライトモードへ切替',
@@ -769,11 +834,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     deleteRecent: '削除',
     quickStartHeading: 'クイックスタート',
     quickStartStep1Title: '1. 資料を読み込む',
-    quickStartStep1Desc: 'PDF（ノート同時可）をドロップするか、「サンプル読込」を押します。',
-    quickStartStep2Title: '2. ノートと目安時間を準備',
-    quickStartStep2Desc: '.md・Marp・.pdfpc・PDF注釈の取込、または E キーで直接編集します。',
+    quickStartStep1Desc: 'PDF や .typ（デスクトップ版）をドロップするか、「サンプル読込」を押します。',
+    quickStartStep2Title: '2. ノートと目標時間を準備',
+    quickStartStep2Desc: '.md・.pdfpc・PDF注釈の取込や E キー編集、ノート下部の「自動見積もり」に対応。',
     quickStartStep3Title: '3. 2画面で発表を開始',
-    quickStartStep3Desc: '「聴衆画面」で投影ウィンドウを開き、L でレーザー・S でスポットが使えます。',
+    quickStartStep3Desc: '「聴衆画面」で投影し、レーザー (L)・拡大 (Z)・QR (Q) などを活用できます。',
 
     nextSlide: '次のスライド',
     slideLabel: 'スライド',
@@ -789,7 +854,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pause: '一時停止',
     reset: 'リセット',
     durationMin: '発表時間 (分)',
-    warningMin: '警告残り (分)',
+    warningMin: '警告 (残り分)',
     endTimeLabel: '終了時刻',
 
     speakerNotesTitle: '発表者ノート',
@@ -805,9 +870,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     exportMdItem: 'Markdown (.md)',
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
-    exportMdBtn: 'Export .md',
-    exportJsonBtn: 'Export .json',
-    exportPdfpcBtn: 'Export .pdfpc',
+    exportMdBtn: 'Markdown 書出 (.md)',
+    exportJsonBtn: 'JSON 書出 (.json)',
+    exportPdfpcBtn: 'pdfpc 書出 (.pdfpc)',
     notesEditorPlaceholder: 'このスライドの発表者ノートを Markdown で入力...',
     noNotesPlaceholder: 'このスライドにはまだ発表者ノートがありません。',
     quickImportHintBtn: 'ノートを取り込む...',
@@ -840,18 +905,18 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpTabQuickStart: '使い方',
     helpTabShortcuts: 'ショートカット',
     helpTabFormats: 'ノート書式',
-    helpQuickStep1Title: '1. スライド PDF を開く',
+    helpQuickStep1Title: '1. スライドを読み込む / ライブコンパイル',
     helpQuickStep1Body:
-      'PDF を選択またはドロップします（縦型・混在サイズ・Touying 分割に対応）。Chromium 系ブラウザでは「自動更新」で typst watch と連動し自動再読込できます。',
+      'PDF を選択またはドロップします（縦型・混在サイズ・Touying 分割に対応）。デスクトップ版では .typ を直接ライブコンパイルでき、Chromium では「自動更新」で typst watch と連動できます。',
     helpQuickStep2Title: '2. ノートと目標時間を設定',
     helpQuickStep2Body:
-      'ノート欄の取込ボタンから .md・Marp・Slidev・.pdfpc・PDF注釈を読み込むか、E キーで編集します。<!-- target: 45 --> でスライド別秒数を設定できます。',
+      '.md・Marp・Slidev・.pdfpc・PDF注釈を読み込むか、E キーで編集します。ノート欄下部の「自動見積もり」から文字数に応じた目標秒数を一括設定できます。',
     helpQuickStep3Title: '3. 聴衆ウィンドウを外部画面へ表示',
     helpQuickStep3Body:
       '上部の「聴衆画面」で別ウィンドウを開き、投影先へ移動して F キーまたはダブルクリックで全画面化します。状態はローカルで同期・保存されます。',
     helpQuickStep4Title: '4. 発表中のポインターと分析',
     helpQuickStep4Body:
-      'レーザー (L)、ペン (D)、スポットライト (S：クリックで固定・ホイールや [ ] で拡縮)、黒/白カーテン (B/W)、画面固定 (F)、分析モーダル (R) を使えます。',
+      'レーザー (L)、ペン (D)、スポットライト (S)、拡大・パン (Z：ホイール拡大・ドラッグ移動・0 で解除)、黒/白画面 (B/W)、画面固定 (F)、QR (Q)、分析 (R) が使えます。',
 
     shortcutNav: '次のスライド / 前のスライド',
     shortcutHomeEnd: '最初 / 最後のスライドへ移動',
@@ -865,8 +930,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     shortcutZoomReset: 'スライド拡大のリセット',
     shortcutPen: 'フリーハンドペンの切替（+ / - で太さ調整）',
     shortcutSpotlight: 'スポットライト（クリック固定・ホイール / [ ] でサイズ変更）',
-    shortcutClearInk: '現在のスライドの描線を消去',
-    shortcutToggleInk: '描線の表示 / 非表示を切替',
+    shortcutClearInk: '現在のスライドの手書きを消去',
+    shortcutToggleInk: '手書きの表示 / 非表示を切替',
     shortcutStats: 'リハーサル時間分析を開く',
     shortcutGrid: 'スライド一覧グリッドを開く',
     shortcutOutline: 'PDF 見出しアウトラインを開く',
@@ -886,6 +951,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpFormatEmbeddedTitle: 'Typst #pdf.attach と PDF 注釈',
     helpFormatEmbeddedBody:
       'PDF に添付された Presio / pdfpc ノート、およびテキスト注釈・フリーテキスト注釈を読込時に自動で抽出します。',
+    helpFormatTypstSingleTitle: '単一 .typ 原稿（presenter-notes.typ / <pdfpc>）',
+    helpFormatTypstSingleBody:
+      'デスクトップ版では .typ ファイルを直接開いてライブコンパイルでき、#speaker-note・#presenter-config や Polylux / Touying の <pdfpc> ラベルからノートを自動抽出します。',
 
     gridOverviewTitle: 'スライド一覧 (G)',
     outlineTitle: '目次アウトライン (O)',
@@ -898,7 +966,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     totalActual: '実測合計',
     totalTarget: '目標合計',
     noTargetsSet: '目標未設定',
-    visitedSlides: '訪問スライド',
+    visitedSlides: '表示済みスライド',
     coverageSuffix: '% 到達',
     noTimingData: 'まだスライド滞在時間の記録がありません。',
     visitSingular: '回',
@@ -906,6 +974,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     applyActualAsTargets: '実測値を目標時間へ反映',
     exportReportMd: 'レポート保存 (.md)',
     exportReportCsv: 'レポート保存 (.csv)',
+    rehearsalGroupLogical: '論理スライド合算',
+    rehearsalGroupPhysical: '物理ページ別',
+    pacingOnTrack: '順調',
+    pacingAhead: '余裕',
+    pacingWarning: '残りわずか',
+    pacingOvertime: '超過',
+    pacingNoTarget: '目標なし',
 
     audienceStandbyTitle: 'Typst Presenter — 聴衆用ディスプレイ',
     audienceStandbySubtitle: '待機中 — 発表者画面でスライドが開かれると表示されます。',
@@ -928,7 +1003,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstCliStatusLabel: 'Typst CLI 状態',
     typstCliRecheck: '再確認',
     typstCliMissingGuide:
-      'PATH 上に typst CLI が見つかりません。以下のいずれかでインストールしてください:',
+      'PATH および標準のインストール先に typst CLI が見つかりません。以下のいずれかでインストールしてください:',
     typstWatchedFileLabel: '監視中の .typ ファイル',
     typstNoFileSelected: '.typ ファイル未選択',
     typstRecompileBtn: '再コンパイル',
@@ -943,15 +1018,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstStatusOk: 'Typst 正常',
     typstStatusError: 'Typst エラー',
     typstStatusCompiling: 'コンパイル中…',
+    typstBuildIdle: '待機中',
+    typstBuildCompiling: 'コンパイル中…',
+    typstBuildOk: '正常',
+    typstBuildError: 'エラー',
+    typstOptionInputHint: 'key=value（カンマまたは改行区切り）',
+    typstOptionFontPathHint: 'カンマまたは改行区切り',
     logicalShareLabel: 'サブスライド間でノート共有',
     logicalInheritedFrom: '継承元: p.',
     overwriteNotesMdItem: '元の .md へ直接上書き',
     msgOverwriteMdSuccess: '元の Markdown ノートを上書き保存しました:',
     msgOverwriteMarpProtected:
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
-    closeGuardModalTitle: '誤終了ガードが有効です',
+    closeGuardModalTitle: '誤操作ガードが有効です',
     closeGuardModalDesc:
-      '発表中の誤操作防止ガードが ON になっています。このままアプリを終了しますか？',
+      '発表中の誤終了・リロード防止ガードが ON になっています。このままアプリを終了しますか？',
     closeGuardKeepPresenting: '発表を続ける',
     closeGuardForceExit: 'ガードを解除して終了',
     formatBulletTypstSingle:
@@ -959,6 +1040,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     paneSplitHandleAria: 'スライドとノート領域の幅を調整',
     paneSplitHandleTitle: 'ドラッグで幅を調整（ダブルクリックで初期比率にリセット）',
     readingTimeBtnTooltip: '原稿文字数から目標時間を自動見積もり',
+    readingTimeBtnLabel: '自動見積もり',
+    readingTimeEstimatePrefix: '目安',
+    readingTimeDeckTotalLabel: '全スライド合計',
+    readingTimeUnitSlides: '件',
+    readingTimeEmptyCount: '原稿なし',
     readingTimePopoverAria: '目標時間の自動見積もり',
     readingTimeTitle: '目標時間の自動見積もり',
     readingSpeedSlow: 'ゆっくり',
@@ -969,5 +1055,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     readingTimeApplyMissing: '未設定のみ一括適用',
     readingTimeApplyAll: '全スライドへ上書き適用',
     readingTimeAppliedToast: '目標時間の自動見積もりを反映しました:',
+    msgWatchingPdf: 'ファイルの自動監視を開始しました:',
+    msgAutoReloadedPdf: '自動再読込しました:',
+    msgWatchFailed: 'エラー: ファイル監視に失敗しました',
+    msgWatchStartFailed: 'エラー: 自動監視を開始できませんでした',
+    msgSampleLoadFailed: 'エラー: サンプル資料の読み込みに失敗しました',
+    msgSidecarParseFailed: 'エラー: ノートファイルの解析に失敗しました',
+    msgOpenNotesFailed: 'エラー: ノートファイルを開けませんでした',
+    msgOverwriteFailed: 'エラー: ファイルの上書き保存に失敗しました',
+    msgEmptyPdfNamed: 'エラー: 空の PDF ファイル (0 bytes) です:',
   },
 };

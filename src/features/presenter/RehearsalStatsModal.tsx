@@ -63,7 +63,7 @@ export function RehearsalStatsModal({
   onExportMarkdown,
   onExportCsv,
 }: RehearsalStatsModalProps) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const hasLogicalGroups = useMemo(
     () => hasRepeatedPageLabels(pageLabels, report.totalPages),
     [pageLabels, report.totalPages],
@@ -171,13 +171,7 @@ export function RehearsalStatsModal({
                     : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                {groupByLogical
-                  ? locale === 'ja'
-                    ? '論理スライド合算'
-                    : 'Logical Slides'
-                  : locale === 'ja'
-                    ? '物理ページ別'
-                    : 'Physical Pages'}
+                {groupByLogical ? t.rehearsalGroupLogical : t.rehearsalGroupPhysical}
               </button>
             )}
             {totalDelta !== null && (
@@ -297,7 +291,13 @@ export function RehearsalStatsModal({
                           slide.status,
                         )}`}
                       >
-                        {slide.status}
+                        {slide.status === 'overtime'
+                          ? t.pacingOvertime
+                          : slide.status === 'ahead'
+                            ? t.pacingAhead
+                            : slide.status === 'on-track'
+                              ? t.pacingOnTrack
+                              : t.pacingNoTarget}
                       </span>
                     </div>
                   </div>

@@ -180,6 +180,7 @@ export function TypstCompileDrawer({
             <div className="mb-2 flex items-center justify-between">
               <span className="font-semibold">{t.typstDiagnosticsTitle}</span>
               <span
+                data-build-status={buildStatus}
                 className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
                   buildStatus === 'error'
                     ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
@@ -188,7 +189,13 @@ export function TypstCompileDrawer({
                       : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                 }`}
               >
-                {buildStatus}
+                {buildStatus === 'error'
+                  ? t.typstBuildError
+                  : buildStatus === 'ok'
+                    ? t.typstBuildOk
+                    : buildStatus === 'compiling'
+                      ? t.typstBuildCompiling
+                      : t.typstBuildIdle}
               </span>
             </div>
 
@@ -244,7 +251,7 @@ export function TypstCompileDrawer({
             </label>
             <label className="block">
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                --input (key=value, comma or newline separated)
+                --input ({t.typstOptionInputHint})
               </span>
               <input
                 type="text"
@@ -256,7 +263,7 @@ export function TypstCompileDrawer({
             </label>
             <label className="block">
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                --font-path (comma or newline separated)
+                --font-path ({t.typstOptionFontPathHint})
               </span>
               <input
                 type="text"

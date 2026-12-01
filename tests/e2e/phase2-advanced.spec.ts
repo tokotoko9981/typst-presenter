@@ -308,15 +308,14 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
       '',
     ].join('\n');
 
+    const notesPanel = getNotesPanel(page);
     try {
       fs.writeFileSync(marpFile, marpContent, 'utf-8');
       await uploadSidecarFile(page, marpFile);
+      await expect(notesPanel).toContainText('Marp Speaker Note 1 Alpha');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
-
-    const notesPanel = getNotesPanel(page);
-    await expect(notesPanel).toContainText('Marp Speaker Note 1 Alpha');
     const slide1NotesText = await notesPanel.innerText();
     expect(slide1NotesText).not.toContain('_class: lead');
     expect(slide1NotesText).not.toContain('Visible Slide 1 Heading');

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import {
   READING_SPEED_PRESETS,
@@ -6,9 +6,10 @@ import {
   type ReadingSpeedPreset,
   type ReadingTimeEstimate,
 } from '../../../core/notes/readingTime.ts';
+import { formatDurationMMSS } from '../../../core/timer/TimerEngine.ts';
 
 export interface ReadingTimePopoverProps {
-  anchor: { top: number; left: number };
+  anchor: { top: number; left: number; triggerTop?: number; triggerRight?: number };
   anchorRef: React.RefObject<HTMLButtonElement | null>;
   preset: ReadingSpeedPreset;
   currentEstimate: ReadingTimeEstimate;
@@ -41,6 +42,42 @@ export function ReadingTimePopover({
 }: ReadingTimePopoverProps) {
   const { locale, t } = useI18n();
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState<number>(POPOVER_ESTIMATED_HEIGHT_PX);
+  const [liveAnchor, setLiveAnchor] = useState(anchor);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+
+  useEffect(() => {
+    setLiveAnchor(anchor);
+  }, [anchor]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      const rect = anchorRef.current?.getBoundingClientRect();
+      if (rect) {
+        setLiveAnchor({
+          top: Math.round(rect.bottom + 6),
+          left: Math.round(rect.left),
+          triggerTop: Math.round(rect.top),
+          triggerRight: Math.round(rect.right),
+        });
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [anchorRef]);
+
+  useLayoutEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const h = Math.ceil(el.getBoundingClientRect().height);
+    if (h > 0 && Math.abs(h - measuredHeight) > 2) {
+      setMeasuredHeight(h);
+    }
+  }, [measuredHeight, preset, currentEstimate.estimatedSeconds, overwriteEstimate.totalEstimatedSeconds]);
 
   useEffect(() => {
     const handleMouseDown = (e: MouseEvent) => {
@@ -68,13 +105,17 @@ export function ReadingTimePopover({
     };
   }, [anchorRef, onClose]);
 
-  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
-  const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const clampedLeft = Math.max(8, Math.min(viewportW - POPOVER_WIDTH_PX - 8, anchor.left));
-  const fitsBelow = anchor.top + POPOVER_ESTIMATED_HEIGHT_PX <= viewportH - 8;
-  const clampedTop = fitsBelow
-    ? Math.max(8, anchor.top)
-    : Math.max(8, anchor.top - POPOVER_ESTIMATED_HEIGHT_PX - 38);
+  const viewportW = viewport.w;
+  const viewportH = viewport.h;
+  const preferredLeft =
+    liveAnchor.triggerRight !== undefined
+      ? liveAnchor.triggerRight - POPOVER_WIDTH_PX
+      : liveAnchor.left;
+  const clampedLeft = Math.max(8, Math.min(viewportW - POPOVER_WIDTH_PX - 8, preferredLeft));
+  const fitsBelow = liveAnchor.top + measuredHeight <= viewportH - 8;
+  const triggerTop = liveAnchor.triggerTop ?? liveAnchor.top - 32;
+  const rawTop = fitsBelow ? liveAnchor.top : triggerTop - measuredHeight - 6;
+  const clampedTop = Math.max(8, Math.min(Math.max(8, viewportH - measuredHeight - 8), rawTop));
 
   const cfg = READING_SPEED_PRESETS[preset];
   const speedSubtitle =
@@ -146,10 +187,18 @@ export function ReadingTimePopover({
             </span>
           )}
         </div>
-        <div className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
-          {currentEstimate.estimatedSeconds > 0
-            ? `${currentEstimate.estimatedSeconds} ${t.secondsUnit}`
-            : t.readingTimeNoScript}
+        <div className="mt-1 flex items-baseline justify-between gap-2">
+          <div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+            {currentEstimate.estimatedSeconds > 0
+              ? `${currentEstimate.estimatedSeconds} ${t.secondsUnit}`
+              : t.readingTimeNoScript}
+          </div>
+          {overwriteEstimate.totalEstimatedSeconds > 0 && (
+            <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+              {t.readingTimeDeckTotalLabel}:{' '}
+              {formatDurationMMSS(overwriteEstimate.totalEstimatedSeconds * 1000)}
+            </span>
+          )}
         </div>
       </div>
 
@@ -177,7 +226,7 @@ export function ReadingTimePopover({
         >
           <span>{t.readingTimeApplyMissing}</span>
           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-            {missingEstimate.updatedCount}
+            {missingEstimate.updatedCount} {t.readingTimeUnitSlides}
           </span>
         </button>
 
@@ -190,7 +239,7 @@ export function ReadingTimePopover({
         >
           <span>{t.readingTimeApplyAll}</span>
           <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-            {overwriteEstimate.updatedCount}
+            {overwriteEstimate.updatedCount} {t.readingTimeUnitSlides}
           </span>
         </button>
       </div>

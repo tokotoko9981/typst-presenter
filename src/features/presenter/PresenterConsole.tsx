@@ -351,9 +351,12 @@ export function PresenterConsole() {
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [paneSplitRatio, setPaneSplitRatio] = useState<number>(DEFAULT_PANE_SPLIT_RATIO);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
-  const [readingTimeAnchor, setReadingTimeAnchor] = useState<{ top: number; left: number } | null>(
-    null,
-  );
+  const [readingTimeAnchor, setReadingTimeAnchor] = useState<{
+    top: number;
+    left: number;
+    triggerTop?: number;
+    triggerRight?: number;
+  } | null>(null);
   const [readingSpeedPreset, setReadingSpeedPreset] = useState<ReadingSpeedPreset>(
     DEFAULT_READING_SPEED_PRESET,
   );
@@ -1287,27 +1290,27 @@ export function PresenterConsole() {
           isFirstCallback = false;
           if (wasFirst && !stateRef.current.meta) {
             await ingestPdfBytes(bytes, fileName);
-            setInfoMessage(`Watching ${fileName} for changes.`);
+            setInfoMessage(`${t.msgWatchingPdf} ${fileName}`);
             return;
           }
           await hotReloadPdfBytes(bytes, fileName);
           setInfoMessage(
-            wasFirst ? `Watching ${fileName} for changes.` : `Auto-reloaded ${fileName}`,
+            wasFirst ? `${t.msgWatchingPdf} ${fileName}` : `${t.msgAutoReloadedPdf} ${fileName}`,
           );
         },
         (status) => {
           setPdfWatchStatus(status);
           if (status.error) {
-            setErrorMessage(`Error: File watch failed (${status.error}).`);
+            setErrorMessage(`${t.msgWatchFailed} (${status.error}).`);
           }
         },
       );
     } catch (err) {
       setErrorMessage(
-        `Error: Failed to start PDF watch (${err instanceof Error ? err.message : String(err)}).`,
+        `${t.msgWatchStartFailed} (${err instanceof Error ? err.message : String(err)}).`,
       );
     }
-  }, [ingestPdfBytes, hotReloadPdfBytes]);
+  }, [ingestPdfBytes, hotReloadPdfBytes, t]);
 
   const handleOpenRecentDeck = useCallback(
     async (deckId: string) => {
@@ -1456,17 +1459,17 @@ export function PresenterConsole() {
       );
     } catch (err) {
       setErrorMessage(
-        `Error: Failed to load sample deck (${err instanceof Error ? err.message : String(err)}).`,
+        `${t.msgSampleLoadFailed} (${err instanceof Error ? err.message : String(err)}).`,
       );
     }
-  }, [ingestPdfBytes]);
+  }, [ingestPdfBytes, t.msgSampleLoadFailed]);
 
   const handlePdfFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (file.size === 0) {
-      setErrorMessage(`Error: Empty PDF file "${file.name}" (0 bytes).`);
+      setErrorMessage(`${t.msgEmptyPdfNamed} "${file.name}" (0 bytes).`);
       return;
     }
     const buf = await file.arrayBuffer();
@@ -1492,13 +1495,13 @@ export function PresenterConsole() {
         void parsed;
       } catch (err) {
         setErrorMessage(
-          `Error: Failed to parse sidecar file "${file.name}" (${
+          `${t.msgSidecarParseFailed} "${file.name}" (${
             err instanceof Error ? err.message : String(err)
           }).`,
         );
       }
     },
-    [applySidecarContent, meta],
+    [applySidecarContent, meta, t.msgSidecarParseFailed],
   );
 
   const handleChooseNotesFile = useCallback(async () => {
@@ -1529,7 +1532,7 @@ export function PresenterConsole() {
         return;
       } catch (err) {
         setErrorMessage(
-          `Error: Failed to open notes file (${err instanceof Error ? err.message : String(err)}).`,
+          `${t.msgOpenNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
         );
         return;
       }
@@ -1559,14 +1562,14 @@ export function PresenterConsole() {
         return;
       } catch (err) {
         setErrorMessage(
-          `Error: Failed to open notes file (${err instanceof Error ? err.message : String(err)}).`,
+          `${t.msgOpenNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
         );
         return;
       }
     }
 
     sidecarFileInputRef.current?.click();
-  }, [applySidecarContent, fsAccessSupported, meta, tauriMode]);
+  }, [applySidecarContent, fsAccessSupported, meta, tauriMode, t.msgOpenNotesFailed]);
 
   const handleSidecarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1590,7 +1593,7 @@ export function PresenterConsole() {
 
     if (pdfFile) {
       if (pdfFile.size === 0) {
-        setErrorMessage(`Error: Empty PDF file "${pdfFile.name}" (0 bytes).`);
+        setErrorMessage(`${t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes).`);
         return;
       }
       const buf = await pdfFile.arrayBuffer();
@@ -2140,7 +2143,7 @@ export function PresenterConsole() {
       setInfoMessage(`${t.msgOverwriteMdSuccess} ${linkedNotesSource!.fileName}`);
     } catch (err) {
       setErrorMessage(
-        `Error: Failed to overwrite "${linkedNotesSource!.fileName}" (${
+        `${t.msgOverwriteFailed} "${linkedNotesSource!.fileName}" (${
           err instanceof Error ? err.message : String(err)
         }).`,
       );
@@ -2191,9 +2194,10 @@ export function PresenterConsole() {
     [meta, notesBundle, locale],
   );
 
+  const activeSlideScript = isEditingNotes ? draftNoteText : currentSlideMarkdown;
   const currentReadingEstimate = useMemo(
-    () => estimateReadingSeconds(currentSlideMarkdown, readingSpeedPreset),
-    [currentSlideMarkdown, readingSpeedPreset],
+    () => estimateReadingSeconds(activeSlideScript, readingSpeedPreset),
+    [activeSlideScript, readingSpeedPreset],
   );
 
   const missingReadingEstimate = useMemo(
@@ -2275,7 +2279,7 @@ export function PresenterConsole() {
       await storageService.saveNotes(updatedBundle);
       setInfoMessage(
         locale === 'ja'
-          ? `${t.readingTimeAppliedToast} ${appliedCount} スライド`
+          ? `目標時間の自動見積もりを ${appliedCount} スライドに反映しました。`
           : `${t.readingTimeAppliedToast} ${appliedCount} slide(s).`,
       );
     },
@@ -3689,7 +3693,8 @@ export function PresenterConsole() {
                 </span>
                 <button
                   type="button"
-                  aria-label="Zoom out"
+                  aria-label={t.zoomOutBtn}
+                  title={t.zoomOutBtn}
                   onClick={() =>
                     handleZoomChange(zoomAtPoint(zoomState, zoomState.scale / 1.25, 0.5, 0.5))
                   }
@@ -3699,7 +3704,8 @@ export function PresenterConsole() {
                 </button>
                 <button
                   type="button"
-                  aria-label="Zoom in"
+                  aria-label={t.zoomInBtn}
+                  title={t.zoomInBtn}
                   onClick={() =>
                     handleZoomChange(zoomAtPoint(zoomState, zoomState.scale * 1.25, 0.5, 0.5))
                   }
@@ -3874,7 +3880,13 @@ export function PresenterConsole() {
                             : 'border border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-300'
                     }`}
                   >
-                    {timerSnapshot.pacingStatus}
+                    {timerSnapshot.pacingStatus === 'overtime'
+                      ? t.pacingOvertime
+                      : timerSnapshot.pacingStatus === 'warning'
+                        ? t.pacingWarning
+                        : timerSnapshot.pacingStatus === 'ahead'
+                          ? t.pacingAhead
+                          : t.pacingOnTrack}
                   </div>
                 </div>
 
@@ -4157,37 +4169,6 @@ export function PresenterConsole() {
                     />
                     <span>{t.secondsUnit}</span>
                   </label>
-                  <button
-                    ref={readingTimeBtnRef}
-                    type="button"
-                    data-testid="reading-time-button"
-                    data-coachmark-group="notes"
-                    data-coachmark-block="notes-target"
-                    aria-haspopup="dialog"
-                    aria-expanded={readingTimeAnchor !== null}
-                    aria-label={t.readingTimeBtnTooltip}
-                    title={t.readingTimeBtnTooltip}
-                    onClick={() => {
-                      if (readingTimeAnchor) {
-                        setReadingTimeAnchor(null);
-                        return;
-                      }
-                      const rect = readingTimeBtnRef.current?.getBoundingClientRect();
-                      if (rect) {
-                        setReadingTimeAnchor({
-                          top: Math.round(rect.bottom + 6),
-                          left: Math.round(rect.left),
-                        });
-                      }
-                    }}
-                    className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border transition xl:h-7 xl:w-7 ${
-                      readingTimeAnchor
-                        ? 'border-blue-500 bg-blue-600 text-white'
-                        : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700/70 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white'
-                    }`}
-                  >
-                    <Calculator className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
                 </div>
 
                 <div className="flex shrink-0 flex-nowrap items-center gap-1">
@@ -4397,6 +4378,57 @@ export function PresenterConsole() {
                   )}
                 </div>
               )}
+
+              {/* Pinned Notes Script Count & Auto-Estimate Bar */}
+              <div className="mt-1.5 flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 pt-1.5 text-[11px] dark:border-slate-800">
+                <span
+                  data-testid="notes-reading-stats"
+                  className="min-w-0 truncate font-mono text-slate-500 tabular-nums dark:text-slate-400"
+                >
+                  {currentReadingEstimate.cjkChars > 0 || currentReadingEstimate.latinWords > 0
+                    ? locale === 'ja'
+                      ? `${currentReadingEstimate.cjkChars} 字・${currentReadingEstimate.latinWords} 語`
+                      : `${currentReadingEstimate.cjkChars} chars · ${currentReadingEstimate.latinWords} words`
+                    : t.readingTimeEmptyCount}
+                </span>
+
+                <button
+                  ref={readingTimeBtnRef}
+                  type="button"
+                  data-testid="reading-time-button"
+                  aria-haspopup="dialog"
+                  aria-expanded={readingTimeAnchor !== null}
+                  aria-label={t.readingTimeBtnTooltip}
+                  title={t.readingTimeBtnTooltip}
+                  onClick={() => {
+                    if (readingTimeAnchor) {
+                      setReadingTimeAnchor(null);
+                      return;
+                    }
+                    const rect = readingTimeBtnRef.current?.getBoundingClientRect();
+                    if (rect) {
+                      setReadingTimeAnchor({
+                        top: Math.round(rect.bottom + 6),
+                        left: Math.round(rect.left),
+                        triggerTop: Math.round(rect.top),
+                        triggerRight: Math.round(rect.right),
+                      });
+                    }
+                  }}
+                  className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition ${
+                    readingTimeAnchor
+                      ? 'border-blue-500 bg-blue-600 text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-600/60 dark:hover:bg-slate-700 dark:hover:text-white'
+                  }`}
+                >
+                  <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {currentReadingEstimate.estimatedSeconds > 0
+                      ? `${t.readingTimeEstimatePrefix} ${currentReadingEstimate.estimatedSeconds}${t.secondsUnit} · ${t.readingTimeBtnLabel}`
+                      : t.readingTimeBtnLabel}
+                  </span>
+                </button>
+              </div>
             </section>
           </div>
         </div>

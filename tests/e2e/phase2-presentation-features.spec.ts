@@ -148,6 +148,22 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     await expect(presenterDetailCanvas).toHaveAttribute('data-detail-active', 'false');
     await expect(audienceDetailCanvas).toHaveAttribute('data-detail-active', 'false');
 
+    // Rapid consecutive small wheel-in ticks must accumulate monotonically without rollback
+    await pressShortcut(page, 'z');
+    await page.mouse.move(box!.x + box!.width * 0.5, box!.y + box!.height * 0.5);
+    for (let i = 0; i < 6; i += 1) {
+      await page.mouse.wheel(0, -40);
+    }
+    await expect(async () => {
+      const pScale = Number(await presenterZoomLayer.getAttribute('data-zoom-scale'));
+      const aScale = Number(await audienceZoomLayer.getAttribute('data-zoom-scale'));
+      expect(pScale).toBeGreaterThanOrEqual(1.45);
+      expect(aScale).toBeCloseTo(pScale, 2);
+    }).toPass({ timeout: 5_000 });
+    await expect(presenterDetailCanvas).toHaveAttribute('data-detail-active', 'true', {
+      timeout: 5_000,
+    });
+
     presenterErrors.assertNoErrors();
     audienceErrors.assertNoErrors();
   });

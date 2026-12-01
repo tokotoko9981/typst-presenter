@@ -214,6 +214,14 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
                   {t.helpFormatEmbeddedBody}
                 </p>
               </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/70">
+                <h3 className="font-semibold text-slate-900 dark:text-white">
+                  {t.helpFormatTypstSingleTitle}
+                </h3>
+                <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-300">
+                  {t.helpFormatTypstSingleBody}
+                </p>
+              </div>
             </div>
           )}
         </div>

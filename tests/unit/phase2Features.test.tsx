@@ -17,7 +17,10 @@ import {
   DEFAULT_ZOOM_STATE,
   clampZoomState,
   computeRelativeZoomTransform,
+  computeWheelZoomFactor,
+  isZoomNearlyEqual,
   isZoomed,
+  lerpZoomState,
   panByNormalizedDelta,
   zoomAtPoint,
 } from '../../src/core/zoom/zoomMath.ts';
@@ -252,6 +255,32 @@ describe('Phase 2 Features — Unit Tests', () => {
       expect(shifted.relScale).toBeCloseTo(1.5, 6);
       expect(shifted.deltaPanX).toBeCloseTo(0.2, 6);
       expect(shifted.deltaPanY).toBeCloseTo(0.05, 6);
+    });
+
+    it('computes continuous wheel factors, preserves small trackpad zoom-in, and interpolates smoothly', () => {
+      expect(computeWheelZoomFactor(0)).toBe(1);
+      expect(computeWheelZoomFactor(-100)).toBeGreaterThan(1.1);
+      expect(computeWheelZoomFactor(100)).toBeLessThan(0.9);
+      expect(computeWheelZoomFactor(-3, 1)).toBeCloseTo(computeWheelZoomFactor(-96, 0), 6);
+      expect(computeWheelZoomFactor(-40, 0, true)).toBeGreaterThan(computeWheelZoomFactor(-40, 0, false));
+      expect(computeWheelZoomFactor(-1000)).toBeCloseTo(computeWheelZoomFactor(-240), 6);
+
+      // Gentle trackpad zoom-in from 1.0 must not roll back to 1.0
+      const gentleStep = zoomAtPoint(DEFAULT_ZOOM_STATE, 1.018, 0.6, 0.4);
+      expect(gentleStep.scale).toBeCloseTo(1.018, 4);
+      expect(isZoomed(gentleStep)).toBe(true);
+
+      // Zooming out near 1.0 snaps cleanly back to DEFAULT_ZOOM_STATE
+      const snapOut = zoomAtPoint(gentleStep, 1.01, 0.6, 0.4);
+      expect(snapOut).toEqual(DEFAULT_ZOOM_STATE);
+
+      // Linear interpolation preserves cursor-anchored trajectory and converges
+      const target = zoomAtPoint(DEFAULT_ZOOM_STATE, 2.5, 0.75, 0.25);
+      const mid = lerpZoomState(DEFAULT_ZOOM_STATE, target, 0.5);
+      expect(mid.scale).toBeCloseTo(1.75, 3);
+      expect(isZoomNearlyEqual(mid, target)).toBe(false);
+      const done = lerpZoomState(target, target, 1);
+      expect(isZoomNearlyEqual(done, target)).toBe(true);
     });
   });
 

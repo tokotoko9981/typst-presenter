@@ -182,11 +182,23 @@ function computeCalloutLayout(
   const rightItems = anchors
     .filter((a) => a.group === 'timer' || a.group === 'note')
     .sort((a, b) => a.top - b.top);
+  const timerAnchor = anchors.find((a) => a.group === 'timer');
+  const sysObstacleBoxes: Box[] = rightItems.map((a) => ({
+    left: a.left,
+    top: a.top,
+    right: a.right,
+    bottom: a.bottom,
+  }));
 
   const headerBottom = sysItems.length > 0 ? Math.max(...sysItems.map((a) => a.bottom)) : 40;
   const dockTop = stageItems.length > 0 ? Math.min(...stageItems.map((a) => a.top)) : vh - 36;
   const rightPaneLeft =
     rightItems.length > 0 ? Math.min(...rightItems.map((a) => a.left)) : Math.round(vw * 0.58);
+  const sysMaxRight = timerAnchor ? Math.max(280, Math.floor(timerAnchor.left) - 12) : vw - 8;
+  const sysRowStartY = Math.max(
+    headerBottom + 10,
+    timerAnchor ? Math.floor(timerAnchor.top) + 8 : headerBottom + 10,
+  );
 
   const placed: PlacedCallout[] = [];
   const placedBoxes: Box[] = [
@@ -224,27 +236,34 @@ function computeCalloutLayout(
       height: 24,
     };
 
-  // 1. SYS (Top Master Bar -> callouts placed BELOW, leaders point DOWN)
+  // 1. SYS (Top Master Bar -> callouts placed BELOW, kept clear of TIMER/NOTE panels)
+  let shiftedAboveTimerCount = 0;
   for (let i = 0; i < sysItems.length; i++) {
     const item = sysItems[i]!;
     const { width: rawW, height: pillH } = getSize(item);
-    const pillW = Math.min(rawW, vw - 16);
     const anchorX = clamp(item.left + item.width / 2, 8, vw - 8);
     const anchorY = item.bottom;
-    const idealX = clamp(anchorX - pillW / 2, 8, vw - 8 - pillW);
+    const trailingShifted = sysItems
+      .slice(i + 1)
+      .filter((s) => clamp(s.left + s.width / 2, 8, vw - 8) > sysMaxRight).length;
+    const pillW = Math.min(rawW, sysMaxRight - 8);
+    const itemMaxRight = Math.max(8 + pillW, Math.min(sysMaxRight, sysMaxRight - trailingShifted * 16));
+    const idealX = clamp(anchorX - pillW / 2, 8, itemMaxRight - pillW);
 
     let chosenX = idealX;
-    let chosenY = headerBottom + 10;
+    let chosenY = sysRowStartY;
     let found = false;
 
     for (let row = 0; row < 4 && !found; row++) {
-      const y = headerBottom + 10 + row * (pillH + 8);
-      for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184]) {
-        const x = clamp(idealX + dx, 8, vw - 8 - pillW);
+      const y = sysRowStartY + row * (pillH + 8);
+      for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240]) {
+        const x = clamp(idealX + dx, 8, itemMaxRight - pillW);
         const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
+        const candidateDropX = clamp(anchorX, x + 8, x + pillW - 8);
         if (
           !placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
-          !verticalLeaderCrossesBoxes(anchorX, anchorY, y, sysPillBoxes) &&
+          !sysObstacleBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
+          !verticalLeaderCrossesBoxes(candidateDropX, anchorY, y, sysPillBoxes) &&
           !boxCrossesLeaders(candidate, placedSysLeaders)
         ) {
           chosenX = x;
@@ -256,11 +275,14 @@ function computeCalloutLayout(
     }
     if (!found) {
       for (let row = 0; row < 6 && !found; row++) {
-        const y = headerBottom + 10 + row * (pillH + 8);
-        for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240]) {
-          const x = clamp(idealX + dx, 8, vw - 8 - pillW);
+        const y = sysRowStartY + row * (pillH + 8);
+        for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240, -300, 300]) {
+          const x = clamp(idealX + dx, 8, itemMaxRight - pillW);
           const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
-          if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 6, 4))) {
+          if (
+            !placedBoxes.some((b) => boxesOverlap(candidate, b, 6, 4)) &&
+            !sysObstacleBoxes.some((b) => boxesOverlap(candidate, b, 6, 4))
+          ) {
             chosenX = x;
             chosenY = y;
             found = true;
@@ -281,12 +303,18 @@ function computeCalloutLayout(
 
     const targetX = clamp(anchorX, chosenX + 8, chosenX + pillW - 8);
     const targetY = chosenY;
-    const elbowY = anchorY + Math.round((targetY - anchorY) * 0.55);
+    let elbowY = anchorY + Math.round((targetY - anchorY) * 0.55);
+    if (timerAnchor && anchorX > timerAnchor.left - 8 && Math.abs(anchorX - targetX) >= 2) {
+      const seamMinY = anchorY + 2;
+      const seamMaxY = Math.max(seamMinY, Math.floor(timerAnchor.top) - 1);
+      elbowY = Math.min(seamMaxY, seamMinY + shiftedAboveTimerCount * 2);
+      shiftedAboveTimerCount += 1;
+    }
     const pathD =
       Math.abs(anchorX - targetX) < 2
         ? `M ${anchorX} ${anchorY} L ${anchorX} ${targetY}`
         : `M ${anchorX} ${anchorY} L ${anchorX} ${elbowY} L ${targetX} ${elbowY} L ${targetX} ${targetY}`;
-    placedSysLeaders.push({ x: anchorX, top: anchorY, bottom: targetY });
+    placedSysLeaders.push({ x: targetX, top: elbowY, bottom: targetY });
 
     placed.push({
       ...item,

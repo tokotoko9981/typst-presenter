@@ -3366,7 +3366,7 @@ export function PresenterConsole() {
                 <button
                   type="button"
                   onClick={() => pdfFileInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] px-3.5 text-xs font-semibold text-[var(--tp-bg-canvas)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--tp-bg-panel)]"
                 >
                   <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{t.choosePdfFile}</span>
@@ -3413,6 +3413,8 @@ export function PresenterConsole() {
                 <button
                   type="button"
                   data-testid="onboarding-quick-guide-button"
+                  title={t.helpModalTitle}
+                  aria-label={t.helpBtn}
                   onClick={() => {
                     setHelpInitialTab('quickstart');
                     setActiveModal('help');

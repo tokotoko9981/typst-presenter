@@ -188,18 +188,41 @@ test.describe('Phase 1 UX — Remote Shortcuts, Audience Cleanup, and Block UI G
       const pillBoxes = await page.getByTestId('ui-guide-pill').evaluateAll((els) =>
         els.map((el) => {
           const r = el.getBoundingClientRect();
-          return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          return {
+            block: el.getAttribute('data-block') ?? '',
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+          };
         }),
       );
       expect(pillBoxes.length).toBeGreaterThanOrEqual(7);
       expect(pillBoxes.length).toBeLessThanOrEqual(12);
 
+      const timerBox = await page.getByTestId('timer-panel').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      });
+
       for (let i = 0; i < pillBoxes.length; i++) {
+        const p = pillBoxes[i]!;
+        expect(p.left).toBeGreaterThanOrEqual(0);
+        expect(p.top).toBeGreaterThanOrEqual(0);
+        expect(p.right).toBeLessThanOrEqual(vp.width);
+        expect(p.bottom).toBeLessThanOrEqual(vp.height);
+
+        const overlapsTimer =
+          p.left < timerBox.right &&
+          p.right > timerBox.left &&
+          p.top < timerBox.bottom &&
+          p.bottom > timerBox.top;
+        expect(overlapsTimer, `pill ${p.block} overlaps timer-panel`).toBe(false);
+
         for (let j = i + 1; j < pillBoxes.length; j++) {
-          const a = pillBoxes[i]!;
           const b = pillBoxes[j]!;
           const overlaps =
-            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+            p.left < b.right && p.right > b.left && p.top < b.bottom && p.bottom > b.top;
           expect(overlaps).toBe(false);
         }
       }

@@ -159,21 +159,21 @@ describe('Phase 1 UX — CurtainIcons', () => {
 });
 
 describe('Phase 1 UX — UiGuideOverlay (Pattern C)', () => {
+  const mockRect = (left: number, top: number, width: number, height: number): DOMRect =>
+    ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON: () => ({}),
+    }) as DOMRect;
+
   it('merges controls sharing data-coachmark-block into one pill and handles close interactions', () => {
     const onClose = vi.fn();
-
-    const mockRect = (left: number, top: number, width: number, height: number): DOMRect =>
-      ({
-        left,
-        top,
-        width,
-        height,
-        right: left + width,
-        bottom: top + height,
-        x: left,
-        y: top,
-        toJSON: () => ({}),
-      }) as DOMRect;
 
     render(
       <I18nProvider>
@@ -231,6 +231,66 @@ describe('Phase 1 UX — UiGuideOverlay (Pattern C)', () => {
     // Clicking backdrop closes
     fireEvent.click(screen.getByTestId('ui-guide-overlay'));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps top-right SYS callouts clear of the TIMER panel box', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    const timerBox = { left: 967, top: 40, width: 313, height: 165 };
+    render(
+      <I18nProvider>
+        <div>
+          <div
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-output"
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => mockRect(940, 6, 170, 28);
+            }}
+          >
+            Output
+          </div>
+          <div
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
+            ref={(el) => {
+              if (el) el.getBoundingClientRect = () => mockRect(1120, 6, 150, 28);
+            }}
+          >
+            Util
+          </div>
+          <section
+            data-coachmark-group="timer"
+            data-coachmark-block="timer-instrument"
+            ref={(el) => {
+              if (el) {
+                el.getBoundingClientRect = () =>
+                  mockRect(timerBox.left, timerBox.top, timerBox.width, timerBox.height);
+              }
+            }}
+          >
+            Timer
+          </section>
+          <UiGuideOverlay onClose={() => {}} />
+        </div>
+      </I18nProvider>,
+    );
+
+    const pills = screen.getAllByTestId('ui-guide-pill');
+    const sysPills = pills.filter((p) => p.dataset.group === 'sys');
+    expect(sysPills).toHaveLength(2);
+    for (const pill of sysPills) {
+      const left = Number.parseFloat(pill.style.left);
+      const top = Number.parseFloat(pill.style.top);
+      const maxWidth = Number.parseFloat(pill.style.maxWidth);
+      const right = left + maxWidth;
+      const bottom = top + 24;
+      const overlapsTimer =
+        left < timerBox.left + timerBox.width &&
+        right > timerBox.left &&
+        top < timerBox.top + timerBox.height &&
+        bottom > timerBox.top;
+      expect(overlapsTimer).toBe(false);
+    }
   });
 });
 

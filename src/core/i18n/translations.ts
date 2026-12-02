@@ -495,7 +495,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideBlockNotesFont: 'Note Font Size (A- / A+)',
     uiGuideBlockNotesTarget: 'Slide Target Seconds',
     uiGuideBlockNotesIo: 'Edit (E) · Import · Embedded · Export',
-    quickGuideBtn: 'Quick Guide (?)',
+    quickGuideBtn: 'Help (?)',
     localeToggleTitle: 'Switch language (JP / EN)',
     themeToLight: 'Switch to Light Mode',
     themeToDark: 'Switch to Dark Mode',
@@ -515,7 +515,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     onboardingDropDesc:
       'Drop a slide PDF here, or select a file (Desktop also supports opening .typ via button).',
     onboardingSupports:
-      'Supports Typst, Marp, Beamer, PowerPoint/Keynote PDFs, Markdown/pdfpc notes, and local 2-window sync.',
+      'Typst, Marp, Beamer, PowerPoint/Keynote PDFs · Markdown/pdfpc notes · local 2-window sync.',
     choosePdfFile: 'Choose PDF File',
     recentDecksTitle: 'Recent Decks',
     openRecent: 'Open',
@@ -794,7 +794,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
   ja: {
     appTitle: 'Typst Presenter',
-    openPdf: 'PDFを開く',
+    openPdf: 'PDF を開く',
     sampleShortBtn: 'サンプル',
     loadSampleDeck: 'サンプル読込',
     recentDecksBtn: '履歴',
@@ -887,7 +887,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideBlockNotesFont: 'ノート文字サイズ (A- / A+)',
     uiGuideBlockNotesTarget: 'スライド目標秒数',
     uiGuideBlockNotesIo: '編集 (E)・取込・埋込抽出・書出',
-    quickGuideBtn: '使い方ガイド (?)',
+    quickGuideBtn: 'ヘルプ (?)',
     localeToggleTitle: '表示言語を切替 (JP / EN)',
     themeToLight: 'ライトモードへ切替',
     themeToDark: 'ダークモードへ切替',
@@ -907,7 +907,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     onboardingDropDesc:
       'スライド PDF をここへドロップするか、ファイルを選択します（デスクトップ版はボタンから .typ も開けます）。',
     onboardingSupports:
-      'Typst・Marp・Beamer・PowerPoint / Keynote 出力 PDF、Markdown・pdfpc ノート、ローカル 2 画面同期に対応します。',
+      'Typst・Marp・Beamer・PowerPoint・Keynote の PDF、Markdown・pdfpc ノート、2 画面同期に対応。',
     choosePdfFile: 'PDF ファイルを選択',
     recentDecksTitle: '最近開いた資料',
     openRecent: '開く',
@@ -916,7 +916,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     quickStartStep1Title: '1. 資料を読み込む',
     quickStartStep1Desc: 'PDF や .typ（デスクトップ版）をドロップするか、「サンプル読込」を押します。',
     quickStartStep2Title: '2. ノートと目標時間を準備',
-    quickStartStep2Desc: '.md・.pdfpc・PDF注釈の取込や E キー編集、ノート下部の「自動見積もり」に対応。',
+    quickStartStep2Desc: '.md・.pdfpc・PDF 注釈の取込や E キー編集、ノート下部の「自動見積もり」に対応。',
     quickStartStep3Title: '3. 2画面で発表を開始',
     quickStartStep3Desc: '「聴衆画面」で投影し、レーザー (L)・拡大 (Z)・QR (Q) などを活用できます。',
 
@@ -990,7 +990,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'PDF を選択またはドロップします（縦型・混在サイズ・Touying 分割に対応）。デスクトップ版では .typ を直接ライブコンパイルでき、Chromium では「自動更新」で typst watch と連動できます。',
     helpQuickStep2Title: '2. ノートと目標時間を設定',
     helpQuickStep2Body:
-      '.md・Marp・Slidev・.pdfpc・PDF注釈を読み込むか、E キーで編集します。ノート欄下部の「自動見積もり」から文字数に応じた目標秒数を一括設定できます。',
+      '.md・Marp・Slidev・.pdfpc・PDF 注釈を読み込むか、E キーで編集します。ノート欄下部の「自動見積もり」から文字数に応じた目標秒数を一括設定できます。',
     helpQuickStep3Title: '3. 聴衆ウィンドウを外部画面へ表示',
     helpQuickStep3Body:
       '上部の「聴衆画面」で別ウィンドウを開き、投影先へ移動して F キーまたはダブルクリックで全画面化します。状態はローカルで同期・保存されます。',
@@ -1090,7 +1090,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstStopWatchBtn: '監視停止',
     typstDiagnosticsTitle: 'コンパイル診断',
     typstLiveGuardNotice:
-      'コンパイル保護中: 直前の正常なスライド・ページ位置・描線を聴衆画面に維持しています。',
+      'コンパイル保護中: 直前の正常なスライド・ページ位置・手書きを維持中。',
     typstNoDiagnostics: 'コンパイルエラー・警告はありません。',
     typstOptionsTitle: 'コンパイルオプション',
     typstFontsTitle: '利用可能な Typst フォント',
@@ -1102,7 +1102,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBuildCompiling: 'コンパイル中…',
     typstBuildOk: '正常',
     typstBuildError: 'エラー',
-    typstOptionInputHint: 'key=value（カンマまたは改行区切り）',
+    typstOptionInputHint: 'key=value、カンマまたは改行区切り',
     typstOptionFontPathHint: 'カンマまたは改行区切り',
     logicalShareLabel: 'サブスライド間でノート共有',
     logicalInheritedFrom: '継承元: p.',
@@ -1112,7 +1112,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
     closeGuardModalTitle: '誤操作ガードが有効です',
     closeGuardModalDesc:
-      '発表中の誤終了・リロードを防ぐ誤操作ガードが有効です。このままアプリを終了しますか？',
+      '発表中の誤終了・リロードを防止中です。アプリを終了しますか？',
     closeGuardKeepPresenting: '発表を続ける',
     closeGuardForceExit: 'ガードを解除して終了',
     formatBulletTypstSingle:
@@ -1169,7 +1169,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideSysInput: 'メニュー・資料を開く',
     uiGuideSysNav: 'スライド移動・番号ジャンプ',
     uiGuideSysOutput: '出力先・聴衆画面',
-    uiGuideSysUtil: '保護・ガイド・ヘルプ・設定',
+    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・設定',
     uiGuideStageCurtain: '黒画面・白画面・画面固定',
     uiGuideStagePointer: 'レーザー・スポットライト・拡大・ペン',
     uiGuideStageViews: 'QR・一覧・目次・分析',

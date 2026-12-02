@@ -48,7 +48,7 @@ export function TypstCompileDrawer({
   onRefreshFonts,
   onClose,
 }: TypstCompileDrawerProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -251,7 +251,9 @@ export function TypstCompileDrawer({
             </label>
             <label className="block">
               <span className="text-[11px] text-[var(--tp-text-muted)]">
-                --input ({t.typstOptionInputHint})
+                {locale === 'ja'
+                  ? `--input（${t.typstOptionInputHint}）`
+                  : `--input (${t.typstOptionInputHint})`}
               </span>
               <input
                 type="text"
@@ -263,7 +265,9 @@ export function TypstCompileDrawer({
             </label>
             <label className="block">
               <span className="text-[11px] text-[var(--tp-text-muted)]">
-                --font-path ({t.typstOptionFontPathHint})
+                {locale === 'ja'
+                  ? `--font-path（${t.typstOptionFontPathHint}）`
+                  : `--font-path (${t.typstOptionFontPathHint})`}
               </span>
               <input
                 type="text"

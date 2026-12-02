@@ -13,7 +13,6 @@ interface AnchorItem {
   id: string;
   group: CoachmarkGroup;
   block: string;
-  areaTag: string;
   label: string;
   keys: string[];
   left: number;
@@ -72,50 +71,47 @@ function boxesOverlap(a: Box, b: Box, padX: number, padY: number): boolean {
 
 function resolveBlockMeta(
   block: string,
-  group: CoachmarkGroup,
+  _group: CoachmarkGroup,
   t: TranslationDict,
-): { areaTag: string; label: string; keys: string[] } {
-  const areaTag =
-    group === 'sys' ? 'SYS' : group === 'stage' ? 'STAGE' : group === 'timer' ? 'TIMER' : 'NOTE';
-
+): { label: string; keys: string[] } {
   switch (block) {
     case 'sys-input':
-      return { areaTag, label: t.uiGuideSysInput, keys: [] };
+      return { label: t.uiGuideSysInput, keys: [] };
     case 'sys-nav':
-      return { areaTag, label: t.uiGuideSysNav, keys: ['←', '→'] };
+      return { label: t.uiGuideSysNav, keys: ['←', '→'] };
     case 'sys-output':
-      return { areaTag, label: t.uiGuideSysOutput, keys: [] };
+      return { label: t.uiGuideSysOutput, keys: [] };
     case 'sys-util':
-      return { areaTag, label: t.uiGuideSysUtil, keys: ['I', '?'] };
+      return { label: t.uiGuideSysUtil, keys: ['I', '?'] };
     case 'stage-curtain':
-      return { areaTag, label: t.uiGuideStageCurtain, keys: ['B', 'W', 'F'] };
+      return { label: t.uiGuideStageCurtain, keys: ['B', 'W', 'F'] };
     case 'stage-pointer':
-      return { areaTag, label: t.uiGuideStagePointer, keys: ['L', 'S', 'Z', 'D'] };
+      return { label: t.uiGuideStagePointer, keys: ['L', 'S', 'Z', 'D'] };
     case 'stage-views':
-      return { areaTag, label: t.uiGuideStageViews, keys: ['Q', 'G', 'O', 'R'] };
+      return { label: t.uiGuideStageViews, keys: ['Q', 'G', 'O', 'R'] };
     case 'timer-instrument':
-      return { areaTag, label: t.uiGuideTimerInstrument, keys: [] };
+      return { label: t.uiGuideTimerInstrument, keys: [] };
     case 'note-controls':
-      return { areaTag, label: t.uiGuideNoteControls, keys: ['E'] };
+      return { label: t.uiGuideNoteControls, keys: ['E'] };
     // Legacy fallbacks for isolated unit test harnesses
     case 'deck-files':
-      return { areaTag, label: t.uiGuideBlockDeckFiles, keys: [] };
+      return { label: t.uiGuideBlockDeckFiles, keys: [] };
     case 'audience-display':
-      return { areaTag, label: t.uiGuideBlockAudienceDisplay, keys: [] };
+      return { label: t.uiGuideBlockAudienceDisplay, keys: [] };
     case 'app-settings':
-      return { areaTag, label: t.uiGuideBlockAppSettings, keys: ['I', '?'] };
+      return { label: t.uiGuideBlockAppSettings, keys: ['I', '?'] };
     case 'slide-nav':
-      return { areaTag, label: t.uiGuideBlockSlideNav, keys: ['←', '→'] };
+      return { label: t.uiGuideBlockSlideNav, keys: ['←', '→'] };
     default:
-      return { areaTag, label: block, keys: [] };
+      return { label: block, keys: [] };
   }
 }
 
-function collectAnchors(): Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>> {
+function collectAnchors(): Array<Omit<AnchorItem, 'label' | 'keys'>> {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-coachmark-group]'));
-  const items: Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>> = [];
+  const items: Array<Omit<AnchorItem, 'label' | 'keys'>> = [];
 
   nodes.forEach((el, idx) => {
     const group = normalizeGroup(el.dataset.coachmarkGroup);
@@ -142,7 +138,7 @@ function collectAnchors(): Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>>
 }
 
 function buildBlockAnchors(
-  rawAnchors: Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>>,
+  rawAnchors: Array<Omit<AnchorItem, 'label' | 'keys'>>,
   t: TranslationDict,
 ): AnchorItem[] {
   const map = new Map<string, AnchorItem>();
@@ -153,7 +149,6 @@ function buildBlockAnchors(
       map.set(item.block, {
         ...item,
         id: `block-${item.block}`,
-        areaTag: meta.areaTag,
         label: meta.label,
         keys: meta.keys,
       });
@@ -232,7 +227,7 @@ function computeCalloutLayout(
 
   const getSize = (item: AnchorItem): PillSize =>
     sizes[item.id] ?? {
-      width: Math.min(260, Math.max(96, item.label.length * 8 + item.keys.length * 22 + 52)),
+      width: Math.min(260, Math.max(96, item.label.length * 8 + item.keys.length * 22 + 22)),
       height: 24,
     };
 
@@ -480,7 +475,7 @@ function computeCalloutLayout(
 export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
   const { t } = useI18n();
   const [rawAnchors, setRawAnchors] = useState<
-    Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>>
+    Array<Omit<AnchorItem, 'label' | 'keys'>>
   >([]);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1280, h: 800 });
   const [sizes, setSizes] = useState<Record<string, PillSize>>({});
@@ -535,9 +530,6 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
 
   const renderCalloutContent = (item: AnchorItem) => (
     <>
-      <span className="rounded-[2px] border border-[#363C47] bg-[#22262D] px-1 py-0.2 font-mono text-[9px] font-semibold tracking-wider text-[#F2F4F7]">
-        {item.areaTag}
-      </span>
       <span className="truncate">{item.label}</span>
       {item.keys.length > 0 && (
         <span className="flex shrink-0 items-center gap-0.5">

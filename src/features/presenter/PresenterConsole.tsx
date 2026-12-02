@@ -2903,11 +2903,7 @@ export function PresenterConsole() {
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          ) : (
-            <span className="font-mono text-[11px] font-semibold tracking-[0.18em] text-[var(--tp-text-muted)] uppercase">
-              {t.standbyLabel}
-            </span>
-          )}
+          ) : null}
         </div>
 
         {/* Right: Coupled Output Routing UI + Utilities */}
@@ -3348,9 +3344,6 @@ export function PresenterConsole() {
                 <h1 className="text-lg font-semibold tracking-tight text-[var(--tp-text-primary)]">
                   {t.onboardingDropTitle}
                 </h1>
-                <span className="font-mono text-[10px] tracking-widest text-[var(--tp-text-muted)] uppercase">
-                  {t.standbyLabel}
-                </span>
               </div>
               <p className="mt-1.5 text-xs text-[var(--tp-text-muted)]">
                 {t.onboardingDropDesc}
@@ -3556,7 +3549,7 @@ export function PresenterConsole() {
                         <span>{tallyLabel}</span>
                       </span>
                       <span className="tabular-nums">
-                        PGM · {String(currentPage).padStart(2, '0')} / {String(meta.numPages).padStart(2, '0')}
+                        {t.slideLabel} {String(currentPage).padStart(2, '0')} / {String(meta.numPages).padStart(2, '0')}
                       </span>
                     </div>
                   );
@@ -4388,9 +4381,9 @@ export function PresenterConsole() {
                     </button>
 
                     {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
-                      <span>
-                        CLK{' '}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
+                      <span className="whitespace-nowrap">
+                        {t.timerShortClock}{' '}
                         <strong
                           data-testid="wall-clock"
                           className="font-semibold text-[var(--tp-text-primary)]"
@@ -4400,8 +4393,8 @@ export function PresenterConsole() {
                       </span>
                       <span aria-hidden="true">·</span>
                       {primaryTimerView === 'remaining' ? (
-                        <span>
-                          ELP{' '}
+                        <span className="whitespace-nowrap">
+                          {t.timerShortElapsed}{' '}
                           <strong
                             data-testid="elapsed-timer"
                             aria-label="Elapsed time"
@@ -4411,8 +4404,8 @@ export function PresenterConsole() {
                           </strong>
                         </span>
                       ) : (
-                        <span>
-                          REM{' '}
+                        <span className="whitespace-nowrap">
+                          {t.timerShortRemaining}{' '}
                           <strong
                             data-testid="countdown-timer"
                             className={`font-semibold ${
@@ -4428,8 +4421,8 @@ export function PresenterConsole() {
                         </span>
                       )}
                       <span aria-hidden="true">·</span>
-                      <span>
-                        SLD{' '}
+                      <span className="whitespace-nowrap">
+                        {t.timerShortSlide}{' '}
                         <strong
                           data-testid="slide-elapsed"
                           className="font-semibold text-[var(--tp-text-primary)]"

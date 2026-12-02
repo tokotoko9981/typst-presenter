@@ -381,6 +381,10 @@ export interface TranslationDict {
   timerSettingsTitle: string;
   timerSettingsAria: string;
   timerPrimarySwapTitle: string;
+  timerShortClock: string;
+  timerShortElapsed: string;
+  timerShortRemaining: string;
+  timerShortSlide: string;
   uiGuideSysInput: string;
   uiGuideSysNav: string;
   uiGuideSysOutput: string;
@@ -774,6 +778,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     timerSettingsTitle: 'Timer & Chime Settings',
     timerSettingsAria: 'Open timer and chime settings',
     timerPrimarySwapTitle: 'Click to swap Remaining / Elapsed',
+    timerShortClock: 'Clock',
+    timerShortElapsed: 'Elapsed',
+    timerShortRemaining: 'Left',
+    timerShortSlide: 'Slide',
     uiGuideSysInput: 'Menu · Open File',
     uiGuideSysNav: 'Slide Nav & Jump',
     uiGuideSysOutput: 'Display & Audience',
@@ -1166,6 +1174,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     timerSettingsTitle: 'タイマー・チャイム設定',
     timerSettingsAria: 'タイマー・チャイム設定を開く',
     timerPrimarySwapTitle: 'クリックで残り時間 / 経過時間を切替',
+    timerShortClock: '時刻',
+    timerShortElapsed: '経過',
+    timerShortRemaining: '残り',
+    timerShortSlide: 'スライド',
     uiGuideSysInput: 'メニュー・資料を開く',
     uiGuideSysNav: 'スライド移動・番号ジャンプ',
     uiGuideSysOutput: '出力先・聴衆画面',

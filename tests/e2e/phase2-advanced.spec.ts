@@ -258,7 +258,7 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     const targetInput = page.getByTestId('slide-target-seconds-input');
     const slide2TargetVal = Number.parseInt(await targetInput.inputValue(), 10);
     expect(slide2TargetVal).toBeGreaterThanOrEqual(1);
-    await expect(timerPanel).toContainText(/(?:Slide:|SLD)\s*\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}/);
+    await expect(timerPanel).toContainText(/(?:Slide:?|スライド|SLD)\s*\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}/);
 
     await jumpToSlide(page, 1);
     await expect(async () => {

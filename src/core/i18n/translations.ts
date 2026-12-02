@@ -372,6 +372,31 @@ export interface TranslationDict {
   themeLabel: string;
   languageLabel: string;
   recentSectionMeta: string;
+
+  // Phase 2 & 3: Tally, Timer Instrument, Technical HUD & Reference Help
+  tallyOffline: string;
+  tallyFrozen: string;
+  tallyBlackout: string;
+  tallyWhiteout: string;
+  timerSettingsTitle: string;
+  timerSettingsAria: string;
+  timerPrimarySwapTitle: string;
+  uiGuideSysInput: string;
+  uiGuideSysNav: string;
+  uiGuideSysOutput: string;
+  uiGuideSysUtil: string;
+  uiGuideStageCurtain: string;
+  uiGuideStagePointer: string;
+  uiGuideStageViews: string;
+  uiGuideTimerInstrument: string;
+  uiGuideNoteControls: string;
+  helpAudienceNote: string;
+  helpShortcutsCatNav: string;
+  helpShortcutsCatStage: string;
+  helpShortcutsCatPointer: string;
+  helpShortcutsCatTools: string;
+  helpCopySnippet: string;
+  helpCopiedSnippet: string;
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
@@ -740,6 +765,30 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     themeLabel: 'Appearance',
     languageLabel: 'Language',
     recentSectionMeta: 'Local IndexedDB Cache',
+
+    tallyOffline: 'OFFLINE',
+    tallyFrozen: 'FROZEN',
+    tallyBlackout: 'BLACKOUT',
+    tallyWhiteout: 'WHITEOUT',
+    timerSettingsTitle: 'Timer & Chime Settings',
+    timerSettingsAria: 'Open timer and chime settings',
+    timerPrimarySwapTitle: 'Click to swap Remaining / Elapsed',
+    uiGuideSysInput: 'Menu · Open File',
+    uiGuideSysNav: 'Slide Nav & Jump',
+    uiGuideSysOutput: 'Display Routing & Audience',
+    uiGuideSysUtil: 'Guard · Guide · Help · Settings',
+    uiGuideStageCurtain: 'Blackout · Whiteout · Freeze',
+    uiGuideStagePointer: 'Laser · Spot · Zoom · Pen',
+    uiGuideStageViews: 'QR · Grid · Outline · Stats',
+    uiGuideTimerInstrument: 'Timer Instrument & Pace',
+    uiGuideNoteControls: 'Font · Target · Edit · I/O',
+    helpAudienceNote: 'Audience window: press F or double-click to toggle fullscreen.',
+    helpShortcutsCatNav: 'Navigation',
+    helpShortcutsCatStage: 'Stage Control',
+    helpShortcutsCatPointer: 'Pointer & Annotations',
+    helpShortcutsCatTools: 'Notes & Tools',
+    helpCopySnippet: 'Copy',
+    helpCopiedSnippet: 'Copied',
   },
 
   ja: {
@@ -1107,5 +1156,29 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     themeLabel: '外観テーマ',
     languageLabel: '表示言語',
     recentSectionMeta: 'ローカル履歴',
+
+    tallyOffline: 'OFFLINE',
+    tallyFrozen: 'FROZEN',
+    tallyBlackout: 'BLACKOUT',
+    tallyWhiteout: 'WHITEOUT',
+    timerSettingsTitle: 'タイマー・チャイム設定',
+    timerSettingsAria: 'タイマー・チャイム設定を開く',
+    timerPrimarySwapTitle: 'クリックで残り時間 / 経過時間を切替',
+    uiGuideSysInput: 'メニュー・資料を開く',
+    uiGuideSysNav: 'スライド移動・番号ジャンプ',
+    uiGuideSysOutput: '出力先選択・聴衆画面',
+    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・設定',
+    uiGuideStageCurtain: '黒画面・白画面・画面固定',
+    uiGuideStagePointer: 'レーザー・スポット・拡大・ペン',
+    uiGuideStageViews: 'QR・一覧・目次・分析',
+    uiGuideTimerInstrument: '計器タイマー・ペースバー',
+    uiGuideNoteControls: '文字・目標秒数・編集・入出力',
+    helpAudienceNote: '聴衆ウィンドウ側: F キーまたはダブルクリックで全画面切替',
+    helpShortcutsCatNav: 'ナビゲーション',
+    helpShortcutsCatStage: 'ステージ制御',
+    helpShortcutsCatPointer: 'ポインター・注釈',
+    helpShortcutsCatTools: 'ノート・ツール',
+    helpCopySnippet: 'コピー',
+    helpCopiedSnippet: 'コピー済',
   },
 };

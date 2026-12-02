@@ -25,6 +25,7 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     const presenterErrors = attachErrorCollector(page);
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
+    await page.getByTestId('timer-settings-button').click();
     const chimeToggle = page.getByTestId('chime-toggle');
     const chimeControls = page.getByTestId('chime-controls');
     await expect(chimeToggle).toBeVisible();
@@ -41,6 +42,7 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     await expect(chimeControls).toHaveAttribute('data-last-bell', '3');
 
     await page.reload();
+    await page.getByTestId('timer-settings-button').click();
     await expect(page.getByTestId('chime-toggle')).toHaveAttribute('aria-pressed', 'true');
     presenterErrors.assertNoErrors();
   });
@@ -262,12 +264,14 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     const { audiencePage } = await launchAudienceWindow(context, page);
     const audienceErrors = attachErrorCollector(audiencePage);
 
+    await page.getByTestId('settings-menu-button').click();
     const progressToggle = page.getByTestId('audience-progress-toggle');
-    await expect(progressToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(progressToggle).toHaveAttribute('aria-checked', 'false');
     await expect(audiencePage.getByTestId('audience-progress-bar')).toBeHidden();
 
     await progressToggle.click();
-    await expect(progressToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(progressToggle).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('settings-menu-button').click();
     const bar = audiencePage.getByTestId('audience-progress-bar');
     await expect(bar).toBeVisible();
     const box1 = await bar.boundingBox();
@@ -284,6 +288,7 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     // Layout integrity across 1280x800 and 1024x680 in JP & EN
     for (const localeSwitch of [false, true]) {
       if (localeSwitch) {
+        await page.getByTestId('settings-menu-button').click();
         await page.getByTestId('locale-toggle').click();
       }
       for (const vp of [
@@ -300,7 +305,7 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
             clientWidth: document.documentElement.clientWidth,
           };
         });
-        expect(metrics.headerHeight).toBe(77);
+        expect(metrics.headerHeight).toBe(40);
         expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth);
       }
     }

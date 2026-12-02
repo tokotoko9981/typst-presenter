@@ -4,6 +4,7 @@ import {
   SHORTCUTS,
   attachErrorCollector,
   captureDownloadText,
+  clickSwapSplitHalves,
   drawNormalizedStroke,
   focusSlideStage,
   getAudienceSlideCanvas,
@@ -67,12 +68,14 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
 
     // 3. Configure 15-min countdown & start timer
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
       .first();
     await durationInput.fill('15');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
     await timerPanel.getByRole('button', { name: /start|開始/i }).first().click();
 
     // 4. Step 1 -> 2 -> Jump to 6 -> Back to 2 -> 3
@@ -171,15 +174,14 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
     }).toPass({ timeout: 10_000 });
 
     const darkLeft = await sampleElementVisual(audiencePage, audCanvas);
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
 
     await expect(async () => {
       const amberRight = await sampleElementVisual(audiencePage, audCanvas);
       expect(amberRight.avgR).toBeGreaterThan(darkLeft.avgR + 40);
     }).toPass({ timeout: 5_000 });
 
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.next); // Slide 2
     await expect(async () => {
@@ -243,9 +245,7 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
 
     // Jump via Grid to Slide 4
     await pressShortcut(page, SHORTCUTS.grid);
-    const gridDialog = page
-      .locator('[data-testid*="grid" i], [role="dialog"], [aria-label*="grid" i]')
-      .first();
+    const gridDialog = page.getByTestId('slide-grid-dialog');
     const thumbs = gridDialog.locator('canvas');
     await expect(async () => {
       expect(await thumbs.count()).toBe(6);
@@ -383,9 +383,7 @@ test.describe('Tier 4 — Real-World Application Scenarios', () => {
 
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.grid);
-    const gridDialog = page
-      .locator('[data-testid*="grid" i], [role="dialog"], [aria-label*="grid" i]')
-      .first();
+    const gridDialog = page.getByTestId('slide-grid-dialog');
     const thumbs = gridDialog.locator('canvas');
     await expect(async () => {
       expect(await thumbs.count()).toBe(9);

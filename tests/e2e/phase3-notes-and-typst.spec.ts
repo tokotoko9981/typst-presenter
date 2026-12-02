@@ -319,8 +319,8 @@ test.describe('Phase 3 — Single .typ Notes, Logical Slides, Direct Overwrite &
     }, pdfBytes);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByTestId('open-typst-button')).toBeVisible();
-    await page.getByTestId('open-typst-button').click();
+    await expect(page.getByTestId('standby-open-typst-button')).toBeVisible();
+    await page.getByTestId('standby-open-typst-button').click();
     await waitForDeckLoaded(page);
     await expect(page.getByTestId('typst-status-badge')).toBeVisible();
 

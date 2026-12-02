@@ -4,6 +4,7 @@ import {
   SHORTCUTS,
   attachErrorCollector,
   canvasPixelsDiffer,
+  clickSwapSplitHalves,
   drawNormalizedStroke,
   focusSlideStage,
   getAudienceSlideCanvas,
@@ -18,6 +19,7 @@ import {
   pressShortcut,
   resetAppStorage,
   sampleElementVisual,
+  selectCropMode,
   uploadPdfFixture,
   visualSamplesDiffer,
 } from './helpers';
@@ -34,48 +36,6 @@ function getAudienceStageContainer(audiencePage: Page): Locator {
     .locator('[data-testid*="audience" i], main')
     .or(audiencePage.locator('body'))
     .first();
-}
-
-async function selectCropMode(
-  page: Page,
-  mode: 'full' | 'split-horizontal' | 'split-vertical',
-): Promise<void> {
-  const selectEl = page
-    .locator('select[aria-label*="crop" i], select[data-testid*="crop" i]')
-    .first();
-  if ((await selectEl.count()) > 0 && (await selectEl.isVisible())) {
-    const labelRegex =
-      mode === 'full'
-        ? /full/i
-        : mode === 'split-horizontal'
-          ? /split.*l\|r|horizontal|left/i
-          : /split.*t\|b|vertical|top/i;
-    const optionVal = await selectEl.evaluate((sel, patternSrc) => {
-      const re = new RegExp(patternSrc, 'i');
-      const select = sel as HTMLSelectElement;
-      const found = Array.from(select.options).find(
-        (o) => re.test(o.value) || re.test(o.textContent ?? ''),
-      );
-      return found?.value ?? null;
-    }, labelRegex.source);
-    if (optionVal) {
-      await selectEl.selectOption(optionVal);
-      return;
-    }
-  }
-
-  const btnRegex =
-    mode === 'full'
-      ? /^full$/i
-      : mode === 'split-horizontal'
-        ? /split\s*l\|r|split\s*horizontal/i
-        : /split\s*t\|b|split\s*vertical/i;
-  const btn = page
-    .getByRole('button', { name: btnRegex })
-    .or(page.getByRole('radio', { name: btnRegex }))
-    .first();
-  await expect(btn).toBeVisible({ timeout: 5_000 });
-  await btn.click();
 }
 
 test.describe('Tier 1 — Area E: Overlays & Curtains', () => {
@@ -536,9 +496,7 @@ test.describe('Tier 1 — Area F: Navigation, Grid, Outline, Links & Shortcuts',
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.grid);
 
-    const gridDialog = page
-      .locator('[data-testid*="grid" i], [role="dialog"], [aria-label*="grid" i]')
-      .first();
+    const gridDialog = page.getByTestId('slide-grid-dialog');
     await expect(gridDialog).toBeVisible({ timeout: 5_000 });
 
     const thumbCanvases = gridDialog.locator('canvas');
@@ -752,9 +710,7 @@ test.describe('Tier 1 — Area G: Touying Split-Page Cropping & Auto-Detection',
     }).toPass({ timeout: 5_000 });
     const leftVisual = await sampleElementVisual(page, canvas);
 
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
-    await expect(swapBtn).toBeVisible();
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
 
     await expect(async () => {
       const rightVisual = await sampleElementVisual(page, canvas);
@@ -782,9 +738,7 @@ test.describe('Tier 1 — Area G: Touying Split-Page Cropping & Auto-Detection',
     }).toPass({ timeout: 5_000 });
     const topSample = await getCanvasVisualHash(page, canvas);
 
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
-    await expect(swapBtn).toBeVisible();
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
 
     await expect(async () => {
       const bottomSample = await getCanvasVisualHash(page, canvas);
@@ -825,8 +779,7 @@ test.describe('Tier 1 — Area G: Touying Split-Page Cropping & Auto-Detection',
       expect(r).toBeLessThan(2.0);
     }).toPass({ timeout: 10_000 });
 
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
 
     await expect(async () => {
       const postSwapAud = await getCanvasVisualHash(audiencePage, audCanvas);

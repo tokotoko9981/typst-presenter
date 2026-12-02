@@ -22,6 +22,7 @@ import {
   pressShortcut,
   resetAppStorage,
   sampleElementVisual,
+  selectCropMode,
   uploadPdfFixture,
   uploadSidecarFile,
   visualSamplesDiffer,
@@ -39,48 +40,6 @@ function getTimerPanel(page: Page) {
   return page
     .locator('[data-testid*="timer-panel" i], [data-testid*="timer" i], [aria-label*="timer" i]')
     .first();
-}
-
-async function selectCropMode(
-  page: Page,
-  mode: 'full' | 'split-horizontal' | 'split-vertical',
-): Promise<void> {
-  const selectEl = page
-    .locator('select[aria-label*="crop" i], select[data-testid*="crop" i]')
-    .first();
-  if ((await selectEl.count()) > 0 && (await selectEl.isVisible())) {
-    const labelRegex =
-      mode === 'full'
-        ? /full/i
-        : mode === 'split-horizontal'
-          ? /split.*l\|r|horizontal|left/i
-          : /split.*t\|b|vertical|top/i;
-    const optionVal = await selectEl.evaluate((sel, patternSrc) => {
-      const re = new RegExp(patternSrc, 'i');
-      const select = sel as HTMLSelectElement;
-      const found = Array.from(select.options).find(
-        (o) => re.test(o.value) || re.test(o.textContent ?? ''),
-      );
-      return found?.value ?? null;
-    }, labelRegex.source);
-    if (optionVal) {
-      await selectEl.selectOption(optionVal);
-      return;
-    }
-  }
-
-  const btnRegex =
-    mode === 'full'
-      ? /^full$/i
-      : mode === 'split-horizontal'
-        ? /split\s*l\|r|split\s*horizontal/i
-        : /split\s*t\|b|split\s*vertical/i;
-  const btn = page
-    .getByRole('button', { name: btnRegex })
-    .or(page.getByRole('radio', { name: btnRegex }))
-    .first();
-  await expect(btn).toBeVisible({ timeout: 5_000 });
-  await btn.click();
 }
 
 test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => {
@@ -586,6 +545,7 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
@@ -595,6 +555,7 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     await durationInput.press('Enter');
     await durationInput.fill('-5');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     const panelText = await timerPanel.innerText();
     expect(panelText).not.toContain('NaN');
@@ -1106,7 +1067,16 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     expect(await getCanvasAspectRatio(canvas)).toBeGreaterThan(3.0);
     const preSwap = await getCanvasVisualHash(page, canvas);
 
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
+    let openedMenu = false;
+    let swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
+    if ((await swapBtn.count()) === 0 || !(await swapBtn.isVisible())) {
+      const menuBtn = page.getByTestId('master-menu-button');
+      if ((await menuBtn.count()) > 0 && (await menuBtn.isVisible())) {
+        await menuBtn.click();
+        openedMenu = true;
+        swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
+      }
+    }
     if ((await swapBtn.count()) > 0 && (await swapBtn.isVisible())) {
       if (await swapBtn.isEnabled()) {
         await swapBtn.click();
@@ -1116,6 +1086,9 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
       } else {
         await expect(swapBtn).toBeDisabled();
       }
+    }
+    if (openedMenu) {
+      await page.getByTestId('master-menu-button').click();
     }
 
     errors.assertNoErrors();

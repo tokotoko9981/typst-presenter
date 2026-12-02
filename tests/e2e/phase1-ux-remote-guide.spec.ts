@@ -177,7 +177,7 @@ test.describe('Phase 1 UX — Remote Shortcuts, Audience Cleanup, and Block UI G
           clientWidth: document.documentElement.clientWidth,
         };
       });
-      expect(layout.headerHeight).toBe(77);
+      expect(layout.headerHeight).toBe(40);
       expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
 
       await focusSlideStage(page);
@@ -191,8 +191,8 @@ test.describe('Phase 1 UX — Remote Shortcuts, Audience Cleanup, and Block UI G
           return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         }),
       );
-      expect(pillBoxes.length).toBeGreaterThanOrEqual(10);
-      expect(pillBoxes.length).toBeLessThanOrEqual(14);
+      expect(pillBoxes.length).toBeGreaterThanOrEqual(7);
+      expect(pillBoxes.length).toBeLessThanOrEqual(12);
 
       for (let i = 0; i < pillBoxes.length; i++) {
         for (let j = i + 1; j < pillBoxes.length; j++) {

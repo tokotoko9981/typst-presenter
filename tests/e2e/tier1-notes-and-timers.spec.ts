@@ -337,6 +337,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
@@ -344,6 +345,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await expect(durationInput).toBeVisible();
     await durationInput.fill('10');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     await expect(timerPanel).toContainText(/10:00/);
 
@@ -364,6 +366,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').nth(0))
@@ -377,6 +380,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await durationInput.press('Enter');
     await warningInput.fill('2');
     await warningInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
@@ -408,12 +412,14 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
       .first();
     await durationInput.fill('1');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
@@ -437,12 +443,14 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await expect(timerPanel.locator('input[type="time"]')).toHaveCount(0);
     await expect(page.getByLabel(/end\s*time|終了時刻/i)).toHaveCount(0);
 
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
       .first();
     await durationInput.fill('5');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
@@ -462,12 +470,14 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
     await loadSampleDeck(page);
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
       .first();
     await durationInput.fill('20');
     await durationInput.press('Enter');
+    await page.getByTestId('timer-settings-button').click();
 
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
@@ -495,6 +505,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitForDeckLoaded(page);
+    await page.getByTestId('timer-settings-button').click();
     await expect(durationInput).toHaveValue('20');
 
     errors.assertNoErrors();

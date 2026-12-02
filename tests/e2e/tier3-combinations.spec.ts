@@ -7,6 +7,7 @@ import {
   SHORTCUTS,
   attachErrorCollector,
   captureDownloadText,
+  clickSwapSplitHalves,
   drawNormalizedStroke,
   focusSlideStage,
   getAudienceSlideCanvas,
@@ -21,6 +22,7 @@ import {
   pressShortcut,
   resetAppStorage,
   sampleElementVisual,
+  selectCropMode,
   uploadPdfFixture,
   uploadSidecarFile,
   visualSamplesDiffer,
@@ -39,48 +41,6 @@ function getTimerPanel(page: Page) {
   return page
     .locator('[data-testid*="timer-panel" i], [data-testid*="timer" i], [aria-label*="timer" i]')
     .first();
-}
-
-async function selectCropMode(
-  page: Page,
-  mode: 'full' | 'split-horizontal' | 'split-vertical',
-): Promise<void> {
-  const selectEl = page
-    .locator('select[aria-label*="crop" i], select[data-testid*="crop" i]')
-    .first();
-  if ((await selectEl.count()) > 0 && (await selectEl.isVisible())) {
-    const labelRegex =
-      mode === 'full'
-        ? /full/i
-        : mode === 'split-horizontal'
-          ? /split.*l\|r|horizontal|left/i
-          : /split.*t\|b|vertical|top/i;
-    const optionVal = await selectEl.evaluate((sel, patternSrc) => {
-      const re = new RegExp(patternSrc, 'i');
-      const select = sel as HTMLSelectElement;
-      const found = Array.from(select.options).find(
-        (o) => re.test(o.value) || re.test(o.textContent ?? ''),
-      );
-      return found?.value ?? null;
-    }, labelRegex.source);
-    if (optionVal) {
-      await selectEl.selectOption(optionVal);
-      return;
-    }
-  }
-
-  const btnRegex =
-    mode === 'full'
-      ? /^full$/i
-      : mode === 'split-horizontal'
-        ? /split\s*l\|r|split\s*horizontal/i
-        : /split\s*t\|b|split\s*vertical/i;
-  const btn = page
-    .getByRole('button', { name: btnRegex })
-    .or(page.getByRole('radio', { name: btnRegex }))
-    .first();
-  await expect(btn).toBeVisible({ timeout: 5_000 });
-  await btn.click();
 }
 
 test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
@@ -104,9 +64,7 @@ test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
     await pressShortcut(page, SHORTCUTS.freeze);
 
     await pressShortcut(page, SHORTCUTS.grid);
-    const gridDialog = page
-      .locator('[data-testid*="grid" i], [role="dialog"], [aria-label*="grid" i]')
-      .first();
+    const gridDialog = page.getByTestId('slide-grid-dialog');
     const thumbs = gridDialog.locator('canvas');
     await expect(async () => {
       expect(await thumbs.count()).toBe(6);
@@ -238,8 +196,7 @@ test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
     const audienceErrors = attachErrorCollector(audiencePage);
 
     await selectCropMode(page, 'split-horizontal');
-    const swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
-    await swapBtn.click();
+    await clickSwapSplitHalves(page);
     await jumpToSlide(page, 2);
 
     const audCanvas = getAudienceSlideCanvas(audiencePage);
@@ -322,6 +279,7 @@ test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
     }
 
     const timerPanel = getTimerPanel(page);
+    await page.getByTestId('timer-settings-button').click();
     const durationInput = page
       .getByLabel(/duration|countdown|target.*min/i)
       .or(timerPanel.locator('input[type="number"]').first())
@@ -334,7 +292,9 @@ test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
       if (!(await autoStartToggle.isChecked())) {
         await autoStartToggle.check();
       }
+      await page.getByTestId('timer-settings-button').click();
     } else {
+      await page.getByTestId('timer-settings-button').click();
       await timerPanel.getByRole('button', { name: /start|開始/i }).first().click();
     }
 
@@ -348,6 +308,7 @@ test.describe('Tier 3 — Pairwise Cross-Feature Combinations', () => {
     await jumpToSlide(page, 1);
 
     await expect(getNotesPanel(page)).toContainText('T3-6 Note');
+    await page.getByTestId('timer-settings-button').click();
     await expect(durationInput).toHaveValue('25');
 
     errors.assertNoErrors();

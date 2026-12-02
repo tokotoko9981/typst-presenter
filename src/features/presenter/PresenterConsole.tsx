@@ -238,6 +238,7 @@ export function PresenterConsole() {
   const masterMenuRef = useRef<HTMLDivElement | null>(null);
   const openFileMenuRef = useRef<HTMLDivElement | null>(null);
   const settingsMenuRef = useRef<HTMLDivElement | null>(null);
+  const timerSettingsRef = useRef<HTMLDivElement | null>(null);
   const laserMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const laserPopoverRef = useRef<HTMLDivElement | null>(null);
   const readingTimeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -356,6 +357,8 @@ export function PresenterConsole() {
   const [masterMenuOpen, setMasterMenuOpen] = useState<boolean>(false);
   const [openFileMenuOpen, setOpenFileMenuOpen] = useState<boolean>(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState<boolean>(false);
+  const [timerSettingsOpen, setTimerSettingsOpen] = useState<boolean>(false);
+  const [primaryTimerView, setPrimaryTimerView] = useState<'remaining' | 'elapsed'>('remaining');
   const [paneSplitRatio, setPaneSplitRatio] = useState<number>(DEFAULT_PANE_SPLIT_RATIO);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const [readingTimeAnchor, setReadingTimeAnchor] = useState<{
@@ -390,7 +393,7 @@ export function PresenterConsole() {
   }, [exportMenuOpen]);
 
   useEffect(() => {
-    if (!masterMenuOpen && !openFileMenuOpen && !settingsMenuOpen) return;
+    if (!masterMenuOpen && !openFileMenuOpen && !settingsMenuOpen && !timerSettingsOpen) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (masterMenuOpen && masterMenuRef.current && !masterMenuRef.current.contains(target)) {
@@ -410,12 +413,20 @@ export function PresenterConsole() {
       ) {
         setSettingsMenuOpen(false);
       }
+      if (
+        timerSettingsOpen &&
+        timerSettingsRef.current &&
+        !timerSettingsRef.current.contains(target)
+      ) {
+        setTimerSettingsOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMasterMenuOpen(false);
         setOpenFileMenuOpen(false);
         setSettingsMenuOpen(false);
+        setTimerSettingsOpen(false);
       }
     };
     window.addEventListener('mousedown', handleOutside);
@@ -424,7 +435,7 @@ export function PresenterConsole() {
       window.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [masterMenuOpen, openFileMenuOpen, settingsMenuOpen]);
+  }, [masterMenuOpen, openFileMenuOpen, settingsMenuOpen, timerSettingsOpen]);
 
   useEffect(() => {
     if (!infoMessage) return;
@@ -2579,8 +2590,8 @@ export function PresenterConsole() {
             <button
               type="button"
               data-testid="master-menu-button"
-              data-coachmark-group="row1"
-              data-coachmark-block="deck-files"
+              data-coachmark-group="sys"
+              data-coachmark-block="sys-input"
               aria-haspopup="menu"
               aria-expanded={masterMenuOpen}
               aria-label={t.masterMenuAria}
@@ -2701,8 +2712,8 @@ export function PresenterConsole() {
                 <button
                   type="button"
                   data-testid="open-file-button"
-                  data-coachmark-group="row1"
-                  data-coachmark-block="deck-files"
+                  data-coachmark-group="sys"
+                  data-coachmark-block="sys-input"
                   aria-haspopup="menu"
                   aria-expanded={openFileMenuOpen}
                   title={t.openFileTooltip}
@@ -2756,8 +2767,8 @@ export function PresenterConsole() {
               <button
                 type="button"
                 data-testid="open-file-button"
-                data-coachmark-group="row1"
-                data-coachmark-block="deck-files"
+                data-coachmark-group="sys"
+                data-coachmark-block="sys-input"
                 onClick={() => pdfFileInputRef.current?.click()}
                 title={t.openPdf}
                 aria-label={t.openPdf}
@@ -2836,11 +2847,14 @@ export function PresenterConsole() {
         {/* Center: Slide Navigation & Numeric Counter (Hidden Controls in Standby) */}
         <div className="flex shrink-0 items-center justify-center">
           {meta ? (
-            <div className="flex items-center gap-1">
+            <div
+              data-coachmark-group="sys"
+              data-coachmark-block="sys-nav"
+              aria-label={t.uiGuideSysNav}
+              className="flex items-center gap-1"
+            >
               <button
                 type="button"
-                data-coachmark-group="row2"
-                data-coachmark-block="slide-nav"
                 disabled={currentPage <= 1}
                 aria-label={t.prevSlideTooltip}
                 title={t.prevSlideTooltip}
@@ -2852,8 +2866,6 @@ export function PresenterConsole() {
 
               <div
                 data-testid="slide-counter"
-                data-coachmark-group="row2"
-                data-coachmark-block="slide-nav"
                 title={t.jumpInputTooltip}
                 className="flex h-7 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
               >
@@ -2882,8 +2894,6 @@ export function PresenterConsole() {
 
               <button
                 type="button"
-                data-coachmark-group="row2"
-                data-coachmark-block="slide-nav"
                 disabled={currentPage >= meta.numPages}
                 aria-label={t.nextSlideTooltip}
                 title={t.nextSlideTooltip}
@@ -2903,12 +2913,15 @@ export function PresenterConsole() {
         {/* Right: Coupled Output Routing UI + Utilities */}
         <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           {/* Coupled Display Routing Group: [DISPLAY ▾ | ↻ | ● Audience / ON AIR] */}
-          <div className="inline-flex h-7 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
+          <div
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-output"
+            aria-label={t.uiGuideSysOutput}
+            className="inline-flex h-7 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
+          >
             {(tauriMode || monitors.length > 0) && (
               <select
                 data-testid="monitor-select"
-                data-coachmark-group="row1"
-                data-coachmark-block="audience-display"
                 title={t.monitorSelectTooltip}
                 aria-label="Target display"
                 value={selectedMonitorIndex !== undefined ? String(selectedMonitorIndex) : ''}
@@ -2934,8 +2947,6 @@ export function PresenterConsole() {
               <button
                 type="button"
                 data-testid="refresh-monitors-button"
-                data-coachmark-group="row1"
-                data-coachmark-block="audience-display"
                 aria-label={t.refreshDisplaysAria}
                 title={t.refreshDisplaysAria}
                 onClick={() => void refreshMonitors()}
@@ -2947,8 +2958,6 @@ export function PresenterConsole() {
 
             <button
               type="button"
-              data-coachmark-group="row1"
-              data-coachmark-block="audience-display"
               title={`${t.launchAudienceWindow} (${t.audienceStatusTooltip})`}
               aria-label={t.launchAudienceWindow}
               onClick={() => void handleLaunchAudienceWindow()}
@@ -2984,8 +2993,8 @@ export function PresenterConsole() {
           <button
             type="button"
             data-testid="guard-toggle"
-            data-coachmark-group="row2"
-            data-coachmark-block="views-guard"
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
             aria-label={t.guardBtn}
             title={t.guardBtn}
             aria-pressed={guardEnabled}
@@ -3008,8 +3017,8 @@ export function PresenterConsole() {
           <button
             type="button"
             data-testid="ui-guide-overlay-toggle"
-            data-coachmark-group="row1"
-            data-coachmark-block="app-settings"
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
             aria-label={t.uiGuideBtn}
             title={t.uiGuideBtn}
             aria-pressed={activeModal === 'ui-guide'}
@@ -3027,8 +3036,8 @@ export function PresenterConsole() {
           <button
             type="button"
             data-testid="help-button"
-            data-coachmark-group="row1"
-            data-coachmark-block="app-settings"
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
             aria-label={t.helpBtn}
             title={t.helpBtn}
             onClick={() => {
@@ -3045,8 +3054,8 @@ export function PresenterConsole() {
             <button
               type="button"
               data-testid="settings-menu-button"
-              data-coachmark-group="row1"
-              data-coachmark-block="app-settings"
+              data-coachmark-group="sys"
+              data-coachmark-block="sys-util"
               aria-haspopup="menu"
               aria-expanded={settingsMenuOpen}
               aria-label={t.settingsMenuAria}
@@ -3481,12 +3490,56 @@ export function PresenterConsole() {
               }
               className="presenter-split-layout flex-1 overflow-y-auto bg-[var(--tp-bg-canvas)] lg:overflow-hidden"
             >
-              {/* Left / Center: Current Slide Stage + Phase 1 Provisional Stage Dock */}
+              {/* Left / Center: PGM Tally Bar + Current Slide Stage + Context Bar + 36px Stage Dock */}
               <div
                 data-testid="pane-left"
-                className="flex min-h-[280px] min-w-0 flex-col overflow-hidden bg-[var(--tp-bg-canvas)] lg:min-h-0"
+                className="relative flex min-h-[280px] min-w-0 flex-col overflow-hidden bg-[var(--tp-bg-canvas)] lg:min-h-0"
               >
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden p-2">
+                {/* PGM / PVW Broadcast Tally Strip */}
+                {(() => {
+                  const tallyTone =
+                    curtainMode === 'black'
+                      ? 'border-red-500/40 bg-red-500/15 text-red-600 dark:text-red-400'
+                      : curtainMode === 'white' || frozen
+                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : audienceConnected
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
+                  const tallyDot =
+                    curtainMode === 'black'
+                      ? 'bg-red-500'
+                      : curtainMode === 'white' || frozen
+                        ? 'bg-amber-500'
+                        : audienceConnected
+                          ? 'bg-emerald-500'
+                          : 'bg-[var(--tp-text-muted)]/50';
+                  const tallyLabel =
+                    curtainMode === 'black'
+                      ? t.tallyBlackout
+                      : curtainMode === 'white'
+                        ? t.tallyWhiteout
+                        : frozen
+                          ? t.tallyFrozen
+                          : audienceConnected
+                            ? t.onAirLabel
+                            : t.tallyOffline;
+                  return (
+                    <div
+                      data-testid="stage-tally-bar"
+                      className={`flex h-6 shrink-0 items-center justify-between border-b px-2.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${tallyTone}`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tallyDot}`} />
+                        <span>{tallyLabel}</span>
+                      </span>
+                      <span className="tabular-nums">
+                        PGM · {String(currentPage).padStart(2, '0')} / {String(meta.numPages).padStart(2, '0')}
+                      </span>
+                    </div>
+                  );
+                })()}
+
+                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 pb-10">
                   {qrOverlay.visible && (
                     <div
                       data-testid="presenter-qr-active-badge"
@@ -3602,14 +3655,192 @@ export function PresenterConsole() {
                   />
                 </div>
 
-                {/* Stage Control Bar (Hidden in Standby; Phase 2 will refine context expansion) */}
-                <div className="flex h-9 shrink-0 items-center justify-between gap-1 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
-                    {/* Curtains & Freeze */}
+                {/* Contextual Tool Expansion Bar (Only when Pen, Spotlight, or active page strokes) */}
+                {(pointerTool === 'pen' ||
+                  pointerTool === 'spotlight' ||
+                  (strokesByPage[currentPage]?.length ?? 0) > 0 ||
+                  !inkVisible) && (
+                  <div
+                    data-testid="stage-context-bar"
+                    className="absolute inset-x-0 bottom-9 z-20 flex h-8 items-center justify-between gap-2 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    <div className="flex shrink-0 items-center gap-2">
+                      {pointerTool === 'pen' && (
+                        <>
+                          <div
+                            role="group"
+                            title={t.inkColorsLabel}
+                            aria-label="Ink colors"
+                            className="flex items-center gap-1"
+                          >
+                            {PEN_COLOR_SWATCHES.map((swatch) => {
+                              const selected = penColor === swatch.hex;
+                              const isWhite = swatch.id === 'white';
+                              return (
+                                <button
+                                  key={swatch.id}
+                                  type="button"
+                                  data-testid={`pen-color-${swatch.id}`}
+                                  aria-label={`Ink color ${swatch.label}`}
+                                  aria-pressed={selected}
+                                  title={swatch.label}
+                                  onClick={() => handleSelectPenColor(swatch.hex)}
+                                  style={{ backgroundColor: swatch.hex }}
+                                  className={`h-3.5 w-3.5 rounded-full border transition ${
+                                    selected
+                                      ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
+                                      : isWhite
+                                        ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
+                                        : 'border-black/30 opacity-85 hover:opacity-100'
+                                  }`}
+                                />
+                              );
+                            })}
+                          </div>
+
+                          <span className="h-4 w-px bg-[var(--tp-border-hairline)]" aria-hidden="true" />
+
+                          <div
+                            role="group"
+                            title={t.penWidthLabel}
+                            aria-label="Pen width"
+                            className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
+                          >
+                            <button
+                              type="button"
+                              aria-label="Pen size -"
+                              title={t.penMinus}
+                              onClick={() => handleAdjustPenSize(-0.004)}
+                              className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              <Minus className="h-2.5 w-2.5" aria-hidden="true" />
+                            </button>
+                            <span
+                              aria-hidden="true"
+                              className="flex h-full w-4 items-center justify-center bg-[var(--tp-bg-canvas)]"
+                            >
+                              <span
+                                style={{
+                                  backgroundColor: penColor,
+                                  width: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
+                                  height: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
+                                }}
+                                className={`rounded-full ${
+                                  penColor.toLowerCase() === '#ffffff' ? 'ring-1 ring-[var(--tp-border-strong)]' : ''
+                                }`}
+                              />
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Pen size +"
+                              title={t.penPlus}
+                              onClick={() => handleAdjustPenSize(0.004)}
+                              className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </>
+                      )}
+
+                      {pointerTool === 'spotlight' && (
+                        <div
+                          role="group"
+                          title={t.spotlightSizeLabel}
+                          aria-label="Spotlight radius"
+                          className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
+                        >
+                          <button
+                            type="button"
+                            data-testid="spotlight-size-down"
+                            aria-label="Spotlight size -"
+                            title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
+                            onClick={() => handleAdjustSpotlightRadius(-0.04)}
+                            className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                          >
+                            <Minus className="h-2.5 w-2.5" aria-hidden="true" />
+                          </button>
+                          <span
+                            data-testid="spotlight-radius-readout"
+                            aria-hidden="true"
+                            className="inline-flex h-full min-w-[30px] items-center justify-center bg-[var(--tp-bg-canvas)] px-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] tabular-nums"
+                          >
+                            {Math.round(spotlightRadius * 100)}%
+                          </span>
+                          <button
+                            type="button"
+                            data-testid="spotlight-size-up"
+                            aria-label="Spotlight size +"
+                            title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
+                            onClick={() => handleAdjustSpotlightRadius(0.04)}
+                            className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                          >
+                            <Plus className="h-2.5 w-2.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {(pointerTool === 'pen' ||
+                      (strokesByPage[currentPage]?.length ?? 0) > 0 ||
+                      !inkVisible) && (
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label={t.undoBtn}
+                          title={t.undoBtn}
+                          onClick={handleUndoStroke}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Undo2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={t.clearInkBtn}
+                          title={t.clearInkBtn}
+                          onClick={handleClearInk}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="toggle-ink-visibility"
+                          aria-label={t.inkBtn}
+                          title={t.inkBtn}
+                          aria-pressed={inkVisible}
+                          onClick={handleToggleInkVisibility}
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition ${
+                            inkVisible
+                              ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                              : 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {inkVisible ? (
+                            <Eye className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <EyeOff className="h-3 w-3" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 36px Stage Control Dock */}
+                <div
+                  data-testid="stage-dock"
+                  className="flex h-9 shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {/* Group 1: Stage Curtains & Freeze */}
+                  <div
+                    data-coachmark-group="stage"
+                    data-coachmark-block="stage-curtain"
+                    aria-label={t.uiGuideStageCurtain}
+                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
+                  >
                     <button
                       type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="stage-curtain"
                       aria-label={t.blackoutBtn}
                       title={t.blackoutBtn}
                       aria-pressed={curtainMode === 'black'}
@@ -3625,8 +3856,6 @@ export function PresenterConsole() {
 
                     <button
                       type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="stage-curtain"
                       aria-label={t.whiteoutBtn}
                       title={t.whiteoutBtn}
                       aria-pressed={curtainMode === 'white'}
@@ -3642,8 +3871,6 @@ export function PresenterConsole() {
 
                     <button
                       type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="stage-curtain"
                       aria-label={t.freezeBtn}
                       title={t.freezeBtn}
                       aria-pressed={frozen}
@@ -3656,18 +3883,18 @@ export function PresenterConsole() {
                     >
                       <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
+                  </div>
 
-                    <div
-                      aria-hidden="true"
-                      className="mx-0.5 h-4 w-px shrink-0 bg-[var(--tp-border-hairline)]"
-                    />
-
-                    {/* Laser */}
+                  {/* Group 2: Pointer, Spotlight, Zoom & Pen */}
+                  <div
+                    data-coachmark-group="stage"
+                    data-coachmark-block="stage-pointer"
+                    aria-label={t.uiGuideStagePointer}
+                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
+                  >
                     <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
                       <button
                         type="button"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
                         aria-label={t.laserBtn}
                         title={t.laserBtn}
                         aria-pressed={pointerTool === 'laser'}
@@ -3689,8 +3916,6 @@ export function PresenterConsole() {
                         ref={laserMenuBtnRef}
                         type="button"
                         data-testid="laser-color-menu-button"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
                         aria-label={t.laserColorMenuTooltip}
                         title={t.laserColorMenuTooltip}
                         aria-haspopup="menu"
@@ -3714,12 +3939,24 @@ export function PresenterConsole() {
                       </button>
                     </div>
 
-                    {/* Zoom */}
+                    <button
+                      type="button"
+                      aria-label={t.spotlightBtn}
+                      title={t.spotlightBtn}
+                      aria-pressed={pointerTool === 'spotlight'}
+                      onClick={() => handleToggleTool('spotlight')}
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
+                        pointerTool === 'spotlight'
+                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                      }`}
+                    >
+                      <Focus className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
                     <button
                       type="button"
                       data-testid="zoom-toggle-button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="pointer-ink"
                       aria-label={t.zoomBtn}
                       title={t.zoomBtn}
                       aria-pressed={zoomMode || isZoomed(zoomState)}
@@ -3733,215 +3970,32 @@ export function PresenterConsole() {
                       <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
 
-                    {/* Pen Tool Group */}
-                    <div className="flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1">
-                      <button
-                        type="button"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
-                        aria-label={t.penBtn}
-                        title={t.penBtn}
-                        aria-pressed={pointerTool === 'pen'}
-                        onClick={() => handleToggleTool('pen')}
-                        className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-[2px] transition ${
-                          pointerTool === 'pen'
-                            ? 'bg-red-500/20 text-red-600 dark:text-red-400'
-                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-                        }`}
-                      >
-                        <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-
-                      <div
-                        role="group"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
-                        title={t.inkColorsLabel}
-                        aria-label="Ink colors"
-                        className="flex items-center gap-1 px-0.5"
-                      >
-                        {PEN_COLOR_SWATCHES.map((swatch) => {
-                          const selected = penColor === swatch.hex;
-                          const isWhite = swatch.id === 'white';
-                          return (
-                            <button
-                              key={swatch.id}
-                              type="button"
-                              data-testid={`pen-color-${swatch.id}`}
-                              aria-label={`Ink color ${swatch.label}`}
-                              aria-pressed={selected}
-                              title={swatch.label}
-                              onClick={() => handleSelectPenColor(swatch.hex)}
-                              style={{ backgroundColor: swatch.hex }}
-                              className={`h-3.5 w-3.5 rounded-full border transition ${
-                                selected
-                                  ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
-                                  : isWhite
-                                    ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
-                                    : 'border-black/30 opacity-85 hover:opacity-100'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
-
-                      <span className="h-4 w-px bg-[var(--tp-border-hairline)]" aria-hidden="true" />
-
-                      <div
-                        role="group"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
-                        title={t.penWidthLabel}
-                        aria-label="Pen width"
-                        className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
-                      >
-                        <button
-                          type="button"
-                          aria-label="Pen size -"
-                          title={t.penMinus}
-                          onClick={() => handleAdjustPenSize(-0.004)}
-                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                        </button>
-                        <span
-                          aria-hidden="true"
-                          className="flex h-full w-4 items-center justify-center bg-[var(--tp-bg-canvas)]"
-                        >
-                          <span
-                            style={{
-                              backgroundColor: penColor,
-                              width: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                              height: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                            }}
-                            className={`rounded-full ${
-                              penColor.toLowerCase() === '#ffffff' ? 'ring-1 ring-[var(--tp-border-strong)]' : ''
-                            }`}
-                          />
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Pen size +"
-                          title={t.penPlus}
-                          onClick={() => handleAdjustPenSize(0.004)}
-                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Spotlight Tool Group */}
-                    <div className="flex h-7 shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1">
-                      <button
-                        type="button"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
-                        aria-label={t.spotlightBtn}
-                        title={t.spotlightBtn}
-                        aria-pressed={pointerTool === 'spotlight'}
-                        onClick={() => handleToggleTool('spotlight')}
-                        className={`inline-flex h-5 w-6 shrink-0 items-center justify-center rounded-[2px] transition ${
-                          pointerTool === 'spotlight'
-                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-                        }`}
-                      >
-                        <Focus className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-
-                      <div
-                        role="group"
-                        data-coachmark-group="row2"
-                        data-coachmark-block="pointer-ink"
-                        title={t.spotlightSizeLabel}
-                        aria-label="Spotlight radius"
-                        className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
-                      >
-                        <button
-                          type="button"
-                          data-testid="spotlight-size-down"
-                          aria-label="Spotlight size -"
-                          title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
-                          onClick={() => handleAdjustSpotlightRadius(-0.04)}
-                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                        </button>
-                        <span
-                          data-testid="spotlight-radius-readout"
-                          aria-hidden="true"
-                          className="inline-flex h-full min-w-[26px] items-center justify-center bg-[var(--tp-bg-canvas)] px-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] tabular-nums"
-                        >
-                          {Math.round(spotlightRadius * 100)}%
-                        </span>
-                        <button
-                          type="button"
-                          data-testid="spotlight-size-up"
-                          aria-label="Spotlight size +"
-                          title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
-                          onClick={() => handleAdjustSpotlightRadius(0.04)}
-                          className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-
                     <button
                       type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="ink-actions"
-                      aria-label={t.undoBtn}
-                      title={t.undoBtn}
-                      onClick={handleUndoStroke}
-                      className={iconBtnClass}
-                    >
-                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="ink-actions"
-                      aria-label={t.clearInkBtn}
-                      title={t.clearInkBtn}
-                      onClick={handleClearInk}
-                      className={iconBtnClass}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="toggle-ink-visibility"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="ink-actions"
-                      aria-label={t.inkBtn}
-                      title={t.inkBtn}
-                      aria-pressed={inkVisible}
-                      onClick={handleToggleInkVisibility}
+                      aria-label={t.penBtn}
+                      title={t.penBtn}
+                      aria-pressed={pointerTool === 'pen'}
+                      onClick={() => handleToggleTool('pen')}
                       className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        inkVisible
-                          ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                          : 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        pointerTool === 'pen'
+                          ? 'border-red-500/80 bg-red-500/20 text-red-600 dark:text-red-400'
+                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                       }`}
                     >
-                      {inkVisible ? (
-                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      ) : (
-                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
+                      <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
 
-                  {/* Right Group inside Stage Dock: QR / Stats / Grid / Outline */}
-                  <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+                  {/* Group 3: QR / Grid / Outline / Stats */}
+                  <div
+                    data-coachmark-group="stage"
+                    data-coachmark-block="stage-views"
+                    aria-label={t.uiGuideStageViews}
+                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
+                  >
                     <button
                       type="button"
                       data-testid="qr-overlay-button"
-                      data-coachmark-group="row1"
-                      data-coachmark-block="audience-display"
                       aria-label={t.qrBtn}
                       title={t.qrBtn}
                       aria-pressed={qrOverlay.visible}
@@ -3957,9 +4011,27 @@ export function PresenterConsole() {
 
                     <button
                       type="button"
+                      aria-label={t.gridAria}
+                      title={t.gridBtn}
+                      onClick={() => setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))}
+                      className={iconBtnClass}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label={t.outlineBtn}
+                      title={t.outlineBtn}
+                      onClick={() => setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))}
+                      className={iconBtnClass}
+                    >
+                      <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+
+                    <button
+                      type="button"
                       data-testid="open-stats-button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="views-guard"
                       aria-label={t.statsBtn}
                       title={t.statsBtn}
                       disabled={!meta}
@@ -3971,30 +4043,6 @@ export function PresenterConsole() {
                       className={iconBtnClass}
                     >
                       <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="views-guard"
-                      aria-label={t.gridAria}
-                      title={t.gridBtn}
-                      onClick={() => setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))}
-                      className={iconBtnClass}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-coachmark-group="row2"
-                      data-coachmark-block="views-guard"
-                      aria-label={t.outlineBtn}
-                      title={t.outlineBtn}
-                      onClick={() => setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))}
-                      className={iconBtnClass}
-                    >
-                      <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -4026,29 +4074,29 @@ export function PresenterConsole() {
                 />
               </div>
 
-              {/* Right Column: 1px-Tiled Next Preview + Timer + Speaker Notes */}
+              {/* Right Column: 1px-Tiled Next Preview + Timer Instrument + Speaker Notes */}
               <div
                 data-testid="pane-right"
                 className="flex min-w-0 flex-col border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] lg:overflow-hidden lg:border-t-0"
               >
-                {/* Top row of right column: Next Slide Preview & Timer Panel */}
-                <div className="grid grid-cols-12 border-b border-[var(--tp-border-hairline)]">
-                  {/* Next Slide Preview */}
+                {/* Top row of right column: Next Slide Preview & Timer Instrument Panel */}
+                <div className="grid grid-cols-12 items-stretch border-b border-[var(--tp-border-hairline)]">
+                  {/* Next Slide Preview (Tightly fitted, zero dead whitespace) */}
                   <section
                     aria-label="Next slide panel"
-                    className="col-span-5 flex flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-2.5"
+                    className="col-span-5 flex flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-2"
                   >
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] text-[var(--tp-text-muted)]">
+                    <div className="mb-1 flex shrink-0 items-center justify-between text-[10px] text-[var(--tp-text-muted)]">
                       <span className="font-mono font-semibold uppercase tracking-wider">
                         {t.nextSlide}
                       </span>
                       <span className="font-mono tabular-nums">
                         {currentPage < meta.numPages
-                          ? `${t.slideLabel} ${currentPage + 1}`
+                          ? `${String(currentPage + 1).padStart(2, '0')} / ${String(meta.numPages).padStart(2, '0')}`
                           : t.finalSlide}
                       </span>
                     </div>
-                    <div className="flex h-32 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
+                    <div className="flex min-h-[116px] flex-1 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
                       {currentPage < meta.numPages ? (
                         <ThumbnailCanvas
                           engine={engineRef.current}
@@ -4056,7 +4104,7 @@ export function PresenterConsole() {
                           pageNumber={currentPage + 1}
                           cropRegion={slideRegion}
                           targetWidth={260}
-                          targetHeight={120}
+                          targetHeight={132}
                           testId="next-slide-canvas"
                           ariaLabel="Next slide preview"
                           onClick={() => navigateToSlide(currentPage + 1)}
@@ -4072,99 +4120,296 @@ export function PresenterConsole() {
                     </div>
                   </section>
 
-                  {/* Timer & Pacing Panel */}
+                  {/* Timer & Pacing Instrument Panel */}
                   <section
                     data-testid="timer-panel"
+                    data-coachmark-group="timer"
+                    data-coachmark-block="timer-instrument"
                     aria-label="Timer panel"
-                    className="col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
+                    className="relative col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
-                        {t.clock}{' '}
-                        <span
-                          data-testid="wall-clock"
-                          className="font-mono tabular-nums text-[var(--tp-text-primary)]"
+                    {/* Header Row: Mode Label + Quiet Bell Indicator + Gear Popover */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPrimaryTimerView((prev) =>
+                              prev === 'remaining' ? 'elapsed' : 'remaining',
+                            )
+                          }
+                          title={t.timerPrimarySwapTitle}
+                          className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
                         >
-                          {formatWallClock(nowTick)}
-                        </span>
+                          {primaryTimerView === 'remaining' ? t.remaining : t.elapsed}
+                        </button>
+                        {timerSnapshot.lastMinutesWarning && (
+                          <span
+                            data-status="warning"
+                            data-warning="true"
+                            data-testid="timer-warning-badge"
+                            className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-amber-600 dark:text-amber-400"
+                          >
+                            {t.warn}
+                          </span>
+                        )}
                       </div>
 
-                      <div
-                        data-testid="pacing-badge"
-                        data-pacing={timerSnapshot.pacingStatus}
-                        className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                          timerSnapshot.pacingStatus === 'overtime'
-                            ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
-                            : timerSnapshot.pacingStatus === 'warning'
-                              ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : timerSnapshot.pacingStatus === 'ahead'
-                                ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
-                        }`}
-                      >
-                        {timerSnapshot.pacingStatus === 'overtime'
-                          ? t.pacingOvertime
-                          : timerSnapshot.pacingStatus === 'warning'
-                            ? t.pacingWarning
-                            : timerSnapshot.pacingStatus === 'ahead'
-                              ? t.pacingAhead
-                              : t.pacingOnTrack}
+                      <div ref={timerSettingsRef} className="relative flex items-center gap-1.5">
+                        {chimeEnabled && (
+                          <span
+                            data-testid="chime-active-indicator"
+                            title={t.chimeToggleTooltip}
+                            className="inline-flex items-center text-amber-600 dark:text-amber-400"
+                          >
+                            <Bell className="h-3 w-3" aria-hidden="true" />
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          data-testid="timer-settings-button"
+                          aria-haspopup="dialog"
+                          aria-expanded={timerSettingsOpen}
+                          aria-label={t.timerSettingsAria}
+                          title={t.timerSettingsAria}
+                          onClick={() => setTimerSettingsOpen((prev) => !prev)}
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition ${
+                            timerSettingsOpen
+                              ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                              : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
+                          }`}
+                        >
+                          <Settings className="h-3 w-3" aria-hidden="true" />
+                        </button>
+
+                        {/* Timer & Chime Settings Popover */}
+                        {timerSettingsOpen && (
+                          <div
+                            role="dialog"
+                            data-testid="timer-settings-popover"
+                            aria-label={t.timerSettingsTitle}
+                            className="absolute top-full right-0 z-40 mt-1 w-64 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
+                          >
+                            <div className="mb-2 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-1.5">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
+                                {t.timerSettingsTitle}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 text-[10px]">
+                              <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
+                                <span className="truncate">{t.durationMin}</span>
+                                <input
+                                  type="number"
+                                  aria-label="Countdown duration (min)"
+                                  value={countdownInputText}
+                                  onChange={(e) => setCountdownInputText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      commitDurationInput(countdownInputText);
+                                    }
+                                  }}
+                                  onBlur={() => commitDurationInput(countdownInputText)}
+                                  className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+                                />
+                              </label>
+
+                              <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
+                                <span className="truncate">{t.warningMin}</span>
+                                <input
+                                  type="number"
+                                  aria-label="Last minutes warning"
+                                  value={lastMinutesInputText}
+                                  onChange={(e) => setLastMinutesInputText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      commitWarningInput(lastMinutesInputText);
+                                    }
+                                  }}
+                                  onBlur={() => commitWarningInput(lastMinutesInputText)}
+                                  className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+                                />
+                              </label>
+                            </div>
+
+                            <label className="mt-2.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]">
+                              <input
+                                type="checkbox"
+                                aria-label="Auto-start timer"
+                                checked={autoStartTimerOnFirstNav}
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  setAutoStartTimerOnFirstNav(checked);
+                                  void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
+                                }}
+                              />
+                              <span>{t.autoStart}</span>
+                            </label>
+
+                            {/* Conference Chime Controls */}
+                            <div
+                              data-testid="chime-controls"
+                              data-last-bell={lastBell ? String(lastBell.count) : ''}
+                              className="mt-2.5 space-y-2 border-t border-[var(--tp-border-hairline)] pt-2 text-[10px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  data-testid="chime-toggle"
+                                  aria-pressed={chimeEnabled}
+                                  title={t.chimeToggleTooltip}
+                                  onClick={() => {
+                                    setChimeEnabled((prev) => {
+                                      const next = !prev;
+                                      void storageService.savePrefs({ chimeEnabled: next });
+                                      return next;
+                                    });
+                                  }}
+                                  className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-1 font-medium transition ${
+                                    chimeEnabled
+                                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
+                                  }`}
+                                >
+                                  {chimeEnabled ? (
+                                    <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  ) : (
+                                    <BellOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{t.chimeLabel}</span>
+                                </button>
+
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    data-testid="chime-test-1"
+                                    title={t.chimeTest1Label}
+                                    aria-label={t.chimeTest1Label}
+                                    onClick={() => ringManual(1)}
+                                    className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                                  >
+                                    <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                                    <span>1</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    data-testid="chime-ring-3"
+                                    title={t.chimeRing3Label}
+                                    aria-label={t.chimeRing3Label}
+                                    onClick={() => ringManual(3)}
+                                    className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                                  >
+                                    <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                                    <span>3</span>
+                                  </button>
+                                </div>
+                              </div>
+
+                              <input
+                                type="range"
+                                data-testid="chime-volume"
+                                aria-label={t.chimeVolumeLabel}
+                                title={t.chimeVolumeLabel}
+                                min={0}
+                                max={1}
+                                step={0.1}
+                                value={chimeVolume}
+                                onChange={(e) => {
+                                  const next = clampChimeVolume(Number.parseFloat(e.target.value));
+                                  setChimeVolume(next);
+                                  void storageService.savePrefs({ chimeVolume: next });
+                                }}
+                                className="h-1.5 w-full cursor-pointer accent-amber-500"
+                              />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {/* Elapsed & Countdown */}
-                    <div className="my-1.5 grid grid-cols-2 gap-px border border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
-                      <div className="bg-[var(--tp-bg-elevated)] px-2 py-1">
-                        <div className="text-[10px] text-[var(--tp-text-muted)]">{t.elapsed}</div>
-                        <div
-                          data-testid="elapsed-timer"
-                          aria-label="Elapsed time"
-                          className="font-mono text-base font-bold tabular-nums text-[var(--tp-text-primary)]"
-                        >
-                          {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
-                        </div>
-                      </div>
-
-                      <div
-                        className={`px-2 py-1 ${
-                          timerSnapshot.remainingMs < 0
-                            ? 'bg-red-500/15 text-red-600 dark:text-red-400 danger overtime'
-                            : timerSnapshot.lastMinutesWarning
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 warning'
-                              : 'bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-[10px]">
-                          <span>{t.remaining}</span>
-                          {timerSnapshot.lastMinutesWarning && (
-                            <span
-                              data-status="warning"
-                              data-warning="true"
-                              data-testid="timer-warning-badge"
-                              className="font-mono font-bold text-amber-600 dark:text-amber-400"
-                            >
-                              {t.warn}
-                            </span>
-                          )}
-                        </div>
+                    {/* Primary Large Instrument Readout (40-44px tabular-nums, click to swap) */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPrimaryTimerView((prev) =>
+                          prev === 'remaining' ? 'elapsed' : 'remaining',
+                        )
+                      }
+                      title={t.timerPrimarySwapTitle}
+                      className="my-1 text-left focus:outline-none"
+                    >
+                      {primaryTimerView === 'remaining' ? (
                         <div
                           data-testid="countdown-timer"
-                          className={`font-mono text-base font-bold tabular-nums ${
-                            timerSnapshot.remainingMs < 0 ? 'text-red-600 dark:text-red-400 overtime' : ''
+                          className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
+                            timerSnapshot.remainingMs < 0
+                              ? 'text-red-600 dark:text-red-400 overtime'
+                              : timerSnapshot.lastMinutesWarning
+                                ? 'text-amber-600 dark:text-amber-400 warning'
+                                : 'text-[var(--tp-text-primary)]'
                           }`}
                         >
                           {formatCountdownMMSS(timerSnapshot.remainingMs)}
                         </div>
-                      </div>
-                    </div>
+                      ) : (
+                        <div
+                          data-testid="elapsed-timer"
+                          aria-label="Elapsed time"
+                          className="font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums text-[var(--tp-text-primary)] xl:text-[44px]"
+                        >
+                          {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+                        </div>
+                      )}
+                    </button>
 
-                    {/* Per-slide timer */}
-                    <div className="mb-1.5 flex items-center justify-between gap-1 text-[11px] whitespace-nowrap text-[var(--tp-text-muted)]">
+                    {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
                       <span>
-                        {t.slidePrefix}{' '}
+                        CLK{' '}
+                        <strong
+                          data-testid="wall-clock"
+                          className="font-semibold text-[var(--tp-text-primary)]"
+                        >
+                          {formatWallClock(nowTick)}
+                        </strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      {primaryTimerView === 'remaining' ? (
+                        <span>
+                          ELP{' '}
+                          <strong
+                            data-testid="elapsed-timer"
+                            aria-label="Elapsed time"
+                            className="font-semibold text-[var(--tp-text-primary)]"
+                          >
+                            {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+                          </strong>
+                        </span>
+                      ) : (
+                        <span>
+                          REM{' '}
+                          <strong
+                            data-testid="countdown-timer"
+                            className={`font-semibold ${
+                              timerSnapshot.remainingMs < 0
+                                ? 'text-red-600 dark:text-red-400 overtime'
+                                : timerSnapshot.lastMinutesWarning
+                                  ? 'text-amber-600 dark:text-amber-400 warning'
+                                  : 'text-[var(--tp-text-primary)]'
+                            }`}
+                          >
+                            {formatCountdownMMSS(timerSnapshot.remainingMs)}
+                          </strong>
+                        </span>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        SLD{' '}
                         <strong
                           data-testid="slide-elapsed"
-                          className="font-mono tabular-nums text-[var(--tp-text-primary)]"
+                          className="font-semibold text-[var(--tp-text-primary)]"
                         >
                           {formatDurationMMSS(timerSnapshot.slideElapsedMs)}
                         </strong>
@@ -4172,181 +4417,121 @@ export function PresenterConsole() {
                           ? ` / ${formatDurationMMSS(currentSlideEntry.targetSeconds * 1000)}`
                           : ''}
                       </span>
-                      <label className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap">
-                        <input
-                          type="checkbox"
-                          aria-label="Auto-start timer"
-                          checked={autoStartTimerOnFirstNav}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setAutoStartTimerOnFirstNav(checked);
-                            void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
-                          }}
-                        />
-                        <span>{t.autoStart}</span>
-                      </label>
                     </div>
 
-                    {/* Start / Pause / Reset buttons (Neutral Instrument Controls) */}
-                    <div className="mb-1.5 flex items-center gap-1">
+                    {/* Horizontal Timeline Pacing Bar */}
+                    {(() => {
+                      const targetMs = Math.max(1, timerSnapshot.countdownTargetMs);
+                      const progressPct = Math.min(
+                        100,
+                        Math.max(0, (timerSnapshot.totalElapsedMs / targetMs) * 100),
+                      );
+                      const warnPct =
+                        lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes
+                          ? Math.max(
+                              0,
+                              Math.min(100, ((countdownMinutes - lastMinutesWarning) / countdownMinutes) * 100),
+                            )
+                          : null;
+                      const barFillClass =
+                        timerSnapshot.pacingStatus === 'overtime'
+                          ? 'bg-red-500'
+                          : timerSnapshot.pacingStatus === 'warning'
+                            ? 'bg-amber-500'
+                            : timerSnapshot.pacingStatus === 'ahead'
+                              ? 'bg-emerald-500'
+                              : 'bg-[var(--tp-text-primary)]';
+                      const compatLabel =
+                        timerSnapshot.pacingStatus === 'overtime'
+                          ? t.pacingOvertime
+                          : timerSnapshot.pacingStatus === 'warning'
+                            ? t.pacingWarning
+                            : timerSnapshot.pacingStatus === 'ahead'
+                              ? t.pacingAhead
+                              : t.pacingOnTrack;
+                      const compatEnglish =
+                        timerSnapshot.pacingStatus === 'overtime'
+                          ? 'Overtime'
+                          : timerSnapshot.pacingStatus === 'warning'
+                            ? 'Warning'
+                            : timerSnapshot.pacingStatus === 'ahead'
+                              ? 'Ahead'
+                              : 'On track';
+
+                      return (
+                        <div
+                          data-testid="pacing-badge"
+                          data-pacing={timerSnapshot.pacingStatus}
+                          title={compatLabel}
+                          className="my-2 flex items-center gap-2"
+                        >
+                          <div className="relative h-1.5 flex-1 overflow-hidden bg-[var(--tp-border-hairline)]">
+                            <div
+                              className={`h-full transition-all duration-200 ${barFillClass}`}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                            {warnPct !== null && (
+                              <span
+                                aria-hidden="true"
+                                style={{ left: `${warnPct}%` }}
+                                className="absolute top-0 bottom-0 w-px bg-[var(--tp-bg-canvas)] opacity-90"
+                              />
+                            )}
+                          </div>
+                          <span className="shrink-0 font-mono text-[10px] uppercase text-[var(--tp-text-muted)]">
+                            {compatLabel}
+                          </span>
+                          <span className="sr-only">{compatEnglish}</span>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Controls: Single Start/Pause Toggle + Reset (Neutral, Never Lit Orange When Stopped) */}
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={startTimer}
-                        className={`flex-1 whitespace-nowrap rounded-[3px] border px-1.5 py-1 text-[11px] font-medium transition xl:text-xs ${
+                        data-testid="timer-toggle-button"
+                        onClick={timerRunning ? pauseTimer : startTimer}
+                        className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-2 text-xs font-medium transition ${
                           timerRunning
-                            ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
                             : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
                         }`}
                       >
-                        {t.start}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={pauseTimer}
-                        className="flex-1 whitespace-nowrap rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] xl:text-xs"
-                      >
-                        {t.pause}
+                        {timerRunning && (
+                          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        )}
+                        <span>{timerRunning ? t.pause : t.start}</span>
                       </button>
                       <button
                         type="button"
                         onClick={resetTimer}
-                        className="flex-1 whitespace-nowrap rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-1 text-[11px] font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] xl:text-xs"
+                        className="inline-flex h-7 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
                       >
                         {t.reset}
                       </button>
                     </div>
-
-                    {/* Duration & Warning inputs */}
-                    <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                      <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
-                        <span className="truncate">{t.durationMin}</span>
-                        <input
-                          type="number"
-                          aria-label="Countdown duration (min)"
-                          value={countdownInputText}
-                          onChange={(e) => setCountdownInputText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              commitDurationInput(countdownInputText);
-                            }
-                          }}
-                          onBlur={() => commitDurationInput(countdownInputText)}
-                          className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 py-0.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
-                        />
-                      </label>
-
-                      <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
-                        <span className="truncate">{t.warningMin}</span>
-                        <input
-                          type="number"
-                          aria-label="Last minutes warning"
-                          value={lastMinutesInputText}
-                          onChange={(e) => setLastMinutesInputText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              commitWarningInput(lastMinutesInputText);
-                            }
-                          }}
-                          onBlur={() => commitWarningInput(lastMinutesInputText)}
-                          className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 py-0.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
-                        />
-                      </label>
-                    </div>
-
-                    {/* Conference Chime Controls (Default OFF; zero emojis) */}
-                    <div
-                      data-testid="chime-controls"
-                      data-last-bell={lastBell ? String(lastBell.count) : ''}
-                      className="mt-1.5 flex items-center justify-between gap-1 border-t border-[var(--tp-border-hairline)] pt-1.5 text-[10px]"
-                    >
-                      <button
-                        type="button"
-                        data-testid="chime-toggle"
-                        aria-pressed={chimeEnabled}
-                        title={t.chimeToggleTooltip}
-                        onClick={() => {
-                          setChimeEnabled((prev) => {
-                            const next = !prev;
-                            void storageService.savePrefs({ chimeEnabled: next });
-                            return next;
-                          });
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-medium transition ${
-                          chimeEnabled
-                            ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                            : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
-                        }`}
-                      >
-                        {chimeEnabled ? (
-                          <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <BellOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{t.chimeLabel}</span>
-                      </button>
-
-                      <input
-                        type="range"
-                        data-testid="chime-volume"
-                        aria-label={t.chimeVolumeLabel}
-                        title={t.chimeVolumeLabel}
-                        min={0}
-                        max={1}
-                        step={0.1}
-                        value={chimeVolume}
-                        onChange={(e) => {
-                          const next = clampChimeVolume(Number.parseFloat(e.target.value));
-                          setChimeVolume(next);
-                          void storageService.savePrefs({ chimeVolume: next });
-                        }}
-                        className="h-1.5 w-14 cursor-pointer accent-amber-500"
-                      />
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          data-testid="chime-test-1"
-                          title={t.chimeTest1Label}
-                          aria-label={t.chimeTest1Label}
-                          onClick={() => ringManual(1)}
-                          className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                          <span>1</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="chime-ring-3"
-                          title={t.chimeRing3Label}
-                          aria-label={t.chimeRing3Label}
-                          onClick={() => ringManual(3)}
-                          className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                          <span>3</span>
-                        </button>
-                      </div>
-                    </div>
                   </section>
                 </div>
 
-                {/* Speaker Notes Panel */}
+                {/* Speaker Notes Panel (Slimmed Header & Footer) */}
                 <section
                   data-testid="notes-panel"
                   aria-label="Speaker notes"
-                  className="flex min-h-[220px] flex-1 flex-col overflow-hidden bg-[var(--tp-bg-panel)] p-3 lg:min-h-0"
+                  className="flex min-h-[220px] flex-1 flex-col overflow-hidden bg-[var(--tp-bg-panel)] px-3 py-2 lg:min-h-0"
                 >
-                  <div className="mb-2 flex h-8 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] pb-1.5 text-xs">
+                  <div
+                    data-coachmark-group="note"
+                    data-coachmark-block="note-controls"
+                    aria-label={t.uiGuideNoteControls}
+                    className="mb-1.5 flex h-7 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] pb-1 text-xs"
+                  >
                     <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]">
                         {t.speakerNotesTitle}
                       </span>
                       <button
                         type="button"
-                        data-coachmark-group="notes"
-                        data-coachmark-block="notes-font"
                         aria-label={t.fontDecreaseTooltip}
                         title={t.fontDecreaseTooltip}
                         onClick={() => void handleAdjustFontSize(-2)}
@@ -4356,8 +4541,6 @@ export function PresenterConsole() {
                       </button>
                       <button
                         type="button"
-                        data-coachmark-group="notes"
-                        data-coachmark-block="notes-font"
                         aria-label={t.fontIncreaseTooltip}
                         title={t.fontIncreaseTooltip}
                         onClick={() => void handleAdjustFontSize(2)}
@@ -4366,8 +4549,6 @@ export function PresenterConsole() {
                         A+
                       </button>
                       <label
-                        data-coachmark-group="notes"
-                        data-coachmark-block="notes-target"
                         title={t.slideTargetTooltip}
                         className="flex items-center gap-1 text-[11px] text-[var(--tp-text-muted)]"
                       >
@@ -4399,8 +4580,6 @@ export function PresenterConsole() {
                       {!isEditingNotes ? (
                         <button
                           type="button"
-                          data-coachmark-group="notes"
-                          data-coachmark-block="notes-io"
                           aria-label={t.editNotesBtn}
                           title={t.editNotesBtn}
                           onClick={openNotesEditor}
@@ -4411,8 +4590,6 @@ export function PresenterConsole() {
                       ) : (
                         <button
                           type="button"
-                          data-coachmark-group="notes"
-                          data-coachmark-block="notes-io"
                           aria-label={t.saveNotesBtn}
                           title={t.saveNotesBtn}
                           onClick={() => void saveNotesEditor()}
@@ -4425,8 +4602,6 @@ export function PresenterConsole() {
                       <button
                         type="button"
                         data-testid="open-notes-import-button"
-                        data-coachmark-group="notes"
-                        data-coachmark-block="notes-io"
                         aria-label={t.importNotesBtn}
                         title={t.importNotesBtn}
                         onClick={() => setActiveModal('notes-import')}
@@ -4437,8 +4612,6 @@ export function PresenterConsole() {
 
                       <button
                         type="button"
-                        data-coachmark-group="notes"
-                        data-coachmark-block="notes-io"
                         aria-label={t.importEmbeddedBtn}
                         title={t.importEmbeddedBtn}
                         onClick={() => void handleImportEmbeddedNotes()}
@@ -4450,8 +4623,6 @@ export function PresenterConsole() {
                       <div ref={exportMenuRef} className="relative">
                         <button
                           type="button"
-                          data-coachmark-group="notes"
-                          data-coachmark-block="notes-io"
                           aria-haspopup="menu"
                           aria-expanded={exportMenuOpen}
                           aria-label={t.exportNotesBtn}

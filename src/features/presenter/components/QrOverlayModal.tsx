@@ -49,30 +49,30 @@ export function QrOverlayModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px] dark:bg-black/75"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex w-full max-w-md flex-col rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+      <div className="flex w-full max-w-md flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-4 py-3">
           <div className="flex items-center gap-2">
-            <QrCode className="h-4 w-4 text-blue-500" aria-hidden="true" />
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+            <QrCode className="h-4 w-4 text-[var(--tp-text-muted)]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.qrModalTitle}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-slate-200 bg-slate-100 px-3 py-1 text-xs text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             {t.closeEsc}
           </button>
         </div>
 
-        <div className="space-y-3 px-5 py-4 text-xs">
-          <p className="text-slate-600 dark:text-slate-300">{t.qrModalDesc}</p>
+        <div className="space-y-3 px-4 py-4 text-xs">
+          <p className="text-[var(--tp-text-muted)]">{t.qrModalDesc}</p>
 
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-slate-700 dark:text-slate-200">{t.qrUrlLabel}</span>
+            <span className="font-medium text-[var(--tp-text-primary)]">{t.qrUrlLabel}</span>
             <input
               type="url"
               data-testid="qr-url-input"
@@ -80,12 +80,12 @@ export function QrOverlayModal({
               placeholder="https://example.com/slides"
               value={url}
               onChange={(e) => onChangeUrl(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
             />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="font-medium text-slate-700 dark:text-slate-200">
+            <span className="font-medium text-[var(--tp-text-primary)]">
               {t.qrCaptionLabel}
             </span>
             <input
@@ -95,19 +95,19 @@ export function QrOverlayModal({
               placeholder={t.qrCaptionPlaceholder}
               value={label}
               onChange={(e) => onChangeLabel(e.target.value)}
-              className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
             />
           </label>
 
-          <div className="flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex flex-col items-center justify-center border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-4">
             {hasValidUrl ? (
               <div
                 data-testid="qr-preview-svg"
-                className="h-44 w-44 rounded bg-white p-2 shadow-sm [&>svg]:h-full [&>svg]:w-full"
+                className="h-44 w-44 bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
                 dangerouslySetInnerHTML={{ __html: svgMarkup }}
               />
             ) : (
-              <div className="flex h-44 w-44 items-center justify-center text-center text-xs text-slate-400">
+              <div className="flex h-44 w-44 items-center justify-center text-center text-xs text-[var(--tp-text-muted)]">
                 {t.qrEmptyPreview}
               </div>
             )}
@@ -119,10 +119,10 @@ export function QrOverlayModal({
               data-testid="qr-toggle-audience-button"
               disabled={!hasValidUrl && !visibleOnAudience}
               onClick={onToggleAudience}
-              className={`rounded-lg px-4 py-2 text-xs font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 visibleOnAudience
-                  ? 'bg-amber-600 hover:bg-amber-500'
-                  : 'bg-blue-600 hover:bg-blue-500'
+                  ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                  : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
               }`}
             >
               {visibleOnAudience ? t.qrHideFromAudience : t.qrShowOnAudience}

@@ -108,21 +108,20 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
       expect(changed).toBe(false);
     }).toPass({ timeout: 8_000 });
 
-    // Select Blue (#3b82f6) pen color and draw stroke
+    // Activate Pen (D), select Blue (#3b82f6) pen color and draw stroke
     await page.bringToFront();
-    const blueSwatch = page.getByTestId('pen-color-blue');
-    const redSwatch = page.getByTestId('pen-color-red');
-    await expect(blueSwatch).toBeVisible();
-    await blueSwatch.click();
-    await expect(blueSwatch).toHaveAttribute('aria-pressed', 'true');
-    await expect(redSwatch).toHaveAttribute('aria-pressed', 'false');
-
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.pen);
     await expect(page.getByRole('button', { name: /^Pen \(/i })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    const blueSwatch = page.getByTestId('pen-color-blue');
+    const redSwatch = page.getByTestId('pen-color-red');
+    await expect(blueSwatch).toBeVisible();
+    await blueSwatch.click();
+    await expect(blueSwatch).toHaveAttribute('aria-pressed', 'true');
+    await expect(redSwatch).toHaveAttribute('aria-pressed', 'false');
     await drawNormalizedStroke(page, presenterCanvas, [
       { x: 0.2, y: 0.3 },
       { x: 0.8, y: 0.7 },
@@ -259,7 +258,7 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     const targetInput = page.getByTestId('slide-target-seconds-input');
     const slide2TargetVal = Number.parseInt(await targetInput.inputValue(), 10);
     expect(slide2TargetVal).toBeGreaterThanOrEqual(1);
-    await expect(timerPanel).toContainText(/Slide:\s*\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}/);
+    await expect(timerPanel).toContainText(/(?:Slide:|SLD)\s*\d{2}:\d{2}\s*\/\s*\d{2}:\d{2}/);
 
     await jumpToSlide(page, 1);
     await expect(async () => {
@@ -338,7 +337,8 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     const errors = attachErrorCollector(page);
     await loadSampleDeck(page);
 
-    // Return to onboarding via Recent Decks button
+    // Return to onboarding via Master Menu -> Recent Decks button
+    await page.getByTestId('master-menu-button').click();
     const recentDecksBtn = page.getByTestId('close-deck-button');
     await expect(recentDecksBtn).toBeVisible();
     await recentDecksBtn.click();
@@ -360,6 +360,7 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     expect(await getSlideCounter(page)).toEqual({ current: 1, total: 9 });
 
     // Return to onboarding and delete the deck from Recent Decks
+    await page.getByTestId('master-menu-button').click();
     await page.getByTestId('close-deck-button').click();
     await expect(recentSection).toBeVisible();
 
@@ -530,8 +531,10 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     expect(await getSlideCounter(page)).toEqual({ current: 1, total: 1 });
     await expect(getNotesPanel(page)).toContainText('Preserved Note Across Hot Reload');
 
-    // Stop watching cleanly
+    // Stop watching cleanly via Master Menu
+    await page.getByTestId('master-menu-button').click();
     await watchBtn.click();
+    await page.getByTestId('master-menu-button').click();
     await expect(watchBtn).toHaveAttribute('aria-pressed', 'false');
 
     presenterErrors.assertNoErrors();

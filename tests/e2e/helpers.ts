@@ -243,9 +243,20 @@ export async function selectCropMode(
   page: Page,
   mode: 'full' | 'split-horizontal' | 'split-vertical',
 ): Promise<void> {
-  const selectEl = page
+  let openedMenu = false;
+  let selectEl = page
     .locator('select[aria-label*="crop" i], select[data-testid*="crop" i]')
     .first();
+  if ((await selectEl.count()) === 0 || !(await selectEl.isVisible())) {
+    const menuBtn = page.getByTestId('master-menu-button');
+    if ((await menuBtn.count()) > 0 && (await menuBtn.isVisible())) {
+      await menuBtn.click();
+      openedMenu = true;
+      selectEl = page
+        .locator('select[aria-label*="crop" i], select[data-testid*="crop" i]')
+        .first();
+    }
+  }
   if ((await selectEl.count()) > 0 && (await selectEl.isVisible())) {
     const labelRegex =
       mode === 'full'
@@ -263,6 +274,9 @@ export async function selectCropMode(
     }, labelRegex.source);
     if (optionVal) {
       await selectEl.selectOption(optionVal);
+      if (openedMenu) {
+        await page.getByTestId('master-menu-button').click();
+      }
       return;
     }
   }
@@ -279,6 +293,27 @@ export async function selectCropMode(
     .first();
   await expect(btn).toBeVisible({ timeout: 5_000 });
   await btn.click();
+  if (openedMenu) {
+    await page.getByTestId('master-menu-button').click();
+  }
+}
+
+export async function clickSwapSplitHalves(page: Page): Promise<void> {
+  let openedMenu = false;
+  let swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
+  if ((await swapBtn.count()) === 0 || !(await swapBtn.isVisible())) {
+    const menuBtn = page.getByTestId('master-menu-button');
+    if ((await menuBtn.count()) > 0 && (await menuBtn.isVisible())) {
+      await menuBtn.click();
+      openedMenu = true;
+      swapBtn = page.getByRole('button', { name: /swap|flip|入替/i }).first();
+    }
+  }
+  await expect(swapBtn).toBeVisible({ timeout: 5_000 });
+  await swapBtn.click();
+  if (openedMenu) {
+    await page.getByTestId('master-menu-button').click();
+  }
 }
 
 export async function triggerNoteExport(
@@ -621,8 +656,11 @@ export async function jumpToSlide(page: Page, slideNumber: number): Promise<void
   const topScopes = page.locator('header, [role="toolbar"], nav');
   const scopedJumpInput = topScopes
     .getByRole('spinbutton', { name: /slide|page|jump/i })
-    .or(topScopes.getByLabel(/slide|page|jump/i))
-    .or(topScopes.locator('input[type="number"], input[aria-label*="slide" i]'))
+    .or(
+      topScopes.locator(
+        'input[type="number"], input[aria-label*="slide" i], input[aria-label*="page" i], input[aria-label*="jump" i]',
+      ),
+    )
     .first();
 
   if ((await scopedJumpInput.count()) > 0 && (await scopedJumpInput.isVisible())) {

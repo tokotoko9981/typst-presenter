@@ -141,17 +141,17 @@ export function ReadingTimePopover({
       aria-label={t.readingTimePopoverAria}
       data-testid="reading-time-popover"
       style={{ top: `${clampedTop}px`, left: `${clampedLeft}px`, width: `${POPOVER_WIDTH_PX}px` }}
-      className="fixed z-50 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-800 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+      className="fixed z-50 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="font-semibold text-slate-900 dark:text-white">{t.readingTimeTitle}</span>
-        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+        <span className="font-semibold text-[var(--tp-text-primary)]">{t.readingTimeTitle}</span>
+        <span className="font-mono text-[10px] text-[var(--tp-text-muted)]">
           {speedSubtitle}
         </span>
       </div>
 
       {/* Speed Preset Selector */}
-      <div className="mb-2.5 grid grid-cols-3 gap-1 rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
+      <div className="mb-2.5 grid grid-cols-3 gap-px border border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
         {presetOptions.map((opt) => {
           const active = preset === opt.id;
           return (
@@ -161,10 +161,10 @@ export function ReadingTimePopover({
               data-testid={`reading-speed-${opt.id}`}
               aria-pressed={active}
               onClick={() => onChangePreset(opt.id)}
-              className={`rounded px-2 py-1 text-[11px] font-medium transition ${
+              className={`px-2 py-1 text-[11px] font-medium transition ${
                 active
-                  ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-700 dark:text-blue-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  ? 'bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                  : 'bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
               }`}
             >
               {opt.label}
@@ -176,25 +176,25 @@ export function ReadingTimePopover({
       {/* Current Slide Summary */}
       <div
         data-testid="reading-time-current-summary"
-        className="mb-2.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950"
+        className="mb-2.5 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 py-2"
       >
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between text-[11px] text-[var(--tp-text-muted)]">
           <span>{countSummary}</span>
           {inheritedFromPage !== null && (
-            <span className="rounded bg-blue-100 px-1 py-0.5 text-[10px] text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+            <span className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 py-0.5 font-mono text-[10px] text-[var(--tp-text-primary)]">
               {t.logicalInheritedFrom}
               {inheritedFromPage}
             </span>
           )}
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-2">
-          <div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+          <div className="font-mono text-sm font-bold tabular-nums text-[var(--tp-text-primary)]">
             {currentEstimate.estimatedSeconds > 0
               ? `${currentEstimate.estimatedSeconds} ${t.secondsUnit}`
               : t.readingTimeNoScript}
           </div>
           {overwriteEstimate.totalEstimatedSeconds > 0 && (
-            <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+            <span className="font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">
               {t.readingTimeDeckTotalLabel}:{' '}
               {formatDurationMMSS(overwriteEstimate.totalEstimatedSeconds * 1000)}
             </span>
@@ -209,11 +209,11 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-current"
           disabled={currentEstimate.estimatedSeconds <= 0}
           onClick={onApplyCurrent}
-          className="flex items-center justify-between rounded bg-blue-600 px-2.5 py-1.5 text-[11px] font-medium text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyCurrent}</span>
           {currentEstimate.estimatedSeconds > 0 && (
-            <span className="font-mono">{currentEstimate.estimatedSeconds}s</span>
+            <span className="font-mono tabular-nums">{currentEstimate.estimatedSeconds}s</span>
           )}
         </button>
 
@@ -222,10 +222,10 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-missing"
           disabled={missingEstimate.updatedCount === 0}
           onClick={onApplyMissing}
-          className="flex items-center justify-between rounded border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-800 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyMissing}</span>
-          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+          <span className="font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">
             {missingEstimate.updatedCount} {t.readingTimeUnitSlides}
           </span>
         </button>
@@ -235,10 +235,10 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-all"
           disabled={overwriteEstimate.updatedCount === 0}
           onClick={onApplyAll}
-          className="flex items-center justify-between rounded border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyAll}</span>
-          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+          <span className="font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">
             {overwriteEstimate.updatedCount} {t.readingTimeUnitSlides}
           </span>
         </button>

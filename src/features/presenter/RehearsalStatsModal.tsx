@@ -22,14 +22,14 @@ export interface RehearsalStatsModalProps {
 function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'bg-red-50 text-red-700 border border-red-300 dark:bg-red-950 dark:text-red-300 dark:border-red-700';
+      return 'border border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400';
     case 'ahead':
-      return 'bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700';
+      return 'border border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400';
     case 'on-track':
-      return 'bg-blue-50 text-blue-700 border border-blue-300 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-700';
+      return 'border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]';
     case 'no-target':
     default:
-      return 'bg-slate-100 text-slate-600 border border-slate-300 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700';
+      return 'border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
   }
 }
 
@@ -40,10 +40,10 @@ function getProgressBarClasses(status: SlideTimingSummary['status']): string {
     case 'ahead':
       return 'bg-emerald-500';
     case 'on-track':
-      return 'bg-blue-500';
+      return 'bg-[var(--tp-text-primary)]';
     case 'no-target':
     default:
-      return 'bg-slate-400 dark:bg-slate-500';
+      return 'bg-[var(--tp-text-muted)]/50';
   }
 }
 
@@ -145,16 +145,16 @@ export function RehearsalStatsModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px] dark:bg-black/75"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            <h2 className="text-base font-semibold text-[var(--tp-text-primary)]">
               {t.rehearsalTitle}
             </h2>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+            <p className="truncate font-mono text-xs text-[var(--tp-text-muted)]">
               {deckFileName || t.presentationFallback}
             </p>
           </div>
@@ -165,10 +165,10 @@ export function RehearsalStatsModal({
                 data-testid="rehearsal-logical-toggle"
                 aria-pressed={groupByLogical}
                 onClick={() => setGroupByLogical((prev) => !prev)}
-                className={`shrink-0 rounded border px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`shrink-0 rounded-[3px] border px-2.5 py-1 text-[11px] font-medium transition ${
                   groupByLogical
-                    ? 'border-blue-500 bg-blue-600 text-white hover:bg-blue-500'
-                    : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
+                    : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                 }`}
               >
                 {groupByLogical ? t.rehearsalGroupLogical : t.rehearsalGroupPhysical}
@@ -176,10 +176,10 @@ export function RehearsalStatsModal({
             )}
             {totalDelta !== null && (
               <span
-                className={`shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold ${
+                className={`shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                   totalDelta > 0
-                    ? 'border border-red-300 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-950 dark:text-red-300'
-                    : 'border border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
+                    : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                 }`}
               >
                 {t.totalDeltaPrefix} {formatDeltaSeconds(totalDelta)}
@@ -188,51 +188,53 @@ export function RehearsalStatsModal({
           </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="grid grid-cols-3 gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-            <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {/* Summary 1px-Tiled Strip */}
+        <div className="grid grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
+          <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
               {t.totalActual}
             </div>
             <div
               data-testid="rehearsal-total-actual"
-              className="mt-0.5 font-mono text-lg font-bold text-slate-900 dark:text-slate-100"
+              className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--tp-text-primary)]"
             >
               {formatDurationMMSS(report.totalActualSeconds * 1000)}
             </div>
-            <div className="text-[11px] text-slate-500">{report.totalActualSeconds}s</div>
+            <div className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
+              {report.totalActualSeconds}s
+            </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-            <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
               {t.totalTarget}
             </div>
             <div
               data-testid="rehearsal-total-target"
-              className="mt-0.5 font-mono text-lg font-bold text-slate-900 dark:text-slate-100"
+              className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--tp-text-primary)]"
             >
               {effectiveTotalTargetSeconds > 0
                 ? formatDurationMMSS(effectiveTotalTargetSeconds * 1000)
                 : '—'}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
               {effectiveTotalTargetSeconds > 0
                 ? `${effectiveTotalTargetSeconds}s`
                 : t.noTargetsSet}
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
-            <div className="text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
               {t.visitedSlides}
             </div>
             <div
               data-testid="rehearsal-slides-visited"
-              className="mt-0.5 font-mono text-lg font-bold text-slate-900 dark:text-slate-100"
+              className="mt-0.5 font-mono text-lg font-bold tabular-nums text-[var(--tp-text-primary)]"
             >
               {report.slidesVisited} / {report.totalPages}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
               {report.totalPages > 0
                 ? `${Math.round((report.slidesVisited / report.totalPages) * 100)}${t.coverageSuffix}`
                 : `0${t.coverageSuffix}`}
@@ -241,9 +243,9 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Per-Slide Breakdown */}
-        <div className="flex-1 space-y-2 overflow-y-auto px-5 py-3">
+        <div className="flex-1 divide-y divide-[var(--tp-border-hairline)] overflow-y-auto">
           {displayedSlides.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <p className="py-8 text-center text-sm text-[var(--tp-text-muted)]">
               {t.noTimingData}
             </p>
           ) : (
@@ -261,33 +263,33 @@ export function RehearsalStatsModal({
                   type="button"
                   data-testid={`rehearsal-slide-row-${slide.page}`}
                   onClick={() => onJumpToSlide(slide.page)}
-                  className="flex w-full flex-col gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-left transition hover:border-slate-400 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/70 dark:hover:border-slate-600 dark:hover:bg-slate-800/70"
+                  className="flex w-full flex-col gap-1.5 bg-[var(--tp-bg-panel)] px-5 py-2.5 text-left transition hover:bg-[var(--tp-bg-hover)]"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-semibold text-[var(--tp-text-primary)]">
                         {slide.displayTitle}
                       </span>
-                      <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                      <span className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">
                         {slide.visits} {slide.visits === 1 ? t.visitSingular : t.visitPlural}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-slate-800 dark:text-slate-200">
+                      <span className="font-mono tabular-nums text-[var(--tp-text-primary)]">
                         {formatDurationMMSS(slide.actualSeconds * 1000)}
                         {slide.targetSeconds !== undefined
                           ? ` / ${formatDurationMMSS(slide.targetSeconds * 1000)}`
                           : ''}
                       </span>
                       {slide.deltaSeconds !== undefined && (
-                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
                           ({formatDeltaSeconds(slide.deltaSeconds)})
                         </span>
                       )}
                       <span
                         data-status={slide.status}
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${getStatusBadgeClasses(
+                        className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${getStatusBadgeClasses(
                           slide.status,
                         )}`}
                       >
@@ -302,11 +304,9 @@ export function RehearsalStatsModal({
                     </div>
                   </div>
 
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="h-1 w-full overflow-hidden bg-[var(--tp-border-hairline)]">
                     <div
-                      className={`h-full rounded-full transition-all ${getProgressBarClasses(
-                        slide.status,
-                      )}`}
+                      className={`h-full transition-all ${getProgressBarClasses(slide.status)}`}
                       style={{ width: `${barPercent}%` }}
                     />
                   </div>
@@ -317,7 +317,7 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-5 py-3 text-xs dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -327,21 +327,21 @@ export function RehearsalStatsModal({
                   onApplyActualAsTargets(derivedTargets);
                 }
               }}
-              className="rounded bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t.applyActualAsTargets}
             </button>
             <button
               type="button"
               onClick={onExportMarkdown}
-              className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.exportReportMd}
             </button>
             <button
               type="button"
               onClick={onExportCsv}
-              className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.exportReportCsv}
             </button>
@@ -350,7 +350,7 @@ export function RehearsalStatsModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             {t.closeEsc}
           </button>

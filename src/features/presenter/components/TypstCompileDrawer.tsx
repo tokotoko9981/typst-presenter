@@ -73,53 +73,53 @@ export function TypstCompileDrawer({
           onClose();
         }
       }}
-      className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-[1px] dark:bg-black/60"
+      className="fixed inset-0 z-40 flex justify-end bg-black/60"
     >
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-slate-200 bg-white text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+      <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-center gap-2">
-            <FileCode2 className="h-4 w-4 text-blue-500" aria-hidden="true" />
-            <h2 className="text-base font-bold">{t.typstDrawerTitle}</h2>
+            <FileCode2 className="h-4 w-4 text-[var(--tp-text-muted)]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold">{t.typstDrawerTitle}</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.closeEsc}
-            className="rounded border border-slate-200 bg-slate-100 p-1 text-slate-600 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] p-1 text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+        <div className="flex-1 divide-y divide-[var(--tp-border-hairline)] overflow-y-auto text-xs">
           {/* CLI Detection */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+          <div className="p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold">
-                <Terminal className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                <Terminal className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                 <span>{t.typstCliStatusLabel}</span>
               </div>
               <button
                 type="button"
                 onClick={onRefreshCli}
-                className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
               >
                 <RefreshCw className="h-3 w-3" aria-hidden="true" />
                 <span>{t.typstCliRecheck}</span>
               </button>
             </div>
             {cliStatus?.available ? (
-              <div className="mt-1.5 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
+              <div className="mt-1.5 flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate font-mono">
                   {cliStatus.version ?? 'typst'} {cliStatus.path ? `(${cliStatus.path})` : ''}
                 </span>
               </div>
             ) : (
-              <div className="mt-2 space-y-2 text-amber-700 dark:text-amber-300">
+              <div className="mt-2 space-y-2 text-amber-600 dark:text-amber-300">
                 <p>{t.typstCliMissingGuide}</p>
-                <pre className="overflow-x-auto rounded border border-amber-300/60 bg-white p-2 font-mono text-[11px] text-slate-800 dark:border-amber-800 dark:bg-slate-900 dark:text-slate-200">
+                <pre className="overflow-x-auto border border-amber-500/40 bg-[var(--tp-bg-canvas)] p-2 font-mono text-[11px] text-[var(--tp-text-primary)]">
                   {`winget install Typst.Typst\nbrew install typst\ncargo install typst-cli`}
                 </pre>
               </div>
@@ -127,18 +127,18 @@ export function TypstCompileDrawer({
           </div>
 
           {/* Active Watch & Actions */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+          <div className="p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="text-[11px] font-semibold text-[var(--tp-text-muted)]">
                   {t.typstWatchedFileLabel}
                 </div>
-                <div className="mt-0.5 truncate font-mono text-slate-800 dark:text-slate-200">
+                <div className="mt-0.5 truncate font-mono text-[var(--tp-text-primary)]">
                   {watchedPath ?? t.typstNoFileSelected}
                 </div>
               </div>
               {lastDurationMs !== null && (
-                <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-800">
+                <span className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 font-mono text-[11px] tabular-nums">
                   {lastDurationMs}ms
                 </span>
               )}
@@ -148,7 +148,7 @@ export function TypstCompileDrawer({
               <button
                 type="button"
                 onClick={onPickTypstFile}
-                className="rounded bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-500"
+                className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
               >
                 {t.openTypstBtn}
               </button>
@@ -157,7 +157,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onRecompile}
-                    className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 font-medium hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                    className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t.typstRecompileBtn}</span>
@@ -165,7 +165,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onStopWatch}
-                    className="inline-flex items-center gap-1 rounded border border-red-300 bg-red-50 px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300 dark:hover:bg-red-900/60"
+                    className="inline-flex items-center gap-1 rounded-[3px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-600 hover:bg-red-500/20 dark:text-red-400"
                   >
                     <Square className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstStopWatchBtn}</span>
@@ -176,17 +176,17 @@ export function TypstCompileDrawer({
           </div>
 
           {/* Live Compile Guard & Diagnostics */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+          <div className="p-4">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-semibold">{t.typstDiagnosticsTitle}</span>
               <span
                 data-build-status={buildStatus}
-                className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                   buildStatus === 'error'
-                    ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
+                    ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
                     : buildStatus === 'ok'
-                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                      : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                      ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                      : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
                 }`}
               >
                 {buildStatus === 'error'
@@ -200,14 +200,14 @@ export function TypstCompileDrawer({
             </div>
 
             {buildStatus === 'error' && (
-              <div className="mb-2 flex items-start gap-2 rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              <div className="mb-2 flex items-start gap-2 border border-amber-500/60 bg-amber-500/15 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.typstLiveGuardNotice}</span>
               </div>
             )}
 
             {diagnostics.length === 0 ? (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-[var(--tp-text-muted)]">
                 {t.typstNoDiagnostics}
               </p>
             ) : (
@@ -216,10 +216,10 @@ export function TypstCompileDrawer({
                   <li
                     key={`${idx}-${d.line ?? 0}-${d.message}`}
                     data-testid="typst-diagnostic-item"
-                    className={`rounded border p-2 font-mono text-[11px] ${
+                    className={`border p-2 font-mono text-[11px] ${
                       d.severity === 'error'
-                        ? 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/60 dark:text-red-200'
-                        : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200'
+                        ? 'border-red-500/70 bg-red-500/10 text-red-600 dark:text-red-300'
+                        : 'border-amber-500/70 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                     }`}
                   >
                     {(d.file || d.line !== undefined) && (
@@ -237,20 +237,20 @@ export function TypstCompileDrawer({
           </div>
 
           {/* Compile Options */}
-          <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+          <div className="space-y-2.5 p-4">
             <div className="font-semibold">{t.typstOptionsTitle}</div>
             <label className="block">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">--root</span>
+              <span className="text-[11px] text-[var(--tp-text-muted)]">--root</span>
               <input
                 type="text"
                 value={rootDir}
                 onChange={(e) => onChangeRootDir(e.target.value)}
                 placeholder="/path/to/project-root"
-                className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
             <label className="block">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-[var(--tp-text-muted)]">
                 --input ({t.typstOptionInputHint})
               </span>
               <input
@@ -258,11 +258,11 @@ export function TypstCompileDrawer({
                 value={inputsText}
                 onChange={(e) => onChangeInputsText(e.target.value)}
                 placeholder="theme=dark, lang=ja"
-                className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
             <label className="block">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] text-[var(--tp-text-muted)]">
                 --font-path ({t.typstOptionFontPathHint})
               </span>
               <input
@@ -270,26 +270,26 @@ export function TypstCompileDrawer({
                 value={fontPathsText}
                 onChange={(e) => onChangeFontPathsText(e.target.value)}
                 placeholder="./fonts"
-                className="mt-0.5 w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
           </div>
 
           {/* Available Fonts */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+          <div className="p-4">
             <div className="flex items-center justify-between">
               <span className="font-semibold">{t.typstFontsTitle}</span>
               <button
                 type="button"
                 disabled={loadingFonts}
                 onClick={onRefreshFonts}
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-medium hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:opacity-50"
               >
                 {loadingFonts ? '...' : t.typstLoadFontsBtn}
               </button>
             </div>
             {fonts.length > 0 && (
-              <div className="mt-2 max-h-36 overflow-y-auto rounded border border-slate-200 bg-white p-2 font-mono text-[11px] dark:border-slate-800 dark:bg-slate-900">
+              <div className="mt-2 max-h-36 overflow-y-auto border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-2 font-mono text-[11px]">
                 {fonts.map((f) => (
                   <div key={f} className="truncate">
                     {f}

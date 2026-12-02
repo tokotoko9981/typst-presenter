@@ -3,7 +3,7 @@ import { Tag, X } from 'lucide-react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import type { TranslationDict } from '../../core/i18n/translations.ts';
 
-export type CoachmarkGroup = 'row1' | 'row2' | 'notes';
+export type CoachmarkGroup = 'sys' | 'stage' | 'timer' | 'note';
 
 export interface UiGuideOverlayProps {
   onClose: () => void;
@@ -13,7 +13,9 @@ interface AnchorItem {
   id: string;
   group: CoachmarkGroup;
   block: string;
+  areaTag: string;
   label: string;
+  keys: string[];
   left: number;
   top: number;
   right: number;
@@ -34,7 +36,9 @@ interface PlacedCallout extends AnchorItem {
   pillH: number;
   anchorX: number;
   anchorY: number;
-  elbowY: number;
+  targetX: number;
+  targetY: number;
+  pathD: string;
 }
 
 interface Box {
@@ -44,32 +48,13 @@ interface Box {
   bottom: number;
 }
 
-const GROUP_COLORS: Record<
-  CoachmarkGroup,
-  { stroke: string; badgeClass: string; ringClass: string; dotClass: string }
-> = {
-  row1: {
-    stroke: '#38bdf8',
-    badgeClass:
-      'border-sky-400/80 bg-slate-900/95 text-sky-100 shadow-md shadow-sky-950/60',
-    ringClass: 'border-sky-400 bg-sky-400/15',
-    dotClass: 'bg-sky-400',
-  },
-  row2: {
-    stroke: '#fbbf24',
-    badgeClass:
-      'border-amber-400/80 bg-slate-900/95 text-amber-100 shadow-md shadow-amber-950/60',
-    ringClass: 'border-amber-400 bg-amber-400/15',
-    dotClass: 'bg-amber-400',
-  },
-  notes: {
-    stroke: '#34d399',
-    badgeClass:
-      'border-emerald-400/80 bg-slate-900/95 text-emerald-100 shadow-md shadow-emerald-950/60',
-    ringClass: 'border-emerald-400 bg-emerald-400/15',
-    dotClass: 'bg-emerald-400',
-  },
-};
+function normalizeGroup(raw: string | undefined): CoachmarkGroup | null {
+  if (raw === 'sys' || raw === 'row1') return 'sys';
+  if (raw === 'stage' || raw === 'row2') return 'stage';
+  if (raw === 'timer') return 'timer';
+  if (raw === 'note' || raw === 'notes') return 'note';
+  return null;
+}
 
 function clamp(v: number, min: number, max: number): number {
   if (max < min) return min;
@@ -85,54 +70,56 @@ function boxesOverlap(a: Box, b: Box, padX: number, padY: number): boolean {
   );
 }
 
-function resolveBlockLabel(block: string, t: TranslationDict): string {
+function resolveBlockMeta(
+  block: string,
+  group: CoachmarkGroup,
+  t: TranslationDict,
+): { areaTag: string; label: string; keys: string[] } {
+  const areaTag =
+    group === 'sys' ? 'SYS' : group === 'stage' ? 'STAGE' : group === 'timer' ? 'TIMER' : 'NOTE';
+
   switch (block) {
-    case 'deck-files':
-      return t.uiGuideBlockDeckFiles;
-    case 'audience-display':
-      return t.uiGuideBlockAudienceDisplay;
-    case 'app-settings':
-      return t.uiGuideBlockAppSettings;
-    case 'slide-nav':
-      return t.uiGuideBlockSlideNav;
-    case 'split-crop':
-      return t.uiGuideBlockSplitCrop;
+    case 'sys-input':
+      return { areaTag, label: t.uiGuideSysInput, keys: [] };
+    case 'sys-nav':
+      return { areaTag, label: t.uiGuideSysNav, keys: ['←', '→'] };
+    case 'sys-output':
+      return { areaTag, label: t.uiGuideSysOutput, keys: [] };
+    case 'sys-util':
+      return { areaTag, label: t.uiGuideSysUtil, keys: ['I', '?'] };
     case 'stage-curtain':
-      return t.uiGuideBlockStageCurtain;
-    case 'pointer-ink':
-      return t.uiGuideBlockPointerInk;
-    case 'ink-actions':
-      return t.uiGuideBlockInkActions;
-    case 'views-guard':
-      return t.uiGuideBlockViewsGuard;
-    case 'notes-font':
-      return t.uiGuideBlockNotesFont;
-    case 'notes-target':
-      return t.uiGuideBlockNotesTarget;
-    case 'notes-io':
-      return t.uiGuideBlockNotesIo;
+      return { areaTag, label: t.uiGuideStageCurtain, keys: ['B', 'W', 'F'] };
+    case 'stage-pointer':
+      return { areaTag, label: t.uiGuideStagePointer, keys: ['L', 'S', 'Z', 'D'] };
+    case 'stage-views':
+      return { areaTag, label: t.uiGuideStageViews, keys: ['Q', 'G', 'O', 'R'] };
+    case 'timer-instrument':
+      return { areaTag, label: t.uiGuideTimerInstrument, keys: [] };
+    case 'note-controls':
+      return { areaTag, label: t.uiGuideNoteControls, keys: ['E'] };
+    // Legacy fallbacks for isolated unit test harnesses
+    case 'deck-files':
+      return { areaTag, label: t.uiGuideBlockDeckFiles, keys: [] };
+    case 'audience-display':
+      return { areaTag, label: t.uiGuideBlockAudienceDisplay, keys: [] };
+    case 'app-settings':
+      return { areaTag, label: t.uiGuideBlockAppSettings, keys: ['I', '?'] };
+    case 'slide-nav':
+      return { areaTag, label: t.uiGuideBlockSlideNav, keys: ['←', '→'] };
     default:
-      return block;
+      return { areaTag, label: block, keys: [] };
   }
 }
 
-function collectAnchors(): AnchorItem[] {
+function collectAnchors(): Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>> {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-coachmark-group]'));
-  const items: AnchorItem[] = [];
+  const items: Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>> = [];
 
   nodes.forEach((el, idx) => {
-    const group = el.dataset.coachmarkGroup as CoachmarkGroup | undefined;
-    if (group !== 'row1' && group !== 'row2' && group !== 'notes') return;
-
-    const label = (
-      el.dataset.coachmarkLabel ||
-      el.getAttribute('title') ||
-      el.getAttribute('aria-label') ||
-      ''
-    ).trim();
-    if (!label) return;
+    const group = normalizeGroup(el.dataset.coachmarkGroup);
+    if (!group) return;
 
     const rect = el.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -142,7 +129,6 @@ function collectAnchors(): AnchorItem[] {
       id: `${group}-${idx}`,
       group,
       block: el.dataset.coachmarkBlock || `${group}-${idx}`,
-      label,
       left: rect.left,
       top: rect.top,
       right: rect.right,
@@ -155,15 +141,21 @@ function collectAnchors(): AnchorItem[] {
   return items;
 }
 
-function buildBlockAnchors(anchors: AnchorItem[], t: TranslationDict): AnchorItem[] {
+function buildBlockAnchors(
+  rawAnchors: Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>>,
+  t: TranslationDict,
+): AnchorItem[] {
   const map = new Map<string, AnchorItem>();
-  for (const item of anchors) {
+  for (const item of rawAnchors) {
     const existing = map.get(item.block);
     if (!existing) {
+      const meta = resolveBlockMeta(item.block, item.group, t);
       map.set(item.block, {
         ...item,
         id: `block-${item.block}`,
-        label: resolveBlockLabel(item.block, t),
+        areaTag: meta.areaTag,
+        label: meta.label,
+        keys: meta.keys,
       });
     } else {
       existing.left = Math.min(existing.left, item.left);
@@ -185,95 +177,58 @@ function computeCalloutLayout(
 ): PlacedCallout[] {
   if (anchors.length === 0) return [];
 
-  const row1 = anchors.filter((a) => a.group === 'row1').sort((a, b) => a.left - b.left);
-  const row2 = anchors.filter((a) => a.group === 'row2').sort((a, b) => a.left - b.left);
-  const notes = anchors.filter((a) => a.group === 'notes').sort((a, b) => a.left - b.left);
+  const sysItems = anchors.filter((a) => a.group === 'sys').sort((a, b) => a.left - b.left);
+  const stageItems = anchors.filter((a) => a.group === 'stage').sort((a, b) => a.left - b.left);
+  const rightItems = anchors
+    .filter((a) => a.group === 'timer' || a.group === 'note')
+    .sort((a, b) => a.top - b.top);
 
-  const headerItems = [...row1, ...row2];
-  const headerBottom =
-    headerItems.length > 0 ? Math.max(...headerItems.map((a) => a.bottom)) : 77;
+  const headerBottom = sysItems.length > 0 ? Math.max(...sysItems.map((a) => a.bottom)) : 40;
+  const dockTop = stageItems.length > 0 ? Math.min(...stageItems.map((a) => a.top)) : vh - 36;
+  const rightPaneLeft =
+    rightItems.length > 0 ? Math.min(...rightItems.map((a) => a.left)) : Math.round(vw * 0.58);
 
-  const notesMinLeft =
-    notes.length > 0 ? Math.min(...notes.map((a) => a.left)) : Math.round(vw * 0.58);
-  const notesMinTop = notes.length > 0 ? Math.min(...notes.map((a) => a.top)) : 280;
-  const notesMaxBottom = notes.length > 0 ? Math.max(...notes.map((a) => a.bottom)) : 316;
-
-  const obstacles: Box[] = [
-    { left: 0, top: 0, right: vw, bottom: headerBottom + 6 },
+  const placed: PlacedCallout[] = [];
+  const placedBoxes: Box[] = [
+    // Reserve bottom legend strip
     {
-      left: Math.max(8, vw / 2 - 280),
-      top: Math.max(0, vh - 52),
-      right: Math.min(vw - 8, vw / 2 + 280),
+      left: Math.max(8, vw / 2 - 260),
+      top: Math.max(0, vh - 42),
+      right: Math.min(vw - 8, vw / 2 + 260),
       bottom: vh,
     },
   ];
-  if (notes.length > 0) {
-    obstacles.push({
-      left: Math.max(8, notesMinLeft - 10),
-      top: Math.max(0, notesMinTop - 6),
-      right: vw,
-      bottom: notesMaxBottom + 6,
-    });
-  }
 
-  const placed: PlacedCallout[] = [];
-  const placedBoxes: Box[] = [];
-  const rowStep = 28;
-  const edgePad = 8;
-
-  const tryPlaceItem = (
-    item: AnchorItem,
-    startY: number,
-    minX: number,
-    maxX: number,
-    maxY: number,
-  ): PlacedCallout => {
-    const measured = sizes[item.id] ?? {
-      width: Math.min(260, Math.max(72, item.label.length * 10 + 22)),
+  const getSize = (item: AnchorItem): PillSize =>
+    sizes[item.id] ?? {
+      width: Math.min(260, Math.max(96, item.label.length * 8 + item.keys.length * 22 + 52)),
       height: 24,
     };
-    const pillW = Math.min(measured.width, Math.max(60, maxX - minX));
-    const pillH = measured.height;
-    const anchorX = clamp(item.left + item.width / 2, 6, vw - 6);
-    const anchorY = item.bottom;
 
-    const idealX = clamp(anchorX - pillW / 2, minX, maxX - pillW);
-    const localOffsets = [0, -28, 28, -56, 56, -88, 88, -128, 128, -172, 172];
+  // 1. SYS (Top Master Bar -> callouts placed BELOW, leaders point DOWN)
+  for (let i = 0; i < sysItems.length; i++) {
+    const item = sysItems[i]!;
+    const { width: rawW, height: pillH } = getSize(item);
+    const pillW = Math.min(rawW, vw - 16);
+    const anchorX = clamp(item.left + item.width / 2, 8, vw - 8);
+    const anchorY = item.bottom;
+    const idealX = clamp(anchorX - pillW / 2, 8, vw - 8 - pillW);
 
     let chosenX = idealX;
-    let chosenY = clamp(startY, 0, Math.max(startY, maxY - pillH));
+    let chosenY = headerBottom + 14;
     let found = false;
 
-    for (let y = startY; y + pillH <= maxY; y += rowStep) {
-      for (const dx of localOffsets) {
-        const x = clamp(idealX + dx, minX, maxX - pillW);
+    for (let row = 0; row < 4 && !found; row++) {
+      const y = headerBottom + 14 + row * (pillH + 10);
+      for (const dx of [0, -24, 24, -56, 56, -96, 96]) {
+        const x = clamp(idealX + dx, 8, vw - 8 - pillW);
         const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
-        const collidesPlaced = placedBoxes.some((b) => boxesOverlap(candidate, b, 6, 4));
-        const collidesObstacle = obstacles.some((o) => boxesOverlap(candidate, o, 4, 4));
-        if (!collidesPlaced && !collidesObstacle) {
+        if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
           chosenX = x;
           chosenY = y;
           found = true;
           break;
         }
-      }
-      if (found) break;
-    }
-
-    if (!found) {
-      for (let y = startY; y + pillH <= vh - 52; y += rowStep) {
-        for (let x = minX; x <= maxX - pillW; x += 18) {
-          const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
-          const collidesPlaced = placedBoxes.some((b) => boxesOverlap(candidate, b, 4, 3));
-          const collidesObstacle = obstacles.some((o) => boxesOverlap(candidate, o, 4, 3));
-          if (!collidesPlaced && !collidesObstacle) {
-            chosenX = x;
-            chosenY = y;
-            found = true;
-            break;
-          }
-        }
-        if (found) break;
       }
     }
 
@@ -284,12 +239,15 @@ function computeCalloutLayout(
       bottom: chosenY + pillH,
     });
 
-    const elbowY =
-      item.group === 'notes'
-        ? Math.max(anchorY + 4, chosenY - 6)
-        : Math.max(headerBottom + 4, chosenY - 6);
+    const targetX = clamp(anchorX, chosenX + 8, chosenX + pillW - 8);
+    const targetY = chosenY;
+    const elbowY = anchorY + Math.round((targetY - anchorY) * 0.55);
+    const pathD =
+      Math.abs(anchorX - targetX) < 2
+        ? `M ${anchorX} ${anchorY} L ${anchorX} ${targetY}`
+        : `M ${anchorX} ${anchorY} L ${anchorX} ${elbowY} L ${targetX} ${elbowY} L ${targetX} ${targetY}`;
 
-    return {
+    placed.push({
       ...item,
       pillX: chosenX,
       pillY: chosenY,
@@ -297,27 +255,121 @@ function computeCalloutLayout(
       pillH,
       anchorX,
       anchorY,
-      elbowY,
-    };
-  };
-
-  let nextHeaderY = headerBottom + 14;
-  for (const item of row1) {
-    placed.push(tryPlaceItem(item, nextHeaderY, edgePad, vw - edgePad, vh - 54));
+      targetX,
+      targetY,
+      pathD,
+    });
   }
 
-  if (placed.length > 0) {
-    nextHeaderY = Math.max(...placed.map((p) => p.pillY + p.pillH)) + 10;
+  // 2. TIMER & NOTE (Right Pane -> callouts placed LEFT of right pane, leaders point LEFT)
+  for (const item of rightItems) {
+    const { width: rawW, height: pillH } = getSize(item);
+    const pillW = Math.min(rawW, Math.max(120, rightPaneLeft - 28));
+    const anchorX = item.left;
+    const anchorY = clamp(item.top + Math.min(20, item.height / 2), headerBottom + 20, vh - 56);
+    const chosenX = clamp(anchorX - 20 - pillW, 8, rightPaneLeft - 14 - pillW);
+    let chosenY = clamp(anchorY - pillH / 2, headerBottom + 14, vh - 52 - pillH);
+
+    for (let step = 0; step < 6; step++) {
+      const candidateY = clamp(chosenY + step * (pillH + 8), headerBottom + 14, vh - 52 - pillH);
+      const candidate: Box = {
+        left: chosenX,
+        top: candidateY,
+        right: chosenX + pillW,
+        bottom: candidateY + pillH,
+      };
+      if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
+        chosenY = candidateY;
+        break;
+      }
+    }
+
+    placedBoxes.push({
+      left: chosenX,
+      top: chosenY,
+      right: chosenX + pillW,
+      bottom: chosenY + pillH,
+    });
+
+    const targetX = chosenX + pillW;
+    const targetY = chosenY + pillH / 2;
+    const elbowX = anchorX - 10;
+    const pathD =
+      Math.abs(anchorY - targetY) < 2
+        ? `M ${anchorX} ${anchorY} L ${targetX} ${anchorY}`
+        : `M ${anchorX} ${anchorY} L ${elbowX} ${anchorY} L ${elbowX} ${targetY} L ${targetX} ${targetY}`;
+
+    placed.push({
+      ...item,
+      pillX: chosenX,
+      pillY: chosenY,
+      pillW,
+      pillH,
+      anchorX,
+      anchorY,
+      targetX,
+      targetY,
+      pathD,
+    });
   }
 
-  for (const item of row2) {
-    placed.push(tryPlaceItem(item, nextHeaderY, edgePad, vw - edgePad, vh - 54));
-  }
+  // 3. STAGE (Bottom Left Dock -> callouts placed ABOVE dock, leaders point UP)
+  const stageMaxRight =
+    rightItems.length > 0 ? Math.max(260, rightPaneLeft - 12) : vw - 8;
+  for (let i = 0; i < stageItems.length; i++) {
+    const item = stageItems[i]!;
+    const { width: rawW, height: pillH } = getSize(item);
+    const pillW = Math.min(rawW, stageMaxRight - 8);
+    const anchorX = clamp(item.left + item.width / 2, 8, stageMaxRight - 8);
+    const anchorY = item.top;
+    const idealX = clamp(anchorX - pillW / 2, 8, stageMaxRight - pillW);
 
-  const notesStartY = notesMaxBottom + 14;
-  const notesBandLeft = Math.max(edgePad, notesMinLeft - 12);
-  for (const item of notes) {
-    placed.push(tryPlaceItem(item, notesStartY, notesBandLeft, vw - edgePad, vh - 54));
+    let chosenX = idealX;
+    let chosenY = dockTop - 16 - pillH;
+    let found = false;
+
+    for (let row = 0; row < 5 && !found; row++) {
+      const y = dockTop - 16 - pillH - row * (pillH + 10);
+      if (y < headerBottom + 14) break;
+      for (const dx of [0, -24, 24, -56, 56, -96, 96]) {
+        const x = clamp(idealX + dx, 8, stageMaxRight - pillW);
+        const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
+        if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
+          chosenX = x;
+          chosenY = y;
+          found = true;
+          break;
+        }
+      }
+    }
+
+    placedBoxes.push({
+      left: chosenX,
+      top: chosenY,
+      right: chosenX + pillW,
+      bottom: chosenY + pillH,
+    });
+
+    const targetX = clamp(anchorX, chosenX + 8, chosenX + pillW - 8);
+    const targetY = chosenY + pillH;
+    const elbowY = targetY + Math.round((anchorY - targetY) * 0.45);
+    const pathD =
+      Math.abs(anchorX - targetX) < 2
+        ? `M ${anchorX} ${anchorY} L ${anchorX} ${targetY}`
+        : `M ${anchorX} ${anchorY} L ${anchorX} ${elbowY} L ${targetX} ${elbowY} L ${targetX} ${targetY}`;
+
+    placed.push({
+      ...item,
+      pillX: chosenX,
+      pillY: chosenY,
+      pillW,
+      pillH,
+      anchorX,
+      anchorY,
+      targetX,
+      targetY,
+      pathD,
+    });
   }
 
   return placed;
@@ -325,14 +377,16 @@ function computeCalloutLayout(
 
 export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
   const { t } = useI18n();
-  const [anchors, setAnchors] = useState<AnchorItem[]>([]);
+  const [rawAnchors, setRawAnchors] = useState<
+    Array<Omit<AnchorItem, 'areaTag' | 'label' | 'keys'>>
+  >([]);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1280, h: 800 });
   const [sizes, setSizes] = useState<Record<string, PillSize>>({});
   const measureRefs = useRef<Record<string, HTMLSpanElement | null>>({});
 
   const refreshAnchors = useCallback(() => {
     setViewport({ w: window.innerWidth, h: window.innerHeight });
-    setAnchors(collectAnchors());
+    setRawAnchors(collectAnchors());
   }, []);
 
   useLayoutEffect(() => {
@@ -355,7 +409,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const blockAnchors = useMemo(() => buildBlockAnchors(anchors, t), [anchors, t]);
+  const blockAnchors = useMemo(() => buildBlockAnchors(rawAnchors, t), [rawAnchors, t]);
 
   useLayoutEffect(() => {
     const nextSizes: Record<string, PillSize> = {};
@@ -377,7 +431,26 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
     [blockAnchors, sizes, viewport.w, viewport.h],
   );
 
-  const hasNotes = anchors.some((a) => a.group === 'notes');
+  const renderCalloutContent = (item: AnchorItem) => (
+    <>
+      <span className="rounded-[2px] border border-[#363C47] bg-[#22262D] px-1 py-0.2 font-mono text-[9px] font-semibold tracking-wider text-[#F2F4F7]">
+        {item.areaTag}
+      </span>
+      <span className="truncate">{item.label}</span>
+      {item.keys.length > 0 && (
+        <span className="flex shrink-0 items-center gap-0.5">
+          {item.keys.map((k) => (
+            <kbd
+              key={k}
+              className="rounded-[2px] border border-[#363C47] bg-[#1A1D22] px-1 py-0 font-mono text-[9px] text-[#D1D5DB]"
+            >
+              {k}
+            </kbd>
+          ))}
+        </span>
+      )}
+    </>
+  );
 
   return (
     <div
@@ -386,9 +459,9 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
       aria-label={t.uiGuideHeaderTitle}
       data-testid="ui-guide-overlay"
       onClick={onClose}
-      className="fixed inset-0 z-50 cursor-pointer bg-slate-950/75 select-none"
+      className="fixed inset-0 z-50 cursor-pointer bg-black/75 select-none"
     >
-      {/* Hidden pass for exact pixel measurement of pill strings */}
+      {/* Hidden pass for exact pixel measurement */}
       <div aria-hidden="true" className="pointer-events-none fixed top-0 left-0 opacity-0">
         {blockAnchors.map((item) => (
           <span
@@ -396,47 +469,35 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             ref={(el) => {
               measureRefs.current[item.id] = el;
             }}
-            className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded-[2px] border px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap"
           >
-            <span className="h-1.5 w-1.5 rounded-full" />
-            <span>{item.label}</span>
+            {renderCalloutContent(item)}
           </span>
         ))}
       </div>
 
-      {/* Orthogonal Leader Lines */}
+      {/* Orthogonal 1px Monochrome Leader Lines + 4px Anchor Dots */}
       <svg
         width={viewport.w}
         height={viewport.h}
         className="pointer-events-none fixed inset-0 h-full w-full"
         aria-hidden="true"
       >
-        {placedCallouts.map((item) => {
-          const targetX = item.pillX + item.pillW / 2;
-          const targetY = item.pillY;
-          const color = GROUP_COLORS[item.group].stroke;
-          const path =
-            Math.abs(item.anchorX - targetX) < 3
-              ? `M ${item.anchorX} ${item.anchorY} L ${item.anchorX} ${targetY}`
-              : `M ${item.anchorX} ${item.anchorY} L ${item.anchorX} ${item.elbowY} L ${targetX} ${item.elbowY} L ${targetX} ${targetY}`;
-          return (
-            <g key={`line-${item.id}`}>
-              <path
-                d={path}
-                fill="none"
-                stroke={color}
-                strokeWidth={1.35}
-                strokeOpacity={0.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <circle cx={item.anchorX} cy={item.anchorY} r={2.4} fill={color} />
-            </g>
-          );
-        })}
+        {placedCallouts.map((item) => (
+          <g key={`line-${item.id}`}>
+            <path
+              d={item.pathD}
+              fill="none"
+              stroke="#D1D5DB"
+              strokeWidth={1}
+              strokeOpacity={0.85}
+            />
+            <circle cx={item.anchorX} cy={item.anchorY} r={2} fill="#F2F4F7" />
+          </g>
+        ))}
       </svg>
 
-      {/* Highlight boxes over functional control blocks */}
+      {/* Monochrome 1px Target Framing Boxes */}
       {blockAnchors.map((item) => (
         <div
           key={`ring-${item.id}`}
@@ -447,11 +508,11 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             width: `${item.width + 2}px`,
             height: `${item.height + 2}px`,
           }}
-          className={`pointer-events-none fixed rounded border ${GROUP_COLORS[item.group].ringClass}`}
+          className="pointer-events-none fixed rounded-[2px] border border-white/75 bg-white/5"
         />
       ))}
 
-      {/* Collision-free Aggregated Block Callout Pills */}
+      {/* Collision-Free Opaque Technical HUD Callouts */}
       {placedCallouts.map((item) => (
         <div
           key={`pill-${item.id}`}
@@ -463,49 +524,32 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             top: `${item.pillY}px`,
             maxWidth: `${item.pillW + 2}px`,
           }}
-          className={`pointer-events-none fixed inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap ${GROUP_COLORS[item.group].badgeClass}`}
+          className="pointer-events-none fixed inline-flex items-center gap-1.5 rounded-[2px] border border-[#363C47] bg-[#111317] px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap text-[#F2F4F7]"
         >
-          <span
-            aria-hidden="true"
-            className={`h-1.5 w-1.5 shrink-0 rounded-full ${GROUP_COLORS[item.group].dotClass}`}
-          />
-          <span className="truncate">{item.label}</span>
+          {renderCalloutContent(item)}
         </div>
       ))}
 
-      {/* Compact Legend & Dismiss Pill */}
+      {/* Bottom 1-Line Sharp Technical Strip */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="fixed bottom-3 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-3 rounded-full border border-slate-700 bg-slate-900/95 px-4 py-1.5 text-xs whitespace-nowrap text-slate-200 shadow-2xl"
+        className="fixed bottom-2.5 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-3 rounded-[2px] border border-[#363C47] bg-[#111317] px-3 py-1 text-[11px] whitespace-nowrap text-[#F2F4F7]"
       >
-        <span className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-white">
-          <Tag className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-mono font-semibold">
+          <Tag className="h-3 w-3 text-[#8E95A2]" aria-hidden="true" />
           <span>{t.uiGuideHeaderTitle}</span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-sky-300">
-          <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
-          <span>{t.uiGuideRow1}</span>
+        <span className="hidden font-mono text-[10px] tracking-wider text-[#8E95A2] sm:inline">
+          SYS · STAGE · TIMER · NOTE
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-amber-300">
-          <span className="h-2 w-2 rounded-full bg-amber-400" aria-hidden="true" />
-          <span>{t.uiGuideRow2}</span>
-        </span>
-        {hasNotes && (
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
-            <span>{t.uiGuideNotes}</span>
-          </span>
-        )}
-        <span className="hidden shrink-0 text-[11px] text-slate-400 lg:inline">
-          {t.uiGuideCloseHint}
-        </span>
+        <span className="hidden text-[#8E95A2] lg:inline">{t.uiGuideCloseHint}</span>
         <button
           type="button"
           onClick={onClose}
           aria-label={t.closeEsc}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700"
+          className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[#363C47] bg-[#1A1D22] px-1.5 py-0.5 font-mono text-[10px] text-[#F2F4F7] hover:bg-[#22262D]"
         >
-          <X className="h-3 w-3" aria-hidden="true" />
+          <X className="h-2.5 w-2.5" aria-hidden="true" />
           <span>Esc</span>
         </button>
       </div>

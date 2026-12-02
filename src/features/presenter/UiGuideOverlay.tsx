@@ -190,14 +190,33 @@ function computeCalloutLayout(
 
   const placed: PlacedCallout[] = [];
   const placedBoxes: Box[] = [
-    // Reserve bottom legend strip
+    // Reserve bottom-right HUD control strip (strictly inside right pane, away from Stage Dock)
     {
-      left: Math.max(8, vw / 2 - 260),
-      top: Math.max(0, vh - 42),
-      right: Math.min(vw - 8, vw / 2 + 260),
+      left: Math.max(rightPaneLeft + 8, vw - 420),
+      top: Math.max(0, vh - 46),
+      right: vw - 4,
       bottom: vh,
     },
   ];
+  const sysPillBoxes: Box[] = [];
+  const placedSysLeaders: Array<{ x: number; top: number; bottom: number }> = [];
+  const stagePillBoxes: Box[] = [];
+  const placedStageLeaders: Array<{ x: number; top: number; bottom: number }> = [];
+
+  const verticalLeaderCrossesBoxes = (x: number, y1: number, y2: number, boxes: Box[]): boolean => {
+    const minY = Math.min(y1, y2) + 2;
+    const maxY = Math.max(y1, y2) - 2;
+    if (maxY <= minY) return false;
+    return boxes.some((b) => x >= b.left - 4 && x <= b.right + 4 && maxY > b.top && minY < b.bottom);
+  };
+
+  const boxCrossesLeaders = (
+    box: Box,
+    leaders: Array<{ x: number; top: number; bottom: number }>,
+  ): boolean =>
+    leaders.some(
+      (l) => box.left <= l.x + 4 && box.right >= l.x - 4 && box.bottom > l.top && box.top < l.bottom,
+    );
 
   const getSize = (item: AnchorItem): PillSize =>
     sizes[item.id] ?? {
@@ -215,15 +234,19 @@ function computeCalloutLayout(
     const idealX = clamp(anchorX - pillW / 2, 8, vw - 8 - pillW);
 
     let chosenX = idealX;
-    let chosenY = headerBottom + 14;
+    let chosenY = headerBottom + 10;
     let found = false;
 
     for (let row = 0; row < 4 && !found; row++) {
-      const y = headerBottom + 14 + row * (pillH + 10);
-      for (const dx of [0, -24, 24, -56, 56, -96, 96]) {
+      const y = headerBottom + 10 + row * (pillH + 8);
+      for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184]) {
         const x = clamp(idealX + dx, 8, vw - 8 - pillW);
         const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
-        if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
+        if (
+          !placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
+          !verticalLeaderCrossesBoxes(anchorX, anchorY, y, sysPillBoxes) &&
+          !boxCrossesLeaders(candidate, placedSysLeaders)
+        ) {
           chosenX = x;
           chosenY = y;
           found = true;
@@ -231,13 +254,30 @@ function computeCalloutLayout(
         }
       }
     }
+    if (!found) {
+      for (let row = 0; row < 6 && !found; row++) {
+        const y = headerBottom + 10 + row * (pillH + 8);
+        for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240]) {
+          const x = clamp(idealX + dx, 8, vw - 8 - pillW);
+          const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
+          if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 6, 4))) {
+            chosenX = x;
+            chosenY = y;
+            found = true;
+            break;
+          }
+        }
+      }
+    }
 
-    placedBoxes.push({
+    const chosenBox: Box = {
       left: chosenX,
       top: chosenY,
       right: chosenX + pillW,
       bottom: chosenY + pillH,
-    });
+    };
+    placedBoxes.push(chosenBox);
+    sysPillBoxes.push(chosenBox);
 
     const targetX = clamp(anchorX, chosenX + 8, chosenX + pillW - 8);
     const targetY = chosenY;
@@ -246,6 +286,7 @@ function computeCalloutLayout(
       Math.abs(anchorX - targetX) < 2
         ? `M ${anchorX} ${anchorY} L ${anchorX} ${targetY}`
         : `M ${anchorX} ${anchorY} L ${anchorX} ${elbowY} L ${targetX} ${elbowY} L ${targetX} ${targetY}`;
+    placedSysLeaders.push({ x: anchorX, top: anchorY, bottom: targetY });
 
     placed.push({
       ...item,
@@ -261,24 +302,34 @@ function computeCalloutLayout(
     });
   }
 
-  // 2. TIMER & NOTE (Right Pane -> callouts placed LEFT of right pane, leaders point LEFT)
+  const sysMaxBottom = placed
+    .filter((p) => p.group === 'sys')
+    .reduce((m, p) => Math.max(m, p.pillY + p.pillH), headerBottom);
+
+  // 2. TIMER & NOTE (Right Pane -> callouts placed LEFT of right pane, strictly below SYS pills)
+  const noteAnchorTop = rightItems.find((r) => r.group === 'note')?.top ?? vh - 96;
+  const minRightCalloutY = sysMaxBottom + 18;
   for (const item of rightItems) {
     const { width: rawW, height: pillH } = getSize(item);
     const pillW = Math.min(rawW, Math.max(120, rightPaneLeft - 28));
     const anchorX = item.left;
-    const anchorY = clamp(item.top + Math.min(20, item.height / 2), headerBottom + 20, vh - 56);
-    const chosenX = clamp(anchorX - 20 - pillW, 8, rightPaneLeft - 14 - pillW);
-    let chosenY = clamp(anchorY - pillH / 2, headerBottom + 14, vh - 52 - pillH);
+    const anchorY =
+      item.group === 'timer'
+        ? clamp(item.bottom - 24, minRightCalloutY, Math.max(minRightCalloutY, noteAnchorTop - pillH - 12))
+        : clamp(item.top + Math.min(20, item.height / 2), minRightCalloutY, vh - 56);
+    const chosenX = clamp(rightPaneLeft - 16 - pillW, 8, rightPaneLeft - 14 - pillW);
+    const baseY = clamp(anchorY - pillH / 2, minRightCalloutY, vh - 56 - pillH);
+    let chosenY = baseY;
 
-    for (let step = 0; step < 6; step++) {
-      const candidateY = clamp(chosenY + step * (pillH + 8), headerBottom + 14, vh - 52 - pillH);
+    for (const step of item.group === 'timer' ? [0, -1, 1, -2, 2, 3] : [0, 1, 2, -1, 3]) {
+      const candidateY = clamp(baseY + step * (pillH + 8), minRightCalloutY, vh - 56 - pillH);
       const candidate: Box = {
         left: chosenX,
         top: candidateY,
         right: chosenX + pillW,
         bottom: candidateY + pillH,
       };
-      if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
+      if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 8))) {
         chosenY = candidateY;
         break;
       }
@@ -325,16 +376,20 @@ function computeCalloutLayout(
     const idealX = clamp(anchorX - pillW / 2, 8, stageMaxRight - pillW);
 
     let chosenX = idealX;
-    let chosenY = dockTop - 16 - pillH;
+    let chosenY = dockTop - 14 - pillH;
     let found = false;
 
     for (let row = 0; row < 5 && !found; row++) {
-      const y = dockTop - 16 - pillH - row * (pillH + 10);
-      if (y < headerBottom + 14) break;
-      for (const dx of [0, -24, 24, -56, 56, -96, 96]) {
+      const y = dockTop - 14 - pillH - row * (pillH + 10);
+      if (y < sysMaxBottom + 14) break;
+      for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140]) {
         const x = clamp(idealX + dx, 8, stageMaxRight - pillW);
         const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
-        if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6))) {
+        if (
+          !placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
+          !verticalLeaderCrossesBoxes(anchorX, anchorY, y + pillH, stagePillBoxes) &&
+          !boxCrossesLeaders(candidate, placedStageLeaders)
+        ) {
           chosenX = x;
           chosenY = y;
           found = true;
@@ -342,13 +397,31 @@ function computeCalloutLayout(
         }
       }
     }
+    if (!found) {
+      for (let row = 0; row < 6 && !found; row++) {
+        const y = dockTop - 14 - pillH - row * (pillH + 10);
+        if (y < sysMaxBottom + 14) break;
+        for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240]) {
+          const x = clamp(idealX + dx, 8, stageMaxRight - pillW);
+          const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
+          if (!placedBoxes.some((b) => boxesOverlap(candidate, b, 6, 4))) {
+            chosenX = x;
+            chosenY = y;
+            found = true;
+            break;
+          }
+        }
+      }
+    }
 
-    placedBoxes.push({
+    const chosenBox: Box = {
       left: chosenX,
       top: chosenY,
       right: chosenX + pillW,
       bottom: chosenY + pillH,
-    });
+    };
+    placedBoxes.push(chosenBox);
+    stagePillBoxes.push(chosenBox);
 
     const targetX = clamp(anchorX, chosenX + 8, chosenX + pillW - 8);
     const targetY = chosenY + pillH;
@@ -357,6 +430,7 @@ function computeCalloutLayout(
       Math.abs(anchorX - targetX) < 2
         ? `M ${anchorX} ${anchorY} L ${anchorX} ${targetY}`
         : `M ${anchorX} ${anchorY} L ${anchorX} ${elbowY} L ${targetX} ${elbowY} L ${targetX} ${targetY}`;
+    placedStageLeaders.push({ x: anchorX, top: targetY, bottom: anchorY });
 
     placed.push({
       ...item,
@@ -530,19 +604,17 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
         </div>
       ))}
 
-      {/* Bottom 1-Line Sharp Technical Strip */}
+      {/* Bottom-Right 1-Line Sharp Technical Strip */}
       <div
+        data-testid="ui-guide-footer"
         onClick={(e) => e.stopPropagation()}
-        className="fixed bottom-2.5 left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-3 rounded-[2px] border border-[#363C47] bg-[#111317] px-3 py-1 text-[11px] whitespace-nowrap text-[#F2F4F7]"
+        className="fixed right-3 bottom-2.5 z-30 flex max-w-[calc(100vw-24px)] items-center gap-2 rounded-[2px] border border-[#363C47] bg-[#111317] px-2.5 py-1 text-[11px] whitespace-nowrap text-[#F2F4F7]"
       >
         <span className="inline-flex shrink-0 items-center gap-1.5 font-mono font-semibold">
           <Tag className="h-3 w-3 text-[#8E95A2]" aria-hidden="true" />
           <span>{t.uiGuideHeaderTitle}</span>
         </span>
-        <span className="hidden font-mono text-[10px] tracking-wider text-[#8E95A2] sm:inline">
-          SYS · STAGE · TIMER · NOTE
-        </span>
-        <span className="hidden text-[#8E95A2] lg:inline">{t.uiGuideCloseHint}</span>
+        <span className="hidden text-[#8E95A2] xl:inline">{t.uiGuideCloseHint}</span>
         <button
           type="button"
           onClick={onClose}

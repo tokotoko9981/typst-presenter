@@ -33,7 +33,7 @@ paginate: true
 # Slide Title
 
 <!--
-note: Speaker note extracted cleanly.
+note: Speaker note for this slide.
 -->
 <!-- target: 45 -->`;
 
@@ -112,7 +112,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: '資料を開く（.pdf / .typ）',
           body: (
             <>
-              PDF または <Code>.typ</Code>（Tauri デスクトップ版は直接コンパイル監視に対応）を選択・ドロップ。縦型・混在サイズ・ノート分割クロップにも対応。
+              PDF ファイルを選択またはドロップして読み込みます。デスクトップ版では、上部「開く」メニューまたは待機画面から <Code>.typ</Code> ファイルを選択すると保存のたびに自動再コンパイルされます（別途 <Code>typst</Code> CLI が必要）。縦長スライド、異なる縦横比の混在、分割スライドのクロップ表示に対応します。
             </>
           ),
         },
@@ -121,7 +121,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: 'ノートと目標時間を準備',
           body: (
             <>
-              Markdown / Marp・Slidev / 単一 <Code>.typ</Code> 埋め込み / <Code>.pdfpc</Code> / PDF 注釈を取り込むか、<Kbd>E</Kbd> キーでインライン編集。ノート下部の自動見積もりやスライド別目標秒数を設定。
+              Markdown、Marp / Slidev 原稿（書き出した PDF と併用）、<Code>.typ</Code> 埋め込みノート、<Code>.pdfpc</Code>、PDF 注釈を取り込むか、<Kbd>E</Kbd> キーで直接編集します。スライド別の目標秒数は手動入力のほか、ノート下部の「自動見積もり」から原稿文字数に応じて一括設定できます。
             </>
           ),
         },
@@ -130,16 +130,16 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: '聴衆画面を外部ディスプレイへ投影',
           body: (
             <>
-              右上の出力セレクタと聴衆画面ボタンで 2 画面同期。聴衆ウィンドウ単体では <Kbd>F</Kbd> またはダブルクリックで全画面化。
+              右上のディスプレイ選択と「聴衆画面」ボタンで投影用ウィンドウを開き、2 画面をローカル同期します。聴衆ウィンドウ側では <Kbd>F</Kbd> キーまたはダブルクリックで全画面を切り替えます。
             </>
           ),
         },
         {
           num: '04',
-          title: '本番ステージ制御とリハーサル分析',
+          title: '発表中の操作とリハーサル分析',
           body: (
             <>
-              下部ドックまたはショートカットでカーテン（<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>）、ポインター＆注釈（<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>）、Q&amp;A QR（<Kbd>Q</Kbd>）、分析モーダル（<Kbd>R</Kbd>）を運用。
+              下部ドックまたはキーボードで黒画面・白画面・画面固定（<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>）、ポインターと注釈（<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>）、Q&amp;A 用 QR コード投影（<Kbd>Q</Kbd>）、リハーサル時間分析（<Kbd>R</Kbd>）を操作します。Web 版の「自動更新」は外部の <Code>typst watch</Code> 等による PDF 更新を検知します。
             </>
           ),
         },
@@ -150,7 +150,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: 'Open Deck (.pdf / .typ)',
           body: (
             <>
-              Select or drop a PDF or <Code>.typ</Code> file (Tauri Desktop supports live compile watch). Supports portrait, mixed aspect ratios, and split-page cropping.
+              Select or drop a PDF file. In the Desktop app, open a <Code>.typ</Code> file from the Open menu or Standby screen to auto-recompile on save (requires <Code>typst</Code> CLI). Supports portrait slides, mixed aspect ratios, and split-page cropping.
             </>
           ),
         },
@@ -159,25 +159,25 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: 'Prepare Notes & Target Times',
           body: (
             <>
-              Import Markdown, Marp/Slidev, single <Code>.typ</Code> attachments, <Code>.pdfpc</Code>, or PDF annotations, or press <Kbd>E</Kbd> to edit inline. Configure per-slide targets or auto-estimate from script length.
+              Import Markdown, Marp / Slidev source (paired with an exported PDF), embedded <Code>.typ</Code> notes, <Code>.pdfpc</Code>, or PDF annotations, or press <Kbd>E</Kbd> to edit inline. Set per-slide target seconds manually or use Estimate at the bottom of the notes pane.
             </>
           ),
         },
         {
           num: '03',
-          title: 'Route Audience Display',
+          title: 'Open Audience Display',
           body: (
             <>
-              Use the top-right display router and Audience button for local dual-window sync. Inside the Audience window, press <Kbd>F</Kbd> or double-click for fullscreen.
+              Use the top-right display selector and Audience button to open the projector window with local dual-window sync. Inside the Audience window, press <Kbd>F</Kbd> or double-click for fullscreen.
             </>
           ),
         },
         {
           num: '04',
-          title: 'Stage Control & Rehearsal Stats',
+          title: 'Stage Controls & Rehearsal Stats',
           body: (
             <>
-              Control curtains (<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>), pointer &amp; ink tools (<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>), Q&amp;A QR (<Kbd>Q</Kbd>), and rehearsal analytics (<Kbd>R</Kbd>) from the stage dock or keyboard.
+              Control blackout, whiteout, and freeze (<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>), pointer and ink tools (<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>), Q&amp;A QR overlay (<Kbd>Q</Kbd>), and rehearsal stats (<Kbd>R</Kbd>) from the bottom dock or keyboard. Web Watch detects PDF updates written by external commands such as <Code>typst watch</Code>.
             </>
           ),
         },
@@ -185,7 +185,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
 
   const shortcutCategories: Array<{
     title: string;
-    items: Array<{ label: string; keys: string[] }>;
+    items: Array<{ label: string; keys: string[]; sep?: string; note?: string }>;
   }> = [
     {
       title: t.helpShortcutsCatNav,
@@ -193,7 +193,11 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
         { label: isJa ? '次のスライド' : 'Next slide', keys: ['→', '↓', 'PgDn', 'Space'] },
         { label: isJa ? '前のスライド' : 'Previous slide', keys: ['←', '↑', 'PgUp'] },
         { label: isJa ? '最初 / 最後のスライド' : 'First / Last slide', keys: ['Home', 'End'] },
-        { label: isJa ? '番号指定ジャンプ' : 'Direct slide jump', keys: ['1-9', 'Enter'] },
+        {
+          label: isJa ? '番号指定ジャンプ' : 'Direct slide jump',
+          keys: ['0-9', 'Enter'],
+          sep: '→',
+        },
         { label: isJa ? 'スライド一覧グリッド' : 'Slide grid overview', keys: ['G', 'Tab'] },
         { label: isJa ? 'PDF 目次アウトライン' : 'PDF outline drawer', keys: ['O'] },
       ],
@@ -203,17 +207,37 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       items: [
         { label: isJa ? '黒画面カーテン' : 'Blackout curtain', keys: ['B', '.'] },
         { label: isJa ? '白画面カーテン' : 'Whiteout curtain', keys: ['W'] },
-        { label: isJa ? '聴衆画面固定 (Freeze)' : 'Freeze audience display', keys: ['F'] },
-        { label: isJa ? '解除 / モーダルを閉じる' : 'Clear tool / Close modal', keys: ['Esc'] },
+        {
+          label: isJa ? '聴衆画面を固定（発表者側）' : 'Freeze audience display (Presenter)',
+          keys: ['F'],
+        },
+        {
+          label: isJa
+            ? 'カーテン・ツール解除 / モーダルや編集を閉じる'
+            : 'Clear curtains & tools / Close modal or editor',
+          keys: ['Esc'],
+        },
       ],
     },
     {
       title: t.helpShortcutsCatPointer,
       items: [
         { label: isJa ? 'レーザーポインター' : 'Laser pointer', keys: ['L'] },
-        { label: isJa ? 'フリーハンドペン（太さ調整）' : 'Freehand pen (width)', keys: ['D', '+', '-'] },
-        { label: isJa ? 'スポットライト（半径調整）' : 'Spotlight (radius / wheel)', keys: ['S', '[', ']'] },
-        { label: isJa ? '拡大・パン / リセット' : 'Zoom & pan / Reset', keys: ['Z', '0'] },
+        {
+          label: isJa ? 'フリーハンドペン' : 'Freehand pen',
+          keys: ['D'],
+          note: isJa ? '太さ + / -' : 'width + / -',
+        },
+        {
+          label: isJa ? 'スポットライト' : 'Spotlight',
+          keys: ['S'],
+          note: isJa ? '半径 [ / ]・ホイール・クリック固定' : 'radius [ / ] · wheel · click pin',
+        },
+        {
+          label: isJa ? '拡大・パン' : 'Zoom & pan',
+          keys: ['Z'],
+          note: isJa ? 'ホイール拡大・ドラッグ移動・0 で解除' : 'wheel zoom · drag pan · 0 reset',
+        },
         { label: isJa ? '現在の描線を消去' : 'Clear ink on slide', keys: ['C'] },
         { label: isJa ? '描線の表示 / 非表示' : 'Toggle ink visibility', keys: ['H'] },
       ],
@@ -222,10 +246,10 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       title: t.helpShortcutsCatTools,
       items: [
         { label: isJa ? '発表者ノート編集' : 'Edit speaker notes', keys: ['E'] },
-        { label: isJa ? 'Q&A QR コード投影' : 'Toggle Q&A QR overlay', keys: ['Q'] },
+        { label: isJa ? 'Q&A 用 QR コード投影' : 'Toggle Q&A QR overlay', keys: ['Q'] },
         { label: isJa ? 'リハーサル時間分析' : 'Rehearsal stats', keys: ['R'] },
-        { label: isJa ? 'UI パネル配線ガイド' : 'UI panel map overlay', keys: ['I'] },
-        { label: isJa ? 'ヘルプモーダル開閉' : 'Open help reference', keys: ['?'] },
+        { label: isJa ? 'UI 操作ガイド' : 'UI controls guide', keys: ['I'] },
+        { label: isJa ? 'ヘルプを開閉' : 'Toggle help reference', keys: ['?'] },
       ],
     },
   ];
@@ -237,18 +261,18 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       points: isJa
         ? [
             <>
-              スライド区切り：<Code>---</Code> または明示的 <Code>&lt;!-- slide: N --&gt;</Code>（1 始まり）
+              スライド区切りは <Code>---</Code> または <Code>&lt;!-- slide: N --&gt;</Code>（1 始まり）で指定します
             </>,
             <>
-              目標秒数：<Code>&lt;!-- target: 45 --&gt;</Code>／先頭 YAML：<Code>duration</Code>, <Code>lastMinutes</Code>, <Code>noteFontSize</Code>, <Code>qrUrl</Code>, <Code>qrLabel</Code>
+              目標時間は <Code>&lt;!-- target: 45 --&gt;</Code>（秒単位）、先頭 YAML メタデータでは <Code>duration</Code> / <Code>lastMinutes</Code>（分単位）・<Code>noteFontSize</Code>・<Code>qrUrl</Code>・<Code>qrLabel</Code> を指定できます
             </>,
           ]
         : [
             <>
-              Slide breaks: <Code>---</Code> or explicit <Code>&lt;!-- slide: N --&gt;</Code> (1-based)
+              Split slides with <Code>---</Code> or explicit <Code>&lt;!-- slide: N --&gt;</Code> (1-based)
             </>,
             <>
-              Per-slide target: <Code>&lt;!-- target: 45 --&gt;</Code> · Frontmatter: <Code>duration</Code>, <Code>lastMinutes</Code>, <Code>noteFontSize</Code>, <Code>qrUrl</Code>, <Code>qrLabel</Code>
+              Per-slide target <Code>&lt;!-- target: 45 --&gt;</Code> is in seconds; YAML frontmatter <Code>duration</Code> / <Code>lastMinutes</Code> are in minutes (plus <Code>noteFontSize</Code>, <Code>qrUrl</Code>, <Code>qrLabel</Code>)
             </>,
           ],
       snippet: SNIPPET_MARKDOWN,
@@ -258,11 +282,11 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       title: isJa ? 'Marp / Slidev 原稿 (.md)' : 'Marp / Slidev Source (.md)',
       points: isJa
         ? [
-            <>スライド設定ディレクティブやフロントマターを自動除外し、HTML コメントおよび <Code>&lt;!-- note: ... --&gt;</Code> / <Code>&lt;!-- target: N --&gt;</Code> を抽出</>,
+            <>書き出した PDF と組み合わせて読み込み、設定行を除外して HTML コメントおよび <Code>&lt;!-- note: ... --&gt;</Code> / <Code>&lt;!-- target: N --&gt;</Code> をノートとして抽出します</>,
             <>元原稿の本文破壊を防ぐため、直接上書き保存はブロックされます</>,
           ]
         : [
-            <>Strips slide directives &amp; frontmatter, extracting HTML comments, <Code>&lt;!-- note: ... --&gt;</Code>, and <Code>&lt;!-- target: N --&gt;</Code></>,
+            <>Pair with the exported PDF to strip slide directives and extract HTML comments, <Code>&lt;!-- note: ... --&gt;</Code>, and <Code>&lt;!-- target: N --&gt;</Code> as speaker notes</>,
             <>Direct overwrite is blocked to prevent corrupting slide source files</>,
           ],
       snippet: SNIPPET_MARP,
@@ -273,15 +297,15 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       points: isJa
         ? [
             <>
-              <Code>typst/presenter-notes.typ</Code>：<Code>#show: enable-presenter-notes</Code>、<Code>#presenter-config(...)</Code>、<Code>#speaker-note(target:)[...]</Code> → <Code>pdf.attach</Code> 埋込
+              同梱ヘルパー <Code>typst/presenter-notes.typ</Code> の <Code>#show: enable-presenter-notes</Code>・<Code>#presenter-config(...)</Code>・<Code>#speaker-note(target:)[...]</Code> を使うと <Code>pdf.attach</Code> 経由で PDF に埋め込まれます
             </>,
-            <>Polylux / Touying の <Code>&lt;pdfpc&gt;</Code> ラベル（<Code>typst query</Code>）および PDF 注釈（Text / FreeText）にも対応</>,
+            <>デスクトップ版（<Code>typst</Code> CLI 導入時）では <Code>typst query</Code> による Polylux / Touying の <Code>&lt;pdfpc&gt;</Code> ラベル抽出にも対応します。PDF 注釈（Text / FreeText）は Web・デスクトップ両対応です</>,
           ]
         : [
             <>
-              <Code>typst/presenter-notes.typ</Code>: <Code>#show: enable-presenter-notes</Code>, <Code>#presenter-config(...)</Code>, <Code>#speaker-note(target:)[...]</Code> embedded via <Code>pdf.attach</Code>
+              Bundled helper <Code>typst/presenter-notes.typ</Code> embeds <Code>#presenter-config(...)</Code> and <Code>#speaker-note(target:)[...]</Code> into the PDF via <Code>pdf.attach</Code>
             </>,
-            <>Also supports Polylux / Touying <Code>&lt;pdfpc&gt;</Code> labels (<Code>typst query</Code>) and Text/FreeText PDF annotations</>,
+            <>Desktop (<Code>typst</Code> CLI required) also extracts Polylux / Touying <Code>&lt;pdfpc&gt;</Code> labels via <Code>typst query</Code>; Text/FreeText PDF annotations work on both Web and Desktop</>,
           ],
       snippet: SNIPPET_TYPST,
     },
@@ -291,13 +315,13 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
       points: isJa
         ? [
             <>
-              <Code>pdfpcFormat: 2</Code>（<Code>pages[].idx</Code>, <Code>note</Code>, <Code>duration</Code>, <Code>lastMinutes</Code>, <Code>noteFontSize</Code>）および独自 <Code>DeckNotesBundle</Code> JSON に対応
+              <Code>pdfpcFormat: 2</Code>（<Code>pages[].idx</Code> は 0 始まり、<Code>duration</Code> / <Code>lastMinutes</Code> は分単位）および本アプリで書き出した JSON 形式に対応します
             </>,
-            <>編集結果は <Code>.md</Code> / <Code>.json</Code> / <Code>.pdfpc</Code> で書き出し可能</>,
+            <>編集結果は <Code>.md</Code> / <Code>.json</Code> / <Code>.pdfpc</Code> で書き出せます</>,
           ]
         : [
             <>
-              Supports <Code>pdfpcFormat: 2</Code> (<Code>pages[].idx</Code>, <Code>note</Code>, <Code>duration</Code>, <Code>lastMinutes</Code>, <Code>noteFontSize</Code>) and <Code>DeckNotesBundle</Code> JSON
+              Supports <Code>pdfpcFormat: 2</Code> (0-based <Code>pages[].idx</Code>, minutes for <Code>duration</Code> / <Code>lastMinutes</Code>) and Typst Presenter exported JSON
             </>,
             <>Export edited notes as <Code>.md</Code>, <Code>.json</Code>, or <Code>.pdfpc</Code></>,
           ],
@@ -309,7 +333,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Keyboard shortcuts help"
+      aria-label={t.helpModalTitle}
       data-testid="help-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -326,7 +350,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
               {t.helpModalTitle}
             </h2>
             <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
-              REFERENCE
+              {isJa ? 'リファレンス' : 'REFERENCE'}
             </span>
           </div>
           <button
@@ -341,7 +365,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
         {/* Underline Tabs */}
         <div
           role="tablist"
-          aria-label="Guide sections"
+          aria-label={isJa ? 'ヘルプセクション' : 'Help sections'}
           className="flex items-center gap-6 border-b border-[var(--tp-border-hairline)] px-5 text-xs"
         >
           {(
@@ -408,15 +432,24 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
                         className="flex items-center justify-between gap-4 bg-[var(--tp-bg-elevated)]/40 px-3 py-1.5"
                       >
                         <span className="text-[var(--tp-text-primary)]">{item.label}</span>
-                        <span className="flex shrink-0 items-center gap-1">
-                          {item.keys.map((k, idx) => (
-                            <span key={k} className="flex items-center gap-1">
-                              {idx > 0 && (
-                                <span className="text-[10px] text-[var(--tp-text-muted)]">/</span>
-                              )}
-                              <Kbd>{k}</Kbd>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          {item.note && (
+                            <span className="text-[10px] text-[var(--tp-text-muted)]">
+                              ({item.note})
                             </span>
-                          ))}
+                          )}
+                          <span className="flex shrink-0 items-center gap-1">
+                            {item.keys.map((k, idx) => (
+                              <span key={k} className="flex items-center gap-1">
+                                {idx > 0 && (
+                                  <span className="text-[10px] text-[var(--tp-text-muted)]">
+                                    {item.sep ?? '/'}
+                                  </span>
+                                )}
+                                <Kbd>{k}</Kbd>
+                              </span>
+                            ))}
+                          </span>
                         </span>
                       </div>
                     ))}
@@ -450,7 +483,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
                   <div className="md:col-span-7">
                     <div className="flex items-center justify-between border border-b-0 border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1">
                       <span className="font-mono text-[10px] uppercase text-[var(--tp-text-muted)]">
-                        EXAMPLE
+                        {isJa ? '記述例' : 'EXAMPLE'}
                       </span>
                       <button
                         type="button"
@@ -462,7 +495,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
                         ) : (
                           <Copy className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                         )}
-                        <span>{copiedId === row.id ? t.copiedTemplateBtn : t.helpCopySnippet}</span>
+                        <span>{copiedId === row.id ? t.helpCopiedSnippet : t.helpCopySnippet}</span>
                       </button>
                     </div>
                     <pre className="overflow-x-auto border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--tp-text-primary)]">

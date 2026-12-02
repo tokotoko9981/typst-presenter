@@ -512,7 +512,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     whiteoutActive: 'Whiteout Active (W)',
 
     onboardingDropTitle: 'Typst Presenter',
-    onboardingDropDesc: 'Drop your slide PDF here, or click to select a file.',
+    onboardingDropDesc:
+      'Drop a slide PDF here, or select a file (Desktop also supports opening .typ via button).',
     onboardingSupports:
       'Supports Typst, Marp, Beamer, PowerPoint/Keynote PDFs, Markdown/pdfpc notes, and local 2-window sync.',
     choosePdfFile: 'Choose PDF File',
@@ -581,14 +582,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     formatBulletMarpSlidev:
       'Marp / Slidev .md: Directives are stripped and HTML comments become slide notes.',
     formatBulletPdfpc:
-      'JSON / .pdfpc: Standard pdfpc v2 files and exported DeckNotesBundle JSON work directly.',
+      'JSON / .pdfpc: Standard pdfpc v2 files and Typst Presenter exported JSON work directly.',
     formatBulletPairDrop:
       'Pair drop: Drop slides.pdf and notes.md together in one drag.',
     copyTemplateBtn: 'Copy .md Template',
-    copiedTemplateBtn: 'Copied!',
+    copiedTemplateBtn: 'Copied',
     downloadTemplateBtn: 'Download .md Template',
 
-    helpModalTitle: 'Guide & Shortcuts (?)',
+    helpModalTitle: 'Help & Shortcuts',
     helpTabQuickStart: 'Quick Start',
     helpTabShortcuts: 'Shortcuts',
     helpTabFormats: 'Notes Format',
@@ -697,7 +698,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstStopWatchBtn: 'Stop Watch',
     typstDiagnosticsTitle: 'Compiler Diagnostics',
     typstLiveGuardNotice:
-      'Live Compile Guard active: keeping the last valid PDF, page, and ink on screen.',
+      'Compile protection active: holding the last valid slide, page, and ink on screen.',
     typstNoDiagnostics: 'No compiler errors or warnings.',
     typstOptionsTitle: 'Compile Options',
     typstFontsTitle: 'Available Typst Fonts',
@@ -719,11 +720,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'Direct overwrite is blocked for Marp/Slidev source files to protect slide content. Export as a separate file instead.',
     closeGuardModalTitle: 'Presentation Guard Active',
     closeGuardModalDesc:
-      'Reload/Close Guard is enabled to prevent accidental exit during your talk. Do you want to close the app anyway?',
+      'Presentation Guard is active to prevent accidental reload or exit. Close the app anyway?',
     closeGuardKeepPresenting: 'Keep Presenting',
     closeGuardForceExit: 'Disable Guard & Exit',
     formatBulletTypstSingle:
-      'Single .typ file: use typst/presenter-notes.typ (#speaker-note / #presenter-config) or Polylux/Touying <pdfpc>.',
+      'Single .typ file (Desktop): supports typst/presenter-notes.typ (#speaker-note / #presenter-config) or Polylux / Touying <pdfpc>.',
     paneSplitHandleAria: 'Resize presenter panes',
     paneSplitHandleTitle: 'Drag to resize panes (double-click to reset)',
     readingTimeBtnTooltip: 'Auto-estimate target time from script length',
@@ -764,7 +765,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     cropModeLabel: 'Crop Mode',
     themeLabel: 'Appearance',
     languageLabel: 'Language',
-    recentSectionMeta: 'Local IndexedDB Cache',
+    recentSectionMeta: 'Local History',
 
     tallyOffline: 'OFFLINE',
     tallyFrozen: 'FROZEN',
@@ -775,14 +776,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     timerPrimarySwapTitle: 'Click to swap Remaining / Elapsed',
     uiGuideSysInput: 'Menu · Open File',
     uiGuideSysNav: 'Slide Nav & Jump',
-    uiGuideSysOutput: 'Display Routing & Audience',
+    uiGuideSysOutput: 'Display & Audience',
     uiGuideSysUtil: 'Guard · Guide · Help · Settings',
     uiGuideStageCurtain: 'Blackout · Whiteout · Freeze',
-    uiGuideStagePointer: 'Laser · Spot · Zoom · Pen',
+    uiGuideStagePointer: 'Laser · Spotlight · Zoom · Pen',
     uiGuideStageViews: 'QR · Grid · Outline · Stats',
-    uiGuideTimerInstrument: 'Timer Instrument & Pace',
-    uiGuideNoteControls: 'Font · Target · Edit · I/O',
-    helpAudienceNote: 'Audience window: press F or double-click to toggle fullscreen.',
+    uiGuideTimerInstrument: 'Timer & Pace Bar',
+    uiGuideNoteControls: 'Font · Target · Edit · Import/Export',
+    helpAudienceNote: 'In the Audience window, press F or double-click to toggle fullscreen.',
     helpShortcutsCatNav: 'Navigation',
     helpShortcutsCatStage: 'Stage Control',
     helpShortcutsCatPointer: 'Pointer & Annotations',
@@ -831,11 +832,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     zoomOutBtn: '縮小',
     qrBtn: 'Q&A 用 QR コード投影 (Q)',
     qrModalTitle: 'Q&A 用 QR コード投影',
-    qrModalDesc: '外部通信なしで URL の QR コードを生成し、聴衆画面へ即時投影します。',
+    qrModalDesc: '外部通信なしで URL やテキストの QR コードを生成し、聴衆画面へ投影します。',
     qrUrlLabel: 'リンク URL / テキスト',
     qrCaptionLabel: 'キャプション (任意)',
     qrCaptionPlaceholder: '例: 資料・リポジトリ',
-    qrEmptyPreview: 'URL を入力すると QR コードをプレビューします。',
+    qrEmptyPreview: 'URL またはテキストを入力すると QR コードをプレビューします。',
     qrShowOnAudience: '聴衆画面に表示',
     qrHideFromAudience: '聴衆画面から消す',
     qrActiveBadge: 'QR 投影中',
@@ -903,9 +904,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     whiteoutActive: '白画面中 (W)',
 
     onboardingDropTitle: 'Typst Presenter',
-    onboardingDropDesc: 'スライド PDF をここへドロップ、またはクリックして選択します。',
+    onboardingDropDesc:
+      'スライド PDF をここへドロップするか、ファイルを選択します（デスクトップ版はボタンから .typ も開けます）。',
     onboardingSupports:
-      'Typst / Marp / Beamer / PowerPoint 出力 PDF、Markdown・pdfpc ノート、ローカル2画面同期に対応',
+      'Typst・Marp・Beamer・PowerPoint / Keynote 出力 PDF、Markdown・pdfpc ノート、ローカル 2 画面同期に対応します。',
     choosePdfFile: 'PDF ファイルを選択',
     recentDecksTitle: '最近開いた資料',
     openRecent: '開く',
@@ -976,10 +978,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     formatBulletPairDrop:
       '同時ドロップ: slides.pdf と notes.md を選択して一度にドロップできます。',
     copyTemplateBtn: '.md テンプレートをコピー',
-    copiedTemplateBtn: 'コピーしました',
+    copiedTemplateBtn: 'コピー済',
     downloadTemplateBtn: '.md テンプレートを保存',
 
-    helpModalTitle: '使い方ガイド ＆ ショートカット (?)',
+    helpModalTitle: 'ヘルプ ＆ ショートカット',
     helpTabQuickStart: '使い方',
     helpTabShortcuts: 'ショートカット',
     helpTabFormats: 'ノート書式',
@@ -1061,7 +1063,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pacingNoTarget: '目標なし',
 
     audienceStandbyTitle: 'Typst Presenter — 聴衆用ディスプレイ',
-    audienceStandbySubtitle: '待機中 — 発表者画面でスライドが開かれると表示されます。',
+    audienceStandbySubtitle: '待機中 — 発表者画面でスライドを開くと表示されます。',
     fullscreenPrompt: 'クリックまたは F キーで全画面',
 
     msgWatchStopped: 'PDF の自動更新を停止しました。',
@@ -1088,7 +1090,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstStopWatchBtn: '監視停止',
     typstDiagnosticsTitle: 'コンパイル診断',
     typstLiveGuardNotice:
-      'Live Compile Guard 作動中: 聴衆画面・現在ページ・描線は直前の正常状態のまま維持されています。',
+      'コンパイル保護中: 直前の正常なスライド・ページ位置・描線を聴衆画面に維持しています。',
     typstNoDiagnostics: 'コンパイルエラー・警告はありません。',
     typstOptionsTitle: 'コンパイルオプション',
     typstFontsTitle: '利用可能な Typst フォント',
@@ -1110,11 +1112,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
     closeGuardModalTitle: '誤操作ガードが有効です',
     closeGuardModalDesc:
-      '発表中の誤終了・リロード防止ガードが ON になっています。このままアプリを終了しますか？',
+      '発表中の誤終了・リロードを防ぐ誤操作ガードが有効です。このままアプリを終了しますか？',
     closeGuardKeepPresenting: '発表を続ける',
     closeGuardForceExit: 'ガードを解除して終了',
     formatBulletTypstSingle:
-      '単一 .typ 原稿: typst/presenter-notes.typ（#speaker-note / #presenter-config）または Polylux/Touying の <pdfpc> に対応。',
+      '単一 .typ 原稿（デスクトップ版）: typst/presenter-notes.typ（#speaker-note / #presenter-config）または Polylux / Touying の <pdfpc> に対応します。',
     paneSplitHandleAria: 'スライドとノート領域の幅を調整',
     paneSplitHandleTitle: 'ドラッグで幅を調整（ダブルクリックで初期比率にリセット）',
     readingTimeBtnTooltip: '原稿文字数から目標時間を自動見積もり',
@@ -1166,14 +1168,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     timerPrimarySwapTitle: 'クリックで残り時間 / 経過時間を切替',
     uiGuideSysInput: 'メニュー・資料を開く',
     uiGuideSysNav: 'スライド移動・番号ジャンプ',
-    uiGuideSysOutput: '出力先選択・聴衆画面',
-    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・設定',
+    uiGuideSysOutput: '出力先・聴衆画面',
+    uiGuideSysUtil: '保護・ガイド・ヘルプ・設定',
     uiGuideStageCurtain: '黒画面・白画面・画面固定',
-    uiGuideStagePointer: 'レーザー・スポット・拡大・ペン',
+    uiGuideStagePointer: 'レーザー・スポットライト・拡大・ペン',
     uiGuideStageViews: 'QR・一覧・目次・分析',
-    uiGuideTimerInstrument: '計器タイマー・ペースバー',
-    uiGuideNoteControls: '文字・目標秒数・編集・入出力',
-    helpAudienceNote: '聴衆ウィンドウ側: F キーまたはダブルクリックで全画面切替',
+    uiGuideTimerInstrument: 'タイマー・ペースバー',
+    uiGuideNoteControls: '文字サイズ・目標秒数・編集・取込/書出',
+    helpAudienceNote: '聴衆ウィンドウ側では F キーまたはダブルクリックで全画面を切り替えます。',
     helpShortcutsCatNav: 'ナビゲーション',
     helpShortcutsCatStage: 'ステージ制御',
     helpShortcutsCatPointer: 'ポインター・注釈',

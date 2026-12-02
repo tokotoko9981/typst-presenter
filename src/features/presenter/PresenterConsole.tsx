@@ -3523,9 +3523,30 @@ export function PresenterConsole() {
                           : audienceConnected
                             ? t.onAirLabel
                             : t.tallyOffline;
+                  const tallyTitle =
+                    curtainMode === 'black'
+                      ? locale === 'ja'
+                        ? '黒画面カーテンで聴衆画面を遮断中 (B / Esc で解除)'
+                        : 'Blackout curtain active on Audience (press B or Esc to clear)'
+                      : curtainMode === 'white'
+                        ? locale === 'ja'
+                          ? '白画面カーテンで聴衆画面を遮断中 (W / Esc で解除)'
+                          : 'Whiteout curtain active on Audience (press W or Esc to clear)'
+                        : frozen
+                          ? locale === 'ja'
+                            ? '聴衆画面を現在のスライドで固定中 (F で解除)'
+                            : 'Audience display frozen on current slide (press F to unfreeze)'
+                          : audienceConnected
+                            ? locale === 'ja'
+                              ? '聴衆ウィンドウへ送出中'
+                              : 'Sending live output to Audience window'
+                            : locale === 'ja'
+                              ? '聴衆ウィンドウ未接続（右上の「聴衆画面」ボタンで開きます）'
+                              : 'Audience window disconnected (click Audience at top-right to open)';
                   return (
                     <div
                       data-testid="stage-tally-bar"
+                      title={tallyTitle}
                       className={`flex h-6 shrink-0 items-center justify-between border-b px-2.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${tallyTone}`}
                     >
                       <span className="inline-flex items-center gap-1.5">

@@ -193,7 +193,7 @@ export function NotesImportModal({
               <li>• {t.formatBulletPairDrop}</li>
             </ul>
 
-            <pre className="mt-3 overflow-x-auto border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--tp-text-primary)]">
+            <pre className="mt-3 max-h-48 overflow-auto border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-2.5 font-mono text-[11px] leading-relaxed text-[var(--tp-text-primary)]">
               {NOTES_TEMPLATE_MARKDOWN.trim()}
             </pre>
           </div>

@@ -279,6 +279,7 @@ export interface TranslationDict {
   pacingWarning: string;
   pacingOvertime: string;
   pacingNoTarget: string;
+  pacingUnmeasured: string;
 
   // Audience View
   audienceStandbyTitle: string;
@@ -673,6 +674,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pacingWarning: 'Warning',
     pacingOvertime: 'Overtime',
     pacingNoTarget: 'No target',
+    pacingUnmeasured: 'Unmeasured',
 
     audienceStandbyTitle: 'Typst Presenter — Audience Display',
     audienceStandbySubtitle: 'Standby — Waiting for slides from Presenter Console...',
@@ -785,7 +787,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideSysInput: 'Menu · Open File',
     uiGuideSysNav: 'Slide Nav & Jump',
     uiGuideSysOutput: 'Display & Audience',
-    uiGuideSysUtil: 'Guard · Guide · Help · Settings',
+    uiGuideSysUtil: 'Guard · Guide · Help · Theme/Lang',
     uiGuideStageCurtain: 'Blackout · Whiteout · Freeze',
     uiGuideStagePointer: 'Laser · Spotlight · Zoom · Pen',
     uiGuideStageViews: 'QR · Grid · Outline · Stats',
@@ -840,7 +842,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     zoomOutBtn: '縮小',
     qrBtn: 'Q&A 用 QR コード投影 (Q)',
     qrModalTitle: 'Q&A 用 QR コード投影',
-    qrModalDesc: '外部通信なしで URL やテキストの QR コードを生成し、聴衆画面へ投影します。',
+    qrModalDesc: '外部通信なしで QR コードを生成し、聴衆画面へ投影します。',
     qrUrlLabel: 'リンク URL / テキスト',
     qrCaptionLabel: 'キャプション (任意)',
     qrCaptionPlaceholder: '例: 資料・リポジトリ',
@@ -1069,6 +1071,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pacingWarning: '残りわずか',
     pacingOvertime: '超過',
     pacingNoTarget: '目標なし',
+    pacingUnmeasured: '未計測',
 
     audienceStandbyTitle: 'Typst Presenter — 聴衆用ディスプレイ',
     audienceStandbySubtitle: '待機中 — 発表者画面でスライドを開くと表示されます。',
@@ -1181,7 +1184,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideSysInput: 'メニュー・資料を開く',
     uiGuideSysNav: 'スライド移動・番号ジャンプ',
     uiGuideSysOutput: '出力先・聴衆画面',
-    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・設定',
+    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・テーマ/言語',
     uiGuideStageCurtain: '黒画面・白画面・画面固定',
     uiGuideStagePointer: 'レーザー・スポットライト・拡大・ペン',
     uiGuideStageViews: 'QR・一覧・目次・分析',

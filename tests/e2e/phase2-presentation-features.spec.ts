@@ -264,14 +264,14 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     const { audiencePage } = await launchAudienceWindow(context, page);
     const audienceErrors = attachErrorCollector(audiencePage);
 
-    await page.getByTestId('settings-menu-button').click();
+    await page.getByTestId('master-menu-button').click();
     const progressToggle = page.getByTestId('audience-progress-toggle');
     await expect(progressToggle).toHaveAttribute('aria-checked', 'false');
     await expect(audiencePage.getByTestId('audience-progress-bar')).toBeHidden();
 
     await progressToggle.click();
     await expect(progressToggle).toHaveAttribute('aria-checked', 'true');
-    await page.getByTestId('settings-menu-button').click();
+    await page.getByTestId('master-menu-button').click();
     const bar = audiencePage.getByTestId('audience-progress-bar');
     await expect(bar).toBeVisible();
     const box1 = await bar.boundingBox();
@@ -288,7 +288,6 @@ test.describe('Phase 2 — Chime, Zoom/Pan, Laser Color, Q&A QR, and Audience Pr
     // Layout integrity across 1280x800 and 1024x680 in JP & EN
     for (const localeSwitch of [false, true]) {
       if (localeSwitch) {
-        await page.getByTestId('settings-menu-button').click();
         await page.getByTestId('locale-toggle').click();
       }
       for (const vp of [

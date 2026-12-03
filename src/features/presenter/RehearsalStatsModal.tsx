@@ -130,7 +130,7 @@ export function RehearsalStatsModal({
 
   const hasApplicableTargets = Object.keys(derivedTargets).length > 0;
   const totalDelta =
-    effectiveTotalTargetSeconds > 0
+    effectiveTotalTargetSeconds > 0 && report.slidesVisited > 0
       ? report.totalActualSeconds - effectiveTotalTargetSeconds
       : null;
 
@@ -282,24 +282,28 @@ export function RehearsalStatsModal({
                           ? ` / ${formatDurationMMSS(slide.targetSeconds * 1000)}`
                           : ''}
                       </span>
-                      {slide.deltaSeconds !== undefined && (
+                      {slide.deltaSeconds !== undefined && (slide.visits > 0 || slide.actualSeconds > 0) && (
                         <span className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
                           ({formatDeltaSeconds(slide.deltaSeconds)})
                         </span>
                       )}
                       <span
-                        data-status={slide.status}
-                        className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${getStatusBadgeClasses(
-                          slide.status,
-                        )}`}
+                        data-status={slide.visits === 0 && slide.actualSeconds === 0 ? 'unmeasured' : slide.status}
+                        className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                          slide.visits === 0 && slide.actualSeconds === 0
+                            ? 'border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]'
+                            : getStatusBadgeClasses(slide.status)
+                        }`}
                       >
-                        {slide.status === 'overtime'
-                          ? t.pacingOvertime
-                          : slide.status === 'ahead'
-                            ? t.pacingAhead
-                            : slide.status === 'on-track'
-                              ? t.pacingOnTrack
-                              : t.pacingNoTarget}
+                        {slide.visits === 0 && slide.actualSeconds === 0
+                          ? t.pacingUnmeasured
+                          : slide.status === 'overtime'
+                            ? t.pacingOvertime
+                            : slide.status === 'ahead'
+                              ? t.pacingAhead
+                              : slide.status === 'on-track'
+                                ? t.pacingOnTrack
+                                : t.pacingNoTarget}
                       </span>
                     </div>
                   </div>

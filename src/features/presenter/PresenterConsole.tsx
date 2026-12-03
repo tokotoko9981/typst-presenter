@@ -4421,7 +4421,7 @@ export function PresenterConsole() {
                           data-testid="pacing-badge"
                           data-pacing={timerSnapshot.pacingStatus}
                           title={compatLabel}
-                          className="my-2 flex items-center gap-2"
+                          className="my-2 flex items-center"
                         >
                           <div className="relative h-1.5 flex-1 overflow-hidden bg-[var(--tp-border-hairline)]">
                             <div
@@ -4436,9 +4436,6 @@ export function PresenterConsole() {
                               />
                             )}
                           </div>
-                          <span className="shrink-0 font-mono text-[10px] uppercase text-[var(--tp-text-muted)]">
-                            {compatLabel}
-                          </span>
                           <span className="sr-only">{compatEnglish}</span>
                         </div>
                       );

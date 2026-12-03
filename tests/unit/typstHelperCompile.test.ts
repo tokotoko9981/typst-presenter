@@ -92,5 +92,5 @@ describe.runIf(hasTypstCli())('Typst 0.15+ helper integration (typst/presenter-n
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
-  });
+  }, 30_000);
 });

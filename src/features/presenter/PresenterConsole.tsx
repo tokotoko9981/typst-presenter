@@ -4390,7 +4390,7 @@ export function PresenterConsole() {
                         >
                           {formatWallClock(nowTick)}
                         </strong>
-                      </span>
+                      </span>{' '}
                       {primaryTimerView === 'remaining' ? (
                         <span className="whitespace-nowrap">
                           {t.timerShortElapsed}{' '}
@@ -4418,7 +4418,7 @@ export function PresenterConsole() {
                             {formatCountdownMMSS(timerSnapshot.remainingMs)}
                           </strong>
                         </span>
-                      )}
+                      )}{' '}
                       <span className="whitespace-nowrap">
                         {t.timerShortSlide}{' '}
                         <strong

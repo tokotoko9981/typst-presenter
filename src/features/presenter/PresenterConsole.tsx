@@ -237,7 +237,6 @@ export function PresenterConsole() {
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const masterMenuRef = useRef<HTMLDivElement | null>(null);
   const openFileMenuRef = useRef<HTMLDivElement | null>(null);
-  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const timerSettingsRef = useRef<HTMLDivElement | null>(null);
   const laserMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const laserPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -356,7 +355,6 @@ export function PresenterConsole() {
   const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
   const [masterMenuOpen, setMasterMenuOpen] = useState<boolean>(false);
   const [openFileMenuOpen, setOpenFileMenuOpen] = useState<boolean>(false);
-  const [settingsMenuOpen, setSettingsMenuOpen] = useState<boolean>(false);
   const [timerSettingsOpen, setTimerSettingsOpen] = useState<boolean>(false);
   const [primaryTimerView, setPrimaryTimerView] = useState<'remaining' | 'elapsed'>('remaining');
   const [paneSplitRatio, setPaneSplitRatio] = useState<number>(DEFAULT_PANE_SPLIT_RATIO);
@@ -393,7 +391,7 @@ export function PresenterConsole() {
   }, [exportMenuOpen]);
 
   useEffect(() => {
-    if (!masterMenuOpen && !openFileMenuOpen && !settingsMenuOpen && !timerSettingsOpen) return;
+    if (!masterMenuOpen && !openFileMenuOpen && !timerSettingsOpen) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
       if (masterMenuOpen && masterMenuRef.current && !masterMenuRef.current.contains(target)) {
@@ -407,13 +405,6 @@ export function PresenterConsole() {
         setOpenFileMenuOpen(false);
       }
       if (
-        settingsMenuOpen &&
-        settingsMenuRef.current &&
-        !settingsMenuRef.current.contains(target)
-      ) {
-        setSettingsMenuOpen(false);
-      }
-      if (
         timerSettingsOpen &&
         timerSettingsRef.current &&
         !timerSettingsRef.current.contains(target)
@@ -425,7 +416,6 @@ export function PresenterConsole() {
       if (e.key === 'Escape') {
         setMasterMenuOpen(false);
         setOpenFileMenuOpen(false);
-        setSettingsMenuOpen(false);
         setTimerSettingsOpen(false);
       }
     };
@@ -435,7 +425,7 @@ export function PresenterConsole() {
       window.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [masterMenuOpen, openFileMenuOpen, settingsMenuOpen, timerSettingsOpen]);
+  }, [masterMenuOpen, openFileMenuOpen, timerSettingsOpen]);
 
   useEffect(() => {
     if (!infoMessage) return;
@@ -2599,7 +2589,6 @@ export function PresenterConsole() {
               onClick={() => {
                 setMasterMenuOpen((prev) => !prev);
                 setOpenFileMenuOpen(false);
-                setSettingsMenuOpen(false);
               }}
               className={neutralBtnClass}
             >
@@ -2701,6 +2690,40 @@ export function PresenterConsole() {
                     </button>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  data-testid="audience-progress-toggle"
+                  aria-label={t.progressBarToggle}
+                  aria-checked={audienceProgressBar}
+                  onClick={handleToggleAudienceProgressBar}
+                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <span className="truncate">{t.progressBarToggle}</span>
+                  <span
+                    className={`font-mono text-[10px] font-semibold uppercase ${
+                      audienceProgressBar ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
+                    }`}
+                  >
+                    {audienceProgressBar ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                {tauriMode && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMasterMenuOpen(false);
+                      typstLive.setDrawerOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    <FileCode2 className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                    <span>{t.typstDrawerTitle}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2721,7 +2744,6 @@ export function PresenterConsole() {
                   onClick={() => {
                     setOpenFileMenuOpen((prev) => !prev);
                     setMasterMenuOpen(false);
-                    setSettingsMenuOpen(false);
                   }}
                   className={neutralBtnClass}
                 >
@@ -3045,110 +3067,36 @@ export function PresenterConsole() {
             <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
 
-          {/* System Settings Popover (Theme, Language, Audience Progress Bar, Typst) */}
-          <div ref={settingsMenuRef} className="relative">
-            <button
-              type="button"
-              data-testid="settings-menu-button"
-              data-coachmark-group="sys"
-              data-coachmark-block="sys-util"
-              aria-haspopup="menu"
-              aria-expanded={settingsMenuOpen}
-              aria-label={t.settingsMenuAria}
-              title={t.settingsMenuAria}
-              onClick={() => {
-                setSettingsMenuOpen((prev) => !prev);
-                setMasterMenuOpen(false);
-                setOpenFileMenuOpen(false);
-              }}
-              className={iconBtnClass}
-            >
-              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-
-            {settingsMenuOpen && (
-              <div
-                role="menu"
-                aria-label={t.settingsMenuAria}
-                className="absolute top-full right-0 z-50 mt-px w-60 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="theme-toggle"
-                  aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
-                  onClick={toggleTheme}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <span className="flex items-center gap-2">
-                    {theme === 'dark' ? (
-                      <Sun className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                    ) : (
-                      <Moon className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                    )}
-                    <span>{t.themeLabel}</span>
-                  </span>
-                  <span className="font-mono text-[11px] uppercase text-[var(--tp-text-muted)]">
-                    {theme}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="locale-toggle"
-                  aria-label={t.localeToggleTitle}
-                  onClick={toggleLocale}
-                  className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <span>{t.languageLabel}</span>
-                  <span className="font-mono text-[11px] font-semibold">
-                    <span className={locale === 'ja' ? 'text-[var(--tp-text-primary)]' : 'text-[var(--tp-text-muted)]'}>
-                      JP
-                    </span>
-                    <span className="mx-1 text-[var(--tp-text-muted)]">/</span>
-                    <span className={locale === 'en' ? 'text-[var(--tp-text-primary)]' : 'text-[var(--tp-text-muted)]'}>
-                      EN
-                    </span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  data-testid="audience-progress-toggle"
-                  aria-label={t.progressBarToggle}
-                  aria-checked={audienceProgressBar}
-                  onClick={handleToggleAudienceProgressBar}
-                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <span className="truncate">{t.progressBarToggle}</span>
-                  <span
-                    className={`font-mono text-[10px] font-semibold uppercase ${
-                      audienceProgressBar ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
-                    }`}
-                  >
-                    {audienceProgressBar ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
-                {tauriMode && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setSettingsMenuOpen(false);
-                      typstLive.setDrawerOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    <FileCode2 className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                    <span>{t.typstDrawerTitle}</span>
-                  </button>
-                )}
-              </div>
+          {/* Direct Theme & Language Toggles */}
+          <button
+            type="button"
+            data-testid="theme-toggle"
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
+            aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
+            title={theme === 'dark' ? t.themeToLight : t.themeToDark}
+            onClick={toggleTheme}
+            className={iconBtnClass}
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-          </div>
+          </button>
+
+          <button
+            type="button"
+            data-testid="locale-toggle"
+            data-coachmark-group="sys"
+            data-coachmark-block="sys-util"
+            aria-label={t.localeToggleTitle}
+            title={t.localeToggleTitle}
+            onClick={toggleLocale}
+            className="inline-flex h-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          >
+            {locale === 'ja' ? 'JP' : 'EN'}
+          </button>
         </div>
       </header>
 
@@ -3493,21 +3441,17 @@ export function PresenterConsole() {
                 {/* PGM / PVW Broadcast Tally Strip */}
                 {(() => {
                   const tallyTone =
-                    curtainMode === 'black'
-                      ? 'border-red-500/40 bg-red-500/15 text-red-600 dark:text-red-400'
-                      : curtainMode === 'white' || frozen
-                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : audienceConnected
-                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
+                    curtainMode === 'black' || curtainMode === 'white' || frozen
+                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : audienceConnected
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                        : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
                   const tallyDot =
-                    curtainMode === 'black'
-                      ? 'bg-red-500'
-                      : curtainMode === 'white' || frozen
-                        ? 'bg-amber-500'
-                        : audienceConnected
-                          ? 'bg-emerald-500'
-                          : 'bg-[var(--tp-text-muted)]/50';
+                    curtainMode === 'black' || curtainMode === 'white' || frozen
+                      ? 'bg-amber-500'
+                      : audienceConnected
+                        ? 'bg-emerald-500'
+                        : 'bg-[var(--tp-text-muted)]/50';
                   const tallyLabel =
                     curtainMode === 'black'
                       ? t.tallyBlackout

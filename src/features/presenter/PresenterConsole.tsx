@@ -4381,7 +4381,7 @@ export function PresenterConsole() {
                     </button>
 
                     {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
                       <span className="whitespace-nowrap">
                         {t.timerShortClock}{' '}
                         <strong
@@ -4391,7 +4391,6 @@ export function PresenterConsole() {
                           {formatWallClock(nowTick)}
                         </strong>
                       </span>
-                      <span aria-hidden="true">·</span>
                       {primaryTimerView === 'remaining' ? (
                         <span className="whitespace-nowrap">
                           {t.timerShortElapsed}{' '}
@@ -4420,7 +4419,6 @@ export function PresenterConsole() {
                           </strong>
                         </span>
                       )}
-                      <span aria-hidden="true">·</span>
                       <span className="whitespace-nowrap">
                         {t.timerShortSlide}{' '}
                         <strong

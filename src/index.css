@@ -3,6 +3,7 @@
 @import "pdfjs-dist/web/pdf_viewer.css";
 
 :root {
+  color-scheme: light;
   --tp-bg-canvas: #e8eaee;
   --tp-bg-panel: #f7f8fa;
   --tp-bg-elevated: #ffffff;
@@ -14,6 +15,7 @@
 }
 
 html.dark {
+  color-scheme: dark;
   --tp-bg-canvas: #0b0c0e;
   --tp-bg-panel: #131518;
   --tp-bg-elevated: #1a1d22;

@@ -279,6 +279,7 @@ export interface TranslationDict {
   pacingWarning: string;
   pacingOvertime: string;
   pacingNoTarget: string;
+  pacingUnmeasured: string;
 
   // Audience View
   audienceStandbyTitle: string;
@@ -673,6 +674,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pacingWarning: 'Warning',
     pacingOvertime: 'Overtime',
     pacingNoTarget: 'No target',
+    pacingUnmeasured: 'Unmeasured',
 
     audienceStandbyTitle: 'Typst Presenter — Audience Display',
     audienceStandbySubtitle: 'Standby — Waiting for slides from Presenter Console...',
@@ -840,7 +842,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     zoomOutBtn: '縮小',
     qrBtn: 'Q&A 用 QR コード投影 (Q)',
     qrModalTitle: 'Q&A 用 QR コード投影',
-    qrModalDesc: '外部通信なしで URL やテキストの QR コードを生成し、聴衆画面へ投影します。',
+    qrModalDesc: '外部通信なしで QR コードを生成し、聴衆画面へ投影します。',
     qrUrlLabel: 'リンク URL / テキスト',
     qrCaptionLabel: 'キャプション (任意)',
     qrCaptionPlaceholder: '例: 資料・リポジトリ',
@@ -1069,6 +1071,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     pacingWarning: '残りわずか',
     pacingOvertime: '超過',
     pacingNoTarget: '目標なし',
+    pacingUnmeasured: '未計測',
 
     audienceStandbyTitle: 'Typst Presenter — 聴衆用ディスプレイ',
     audienceStandbySubtitle: '待機中 — 発表者画面でスライドを開くと表示されます。',
@@ -1160,17 +1163,17 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     settingsMenuBtn: '設定',
     settingsMenuAria: 'システム設定',
     standbyLabel: 'STANDBY',
-    onAirLabel: 'ON AIR',
+    onAirLabel: '投影中',
     liveBadgeLabel: 'LIVE',
     cropModeLabel: '分割クロップ',
     themeLabel: '外観テーマ',
     languageLabel: '表示言語',
     recentSectionMeta: 'ローカル履歴',
 
-    tallyOffline: 'OFFLINE',
-    tallyFrozen: 'FROZEN',
-    tallyBlackout: 'BLACKOUT',
-    tallyWhiteout: 'WHITEOUT',
+    tallyOffline: '未接続',
+    tallyFrozen: '画面固定中',
+    tallyBlackout: '黒画面中',
+    tallyWhiteout: '白画面中',
     timerSettingsTitle: 'タイマー・チャイム設定',
     timerSettingsAria: 'タイマー・チャイム設定を開く',
     timerPrimarySwapTitle: 'クリックで残り時間 / 経過時間を切替',

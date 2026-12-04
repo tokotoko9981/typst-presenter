@@ -34,6 +34,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { LASER_COLOR_SWATCHES, SlideStage } from '../../components/SlideStage.tsx';
+import { clampChimeVolume } from '../../core/audio/ChimeEngine.ts';
 import {
   FileWatchService,
   isFileSystemAccessSupported,

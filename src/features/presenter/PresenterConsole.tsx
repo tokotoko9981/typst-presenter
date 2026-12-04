@@ -1,34 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight,
   BarChart3,
-  BookOpen,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  CircleHelp,
   Crosshair,
   Eye,
   EyeOff,
-  FileCode2,
   Focus,
-  FolderOpen,
-  History,
   LayoutGrid,
   ListTree,
-  Menu,
   Minus,
-  Moon,
   PenTool,
   Plus,
   QrCode,
-  Radio,
-  RefreshCw,
-  Shield,
-  ShieldCheck,
   Snowflake,
-  Sun,
-  Tag,
   Trash2,
   Undo2,
   ZoomIn,
@@ -129,6 +113,7 @@ import type { HelpModalTab } from './HelpModal.tsx';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './components/CurtainIcons.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 
+import { MasterBar } from './components/MasterBar.tsx';
 import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
 import { PresenterModals } from './components/PresenterModals.tsx';
 import { PresenterNotifications } from './components/PresenterNotifications.tsx';
@@ -2485,9 +2470,6 @@ export function PresenterConsole() {
   const iconBtnClass =
     'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
-  const neutralBtnClass =
-    'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
-
   return (
     <main
       data-testid="presenter-shell"
@@ -2517,537 +2499,67 @@ export function PresenterConsole() {
       />
 
       {/* Master Bar: Single-Row 40px Broadcast Switcher Console */}
-      <header
-        role="toolbar"
-        aria-label="Presenter controls"
-        className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 text-xs text-[var(--tp-text-primary)] select-none"
-      >
-        {/* Left: Input Menu, File Open & Live Watch Status */}
-        <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap">
-          {/* Master Menu Dropdown (History, Crop, Sample, Watch PDF) */}
-          <div ref={masterMenuRef} className="relative">
-            <button
-              type="button"
-              data-testid="master-menu-button"
-              data-coachmark-group="sys"
-              data-coachmark-block="sys-input"
-              aria-haspopup="menu"
-              aria-expanded={masterMenuOpen}
-              aria-label={t.masterMenuAria}
-              title={t.masterMenuAria}
-              onClick={() => {
-                setMasterMenuOpen((prev) => !prev);
-                setOpenFileMenuOpen(false);
-              }}
-              className={neutralBtnClass}
-            >
-              <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.masterMenuBtn}</span>
-            </button>
-
-            {masterMenuOpen && (
-              <div
-                role="menu"
-                aria-label={t.masterMenuAria}
-                className="absolute top-full left-0 z-50 mt-px w-64 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
-              >
-                {meta && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="close-deck-button"
-                    onClick={() => {
-                      setMasterMenuOpen(false);
-                      void handleCloseDeck();
-                    }}
-                    className="flex w-full items-center gap-2 border-b border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    <History className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                    <span>{t.recentDecksTooltip}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  data-testid="menu-sample-button"
-                  onClick={() => {
-                    setMasterMenuOpen(false);
-                    void handleLoadSampleDeck();
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                  <span>{t.loadSampleDeck}</span>
-                </button>
-
-                {fsAccessSupported && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="watch-pdf-button"
-                    aria-pressed={pdfWatchStatus.active}
-                    onClick={() => {
-                      setMasterMenuOpen(false);
-                      void handleToggleWatchPdf();
-                    }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Radio
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          pdfWatchStatus.active ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
-                    </span>
-                    {pdfWatchStatus.active && (
-                      <span className="font-mono text-[10px] font-semibold text-emerald-500">
-                        {t.liveBadgeLabel}
-                      </span>
-                    )}
-                  </button>
-                )}
-
-                <div className="mt-1 border-t border-[var(--tp-border-hairline)] px-3 py-2">
-                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
-                    {t.cropModeLabel}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <select
-                      aria-label="Crop mode"
-                      data-testid="crop-mode-select"
-                      title={t.cropSelectTooltip}
-                      value={cropMode}
-                      onChange={(e) => handleSelectCropMode(e.target.value as CropMode)}
-                      className="h-7 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)]"
-                    >
-                      <option value="full">{t.cropFull}</option>
-                      <option value="split-horizontal">{t.cropSplitHorizontal}</option>
-                      <option value="split-vertical">{t.cropSplitVertical}</option>
-                    </select>
-                    <button
-                      type="button"
-                      aria-label={t.swapHalves}
-                      title={t.swapHalves}
-                      disabled={cropMode === 'full'}
-                      onClick={handleToggleSwapSplit}
-                      className={iconBtnClass}
-                    >
-                      <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  data-testid="audience-progress-toggle"
-                  aria-label={t.progressBarToggle}
-                  aria-checked={audienceProgressBar}
-                  onClick={handleToggleAudienceProgressBar}
-                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <span className="truncate">{t.progressBarToggle}</span>
-                  <span
-                    className={`font-mono text-[10px] font-semibold uppercase ${
-                      audienceProgressBar ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
-                    }`}
-                  >
-                    {audienceProgressBar ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
-                {tauriMode && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMasterMenuOpen(false);
-                      typstLive.setDrawerOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    <FileCode2 className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                    <span>{t.typstDrawerTitle}</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Open File (.pdf / .typ) */}
-          <div ref={openFileMenuRef} className="relative">
-            {tauriMode ? (
-              <>
-                <button
-                  type="button"
-                  data-testid="open-file-button"
-                  data-coachmark-group="sys"
-                  data-coachmark-block="sys-input"
-                  aria-haspopup="menu"
-                  aria-expanded={openFileMenuOpen}
-                  title={t.openFileTooltip}
-                  aria-label={t.openFileTooltip}
-                  onClick={() => {
-                    setOpenFileMenuOpen((prev) => !prev);
-                    setMasterMenuOpen(false);
-                  }}
-                  className={neutralBtnClass}
-                >
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.openFileMenuBtn}</span>
-                  <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
-                </button>
-                {openFileMenuOpen && (
-                  <div
-                    role="menu"
-                    aria-label={t.openFileTooltip}
-                    className="absolute top-full left-0 z-50 mt-px w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpenFileMenuOpen(false);
-                        pdfFileInputRef.current?.click();
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                    >
-                      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                      <span>{t.openPdf}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      data-testid="open-typst-button"
-                      onClick={() => {
-                        setOpenFileMenuOpen(false);
-                        void typstLive.pickAndStartWatch();
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
-                    >
-                      <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                      <span>{t.openTypstBtn}</span>
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <button
-                type="button"
-                data-testid="open-file-button"
-                data-coachmark-group="sys"
-                data-coachmark-block="sys-input"
-                onClick={() => pdfFileInputRef.current?.click()}
-                title={t.openPdf}
-                aria-label={t.openPdf}
-                className={neutralBtnClass}
-              >
-                <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.openFileMenuBtn}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Live Watch / Typst Status Indicator (Only when active or error) */}
-          {tauriMode &&
-            (typstLive.watchedPath ||
-              typstLive.buildStatus === 'error' ||
-              (typstLive.cliStatus && !typstLive.cliStatus.available)) && (
-              <button
-                type="button"
-                data-testid="typst-status-badge"
-                onClick={() => typstLive.setDrawerOpen(true)}
-                className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition ${
-                  typstLive.buildStatus === 'error' ||
-                  (typstLive.cliStatus && !typstLive.cliStatus.available)
-                    ? 'border-red-500/70 bg-red-500/15 text-red-600 hover:bg-red-500/20 dark:text-red-400'
-                    : typstLive.buildStatus === 'compiling'
-                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
-                      : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    typstLive.buildStatus === 'error' ||
-                    (typstLive.cliStatus && !typstLive.cliStatus.available)
-                      ? 'bg-red-500'
-                      : typstLive.buildStatus === 'compiling'
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-500'
-                  }`}
-                />
-                <span>
-                  {typstLive.buildStatus === 'error' ||
-                  (typstLive.cliStatus && !typstLive.cliStatus.available)
-                    ? t.typstStatusError
-                    : typstLive.buildStatus === 'compiling'
-                      ? t.typstStatusCompiling
-                      : t.liveBadgeLabel}
-                </span>
-              </button>
-            )}
-
-          {!tauriMode && pdfWatchStatus.active && (
-            <button
-              type="button"
-              data-testid="live-watch-indicator"
-              title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
-              aria-label={t.stopWatch}
-              onClick={() => void handleToggleWatchPdf()}
-              className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-400"
-            >
-              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>{t.liveBadgeLabel}</span>
-            </button>
-          )}
-
-          {meta && (
-            <span
-              title={meta.fileName}
-              className="hidden max-w-[160px] truncate font-mono text-[11px] text-[var(--tp-text-muted)] xl:inline-block"
-            >
-              {meta.fileName}
-            </span>
-          )}
-        </div>
-
-        {/* Center: Slide Navigation & Numeric Counter (Hidden Controls in Standby) */}
-        <div className="flex shrink-0 items-center justify-center">
-          {meta ? (
-            <div
-              data-coachmark-group="sys"
-              data-coachmark-block="sys-nav"
-              aria-label={t.uiGuideSysNav}
-              className="flex items-center gap-1"
-            >
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                aria-label={t.prevSlideTooltip}
-                title={t.prevSlideTooltip}
-                onClick={() => navigateToSlide(currentPage - 1)}
-                className={iconBtnClass}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </button>
-
-              <div
-                data-testid="slide-counter"
-                title={t.jumpInputTooltip}
-                className="flex h-7 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
-              >
-                <input
-                  type="number"
-                  aria-label="Jump to slide"
-                  min={1}
-                  max={meta.numPages}
-                  value={jumpInputText}
-                  onChange={(e) => setJumpInputText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      commitSlideJump(jumpInputText);
-                      (e.currentTarget as HTMLInputElement).blur();
-                    }
-                  }}
-                  onBlur={() => commitSlideJump(jumpInputText)}
-                  className="w-9 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
-                />
-                <span className="text-[var(--tp-text-muted)]">/ {meta.numPages}</span>
-                <span className="sr-only">
-                  {currentPage} / {meta.numPages}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                disabled={currentPage >= meta.numPages}
-                aria-label={t.nextSlideTooltip}
-                title={t.nextSlideTooltip}
-                onClick={() => navigateToSlide(currentPage + 1)}
-                className={iconBtnClass}
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-        </div>
-
-        {/* Right: Coupled Output Routing UI + Utilities */}
-        <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-          {/* Coupled Display Routing Group: [DISPLAY ▾ | ↻ | ● Audience / ON AIR] */}
-          <div
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-output"
-            aria-label={t.uiGuideSysOutput}
-            className="inline-flex h-7 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
-          >
-            {(tauriMode || monitors.length > 0) && (
-              <select
-                data-testid="monitor-select"
-                title={t.monitorSelectTooltip}
-                aria-label="Target display"
-                value={selectedMonitorIndex !== undefined ? String(selectedMonitorIndex) : ''}
-                onChange={(e) => {
-                  const raw = e.target.value;
-                  setSelectedMonitorIndex(raw === '' ? undefined : Number.parseInt(raw, 10));
-                }}
-                className="h-full max-w-[116px] truncate bg-transparent px-2 text-xs text-[var(--tp-text-primary)] focus:outline-none"
-              >
-                {monitors.length === 0 ? (
-                  <option value="">{t.defaultDisplay}</option>
-                ) : (
-                  monitors.map((m) => (
-                    <option key={m.index} value={m.index}>
-                      {m.name} ({m.width}x{m.height}){m.isPrimary ? ` ${t.primaryTag}` : ''}
-                    </option>
-                  ))
-                )}
-              </select>
-            )}
-
-            {(tauriMode || monitors.length > 0 || webScreenDetailsSupported) && (
-              <button
-                type="button"
-                data-testid="refresh-monitors-button"
-                aria-label={t.refreshDisplaysAria}
-                title={t.refreshDisplaysAria}
-                onClick={() => void refreshMonitors()}
-                className="inline-flex h-full w-7 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] transition hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
-              >
-                <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              </button>
-            )}
-
-            <button
-              type="button"
-              title={`${t.launchAudienceWindow} (${t.audienceStatusTooltip})`}
-              aria-label={t.launchAudienceWindow}
-              onClick={() => void handleLaunchAudienceWindow()}
-              className={`inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition ${
-                tauriMode || monitors.length > 0 || webScreenDetailsSupported
-                  ? 'border-l border-[var(--tp-border-hairline)]'
-                  : ''
-              } ${
-                audienceConnected
-                  ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
-                  : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-              }`}
-            >
-              <span
-                data-testid="audience-status"
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${
-                    audienceConnected ? 'bg-emerald-500' : 'bg-[var(--tp-text-muted)]/60'
-                  }`}
-                />
-                <span>{audienceConnected ? t.onAirLabel : t.audienceShortBtn}</span>
-                <span className="sr-only">
-                  {audienceConnected ? t.audienceConnected : t.audienceDisconnected}
-                </span>
-              </span>
-            </button>
-          </div>
-
-          {/* Guard Toggle */}
-          <button
-            type="button"
-            data-testid="guard-toggle"
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-util"
-            aria-label={t.guardBtn}
-            title={t.guardBtn}
-            aria-pressed={guardEnabled}
-            onClick={() => setGuardEnabled((prev) => !prev)}
-            className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-xs font-medium transition ${
-              guardEnabled
-                ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-            }`}
-          >
-            {guardEnabled ? (
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span className="hidden sm:inline">Guard</span>
-          </button>
-
-          {/* UI Guide Overlay (I) */}
-          <button
-            type="button"
-            data-testid="ui-guide-overlay-toggle"
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-util"
-            aria-label={t.uiGuideBtn}
-            title={t.uiGuideBtn}
-            aria-pressed={activeModal === 'ui-guide'}
-            onClick={() => setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border font-mono text-xs font-semibold transition ${
-              activeModal === 'ui-guide'
-                ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-            }`}
-          >
-            <Tag className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-
-          {/* Help Modal (?) */}
-          <button
-            type="button"
-            data-testid="help-button"
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-util"
-            aria-label={t.helpBtn}
-            title={t.helpBtn}
-            onClick={() => {
-              setHelpInitialTab('shortcuts');
-              setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
-            }}
-            className={iconBtnClass}
-          >
-            <CircleHelp className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-
-          {/* Direct Theme & Language Toggles */}
-          <button
-            type="button"
-            data-testid="theme-toggle"
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-util"
-            aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
-            title={theme === 'dark' ? t.themeToLight : t.themeToDark}
-            onClick={toggleTheme}
-            className={iconBtnClass}
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            data-testid="locale-toggle"
-            data-coachmark-group="sys"
-            data-coachmark-block="sys-util"
-            aria-label={t.localeToggleTitle}
-            title={t.localeToggleTitle}
-            onClick={toggleLocale}
-            className="inline-flex h-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-          >
-            {locale === 'ja' ? 'JP' : 'EN'}
-          </button>
-        </div>
-      </header>
+      <MasterBar
+        t={t}
+        locale={locale}
+        theme={theme}
+        meta={meta}
+        currentPage={currentPage}
+        jumpInputText={jumpInputText}
+        cropMode={cropMode}
+        audienceProgressBar={audienceProgressBar}
+        tauriMode={tauriMode}
+        fsAccessSupported={fsAccessSupported}
+        webScreenDetailsSupported={webScreenDetailsSupported}
+        pdfWatchStatus={pdfWatchStatus}
+        typstWatchedPath={typstLive.watchedPath}
+        typstBuildStatus={typstLive.buildStatus}
+        typstCliUnavailable={Boolean(typstLive.cliStatus && !typstLive.cliStatus.available)}
+        monitors={monitors}
+        selectedMonitorIndex={selectedMonitorIndex}
+        audienceConnected={audienceConnected}
+        guardEnabled={guardEnabled}
+        activeModal={activeModal}
+        masterMenuOpen={masterMenuOpen}
+        openFileMenuOpen={openFileMenuOpen}
+        masterMenuRef={masterMenuRef}
+        openFileMenuRef={openFileMenuRef}
+        onToggleMasterMenu={() => {
+          setMasterMenuOpen((prev) => !prev);
+          setOpenFileMenuOpen(false);
+        }}
+        onCloseMasterMenu={() => setMasterMenuOpen(false)}
+        onToggleOpenFileMenu={() => {
+          setOpenFileMenuOpen((prev) => !prev);
+          setMasterMenuOpen(false);
+        }}
+        onCloseOpenFileMenu={() => setOpenFileMenuOpen(false)}
+        onCloseDeck={() => void handleCloseDeck()}
+        onLoadSampleDeck={() => void handleLoadSampleDeck()}
+        onToggleWatchPdf={() => void handleToggleWatchPdf()}
+        onSelectCropMode={handleSelectCropMode}
+        onToggleSwapSplit={handleToggleSwapSplit}
+        onToggleAudienceProgressBar={handleToggleAudienceProgressBar}
+        onOpenTypstDrawer={() => typstLive.setDrawerOpen(true)}
+        onTriggerPdfPicker={() => pdfFileInputRef.current?.click()}
+        onPickTypstFile={() => void typstLive.pickAndStartWatch()}
+        onNavigateToSlide={navigateToSlide}
+        onChangeJumpInput={setJumpInputText}
+        onCommitSlideJump={commitSlideJump}
+        onSelectMonitorIndex={setSelectedMonitorIndex}
+        onRefreshMonitors={() => void refreshMonitors()}
+        onLaunchAudienceWindow={() => void handleLaunchAudienceWindow()}
+        onToggleGuard={() => setGuardEnabled((prev) => !prev)}
+        onToggleUiGuide={() =>
+          setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))
+        }
+        onToggleHelp={() => {
+          setHelpInitialTab('shortcuts');
+          setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
+        }}
+        onToggleTheme={toggleTheme}
+        onToggleLocale={toggleLocale}
+      />
 
       {/* Fixed Reading Time Estimator Popover */}
       {readingTimeAnchor && meta && (

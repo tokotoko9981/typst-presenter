@@ -65,7 +65,7 @@ export function deriveDurationMinutesFromSlides(
   if (!slides) return undefined;
   let sumSeconds = 0;
   for (const entry of Object.values(slides)) {
-    if (entry.targetSeconds && entry.targetSeconds > 0) {
+    if (entry?.targetSeconds && Number.isFinite(entry.targetSeconds) && entry.targetSeconds > 0) {
       sumSeconds += entry.targetSeconds;
     }
   }

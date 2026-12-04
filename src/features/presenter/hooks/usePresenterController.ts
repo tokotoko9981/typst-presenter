@@ -278,6 +278,55 @@ export function usePresenterController() {
     setErrorMessage: ui.setErrorMessage,
   };
 
+  const onShortcutNavigate = useCallback(
+    (page: number) => dispatchCommand({ type: 'navigate', page }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutOpenStats = useCallback(
+    () => dispatchCommand({ type: 'openStatsModal' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutToggleCurtain = useCallback(
+    (mode: 'black' | 'white') => dispatchCommand({ type: 'toggleCurtain', mode }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutToggleFreeze = useCallback(
+    () => dispatchCommand({ type: 'toggleFreeze' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutToggleTool = useCallback(
+    (tool: PointerTool) => dispatchCommand({ type: 'toggleTool', tool }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutToggleZoomMode = useCallback(
+    () => dispatchCommand({ type: 'toggleZoomMode' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutResetZoom = useCallback(
+    () => dispatchCommand({ type: 'resetZoom' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutClearStageOverlay = useCallback(
+    () => dispatchCommand({ type: 'clearStageOverlay' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutClearInk = useCallback(
+    () => dispatchCommand({ type: 'clearInk' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutToggleInkVisibility = useCallback(
+    () => dispatchCommand({ type: 'toggleInkVisibility' }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutAdjustSpotlightRadius = useCallback(
+    (delta: number) => dispatchCommand({ type: 'adjustSpotlightRadius', delta }, 'shortcut'),
+    [dispatchCommand],
+  );
+  const onShortcutAdjustPenSize = useCallback(
+    (delta: number) => dispatchCommand({ type: 'adjustPenSize', delta }, 'shortcut'),
+    [dispatchCommand],
+  );
+
   // Focus-safe global keyboard shortcuts routed through PresenterCommandDispatcher
   usePresenterShortcuts({
     numPages: deck.meta?.numPages ?? null,
@@ -288,23 +337,22 @@ export function usePresenterController() {
     pointerTool: stage.pointerTool,
     zoomMode: stage.zoomMode,
     zoomScale: stage.zoomState.scale,
-    onNavigateToSlide: (page) => dispatchCommand({ type: 'navigate', page }, 'shortcut'),
+    onNavigateToSlide: onShortcutNavigate,
     onSaveNotesEditor: notes.saveNotesEditor,
     onSetActiveModal: ui.setActiveModal,
     onSetHelpInitialTab: ui.setHelpInitialTab,
-    onOpenStatsModal: () => dispatchCommand({ type: 'openStatsModal' }, 'shortcut'),
+    onOpenStatsModal: onShortcutOpenStats,
     onOpenNotesEditor: notes.openNotesEditor,
-    onToggleCurtain: (mode) => dispatchCommand({ type: 'toggleCurtain', mode }, 'shortcut'),
-    onToggleFreeze: () => dispatchCommand({ type: 'toggleFreeze' }, 'shortcut'),
-    onToggleTool: (tool) => dispatchCommand({ type: 'toggleTool', tool }, 'shortcut'),
-    onToggleZoomMode: () => dispatchCommand({ type: 'toggleZoomMode' }, 'shortcut'),
-    onResetZoom: () => dispatchCommand({ type: 'resetZoom' }, 'shortcut'),
-    onClearStageOverlay: () => dispatchCommand({ type: 'clearStageOverlay' }, 'shortcut'),
-    onClearInk: () => dispatchCommand({ type: 'clearInk' }, 'shortcut'),
-    onToggleInkVisibility: () => dispatchCommand({ type: 'toggleInkVisibility' }, 'shortcut'),
-    onAdjustSpotlightRadius: (delta) =>
-      dispatchCommand({ type: 'adjustSpotlightRadius', delta }, 'shortcut'),
-    onAdjustPenSize: (delta) => dispatchCommand({ type: 'adjustPenSize', delta }, 'shortcut'),
+    onToggleCurtain: onShortcutToggleCurtain,
+    onToggleFreeze: onShortcutToggleFreeze,
+    onToggleTool: onShortcutToggleTool,
+    onToggleZoomMode: onShortcutToggleZoomMode,
+    onResetZoom: onShortcutResetZoom,
+    onClearStageOverlay: onShortcutClearStageOverlay,
+    onClearInk: onShortcutClearInk,
+    onToggleInkVisibility: onShortcutToggleInkVisibility,
+    onAdjustSpotlightRadius: onShortcutAdjustSpotlightRadius,
+    onAdjustPenSize: onShortcutAdjustPenSize,
   });
 
   const handleToggleLaserColorMenu = useCallback(() => {

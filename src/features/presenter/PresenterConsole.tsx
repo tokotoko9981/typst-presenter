@@ -131,19 +131,18 @@ export function PresenterConsole() {
       {ui.readingTimeAnchor && deck.meta && (
         <ReadingTimePopover
           anchor={ui.readingTimeAnchor}
-          triggerRef={ui.readingTimeBtnRef}
+          anchorRef={ui.readingTimeBtnRef}
           preset={notes.readingSpeedPreset}
           currentEstimate={notes.currentReadingEstimate}
+          inheritedFromPage={notes.resolvedNote.inheritedFromPage}
           missingEstimate={notes.missingReadingEstimate}
           overwriteEstimate={notes.overwriteReadingEstimate}
-          t={t}
           onChangePreset={notes.handleChangeReadingSpeedPreset}
           onApplyCurrent={() => {
             if (notes.currentReadingEstimate.estimatedSeconds > 0) {
-              void notes.commitSlideTargetInput(
-                String(notes.currentReadingEstimate.estimatedSeconds),
-              );
-              ui.setReadingTimeAnchor(null);
+              void notes.handleApplyEstimatedTargets({
+                [notes.resolvedNote.ownerPage]: notes.currentReadingEstimate.estimatedSeconds,
+              });
             }
           }}
           onApplyMissing={() =>

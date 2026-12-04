@@ -1,0 +1,955 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent as ReactChangeEvent,
+  type Dispatch,
+  type DragEvent as ReactDragEvent,
+  type MutableRefObject,
+  type SetStateAction,
+} from 'react';
+import {
+  FileWatchService,
+  isFileSystemAccessSupported,
+  pickPdfFileHandle,
+  type WatchStatus,
+} from '../../../core/files/FileWatchService.ts';
+import type { TranslationDict } from '../../../core/i18n/translations.ts';
+import {
+  createEmptyNotesBundle,
+  mergeHotReloadNotesBundle,
+} from '../../../core/notes/NotesManager.ts';
+import { isSameLogicalSlide } from '../../../core/notes/logicalSlides.ts';
+import type { DeckNotesBundle } from '../../../core/notes/types.ts';
+import { PdfEngine } from '../../../core/pdf/PdfEngine.ts';
+import type { CropMode, LoadedDeckMeta } from '../../../core/pdf/types.ts';
+import { resolveSplitCropRegions } from '../../../core/pdf/viewportMath.ts';
+import { readLocalBinaryFile } from '../../../core/platform/DesktopBridge.ts';
+import type { LaunchFileRequest } from '../../../core/platform/types.ts';
+import {
+  clampNoteFontSize,
+  DEFAULT_PREFS,
+  storageService,
+} from '../../../core/storage/StorageService.ts';
+import type { PresenterPrefs, StoredDeckRecord } from '../../../core/storage/types.ts';
+import type { InkStroke, QrOverlayState, SyncMessage } from '../../../core/sync/types.ts';
+import {
+  mergeEmbeddedWithTypstQuery,
+  type TypstPdfpcQueryResult,
+} from '../../../core/typst/typstPdfpcParser.ts';
+import type { PresenterSnapshotState } from './useAudienceSync.ts';
+import { deriveDurationMinutesFromSlides } from './useSpeakerNotes.ts';
+import { useTypstLiveCompile } from './useTypstLiveCompile.ts';
+
+export interface DeckLoaderBridge {
+  t: TranslationDict;
+  frozen: boolean;
+  strokesByPage: Record<number, InkStroke[]>;
+  shareNotesByPageLabel: boolean;
+  notesBundleRef: MutableRefObject<DeckNotesBundle | null>;
+  postSync: (msg: SyncMessage) => void;
+  broadcastStateSnapshot: (override?: Partial<PresenterSnapshotState>) => void;
+  restoreTimerPrefs: (prefs: PresenterPrefs) => void;
+  restoreAnnotationPrefs: (prefs: PresenterPrefs) => void;
+  restoreNotesPrefs: (prefs: PresenterPrefs) => void;
+  restorePaneSplitRatio: (ratio: number | undefined) => void;
+  applyCountdownMinutes: (minutes: number) => void;
+  applyLastMinutesWarning: (minutes: number) => void;
+  resetTimer: () => void;
+  onNavigateSlideTimer: (
+    targetPage: number,
+    keepSlideTimer: boolean,
+    isDifferentPage: boolean,
+  ) => void;
+  recordRemotePageChange: (targetPage: number) => void;
+  resetRehearsalTracker: (page: number) => void;
+  resetZoomLocal: () => void;
+  handleResetZoom: () => void;
+  setStrokesByPage: Dispatch<SetStateAction<Record<number, InkStroke[]>>>;
+  setQrOverlay: Dispatch<SetStateAction<QrOverlayState>>;
+  setNotesBundle: Dispatch<SetStateAction<DeckNotesBundle | null>>;
+  setNoteFontSizePx: (px: number) => void;
+  setIsEditingNotes: (editing: boolean) => void;
+  applySidecarContent: (
+    text: string,
+    sidecarName: string,
+    targetDeckId: string,
+    targetFileName: string,
+    totalDeckPages?: number,
+  ) => Promise<DeckNotesBundle>;
+  handleSidecarFile: (file: File) => Promise<void>;
+  setExportMenuOpen: (open: boolean) => void;
+  closeAllModals: () => void;
+  setInfoMessage: (msg: string | null) => void;
+  setErrorMessage: (msg: string | null) => void;
+}
+
+export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | null>) {
+  const engineRef = useRef<PdfEngine | null>(null);
+  const fileWatchRef = useRef<FileWatchService | null>(null);
+  const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  if (!engineRef.current) {
+    engineRef.current = new PdfEngine();
+  }
+  if (!fileWatchRef.current) {
+    fileWatchRef.current = new FileWatchService();
+  }
+
+  const [meta, setMeta] = useState<LoadedDeckMeta | null>(null);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [jumpInputText, setJumpInputText] = useState<string>('1');
+  const [cropMode, setCropMode] = useState<CropMode>('full');
+  const [swapSplitHalves, setSwapSplitHalves] = useState<boolean>(false);
+  const [splitBannerDismissed, setSplitBannerDismissed] = useState<boolean>(false);
+  const [recentDecks, setRecentDecks] = useState<StoredDeckRecord[]>([]);
+  const [fsAccessSupported] = useState<boolean>(() => isFileSystemAccessSupported());
+  const [pdfWatchStatus, setPdfWatchStatus] = useState<WatchStatus>(() =>
+    fileWatchRef.current!.getPdfStatus(),
+  );
+
+  const metaRef = useRef<LoadedDeckMeta | null>(meta);
+  metaRef.current = meta;
+  const currentPageRef = useRef<number>(currentPage);
+  currentPageRef.current = currentPage;
+  const cropModeRef = useRef<CropMode>(cropMode);
+  cropModeRef.current = cropMode;
+  const swapSplitHalvesRef = useRef<boolean>(swapSplitHalves);
+  swapSplitHalvesRef.current = swapSplitHalves;
+  const splitBannerDismissedRef = useRef<boolean>(splitBannerDismissed);
+  splitBannerDismissedRef.current = splitBannerDismissed;
+
+  const typstCompiledHandlerRef = useRef<
+    ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
+  >(null);
+
+  const typstLive = useTypstLiveCompile({
+    onCompiledPdf: async (bytes, fileName, queryResult) => {
+      if (typstCompiledHandlerRef.current) {
+        await typstCompiledHandlerRef.current(bytes, fileName, queryResult);
+      }
+    },
+  });
+
+  const refreshRecentDecks = useCallback(async () => {
+    const list = await storageService.listDecks();
+    setRecentDecks(list);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      fileWatchRef.current?.stopAll();
+    };
+  }, []);
+
+  // Restore preferences & most recent deck from IndexedDB on initial mount
+  useEffect(() => {
+    let mounted = true;
+    void (async () => {
+      const deps = bridgeRef.current;
+      if (!deps) return;
+      const prefs = await storageService.getPrefs();
+      if (!mounted) return;
+      deps.restoreNotesPrefs(prefs);
+      deps.restoreTimerPrefs(prefs);
+      deps.restoreAnnotationPrefs(prefs);
+      deps.restorePaneSplitRatio(prefs.paneSplitRatio);
+
+      const decks = await storageService.listDecks();
+      if (!mounted) return;
+      setRecentDecks(decks);
+
+      const recent = prefs.activeDeckId
+        ? (await storageService.getDeck(prefs.activeDeckId)) ??
+          (await storageService.getMostRecentDeck())
+        : null;
+      if (!mounted || !recent || !recent.bytes || recent.bytes.byteLength === 0) return;
+
+      try {
+        const loadedMeta = await engineRef.current!.loadDeck(recent.bytes, recent.fileName);
+        if (!mounted) return;
+        const latestDeps = bridgeRef.current;
+        if (!latestDeps) return;
+        const restoredPage = Math.max(
+          1,
+          Math.min(loadedMeta.numPages, recent.currentPage ?? 1),
+        );
+        const restoredCrop = recent.cropMode ?? 'full';
+        const restoredSwap = Boolean(recent.swapSplitHalves);
+
+        setMeta(loadedMeta);
+        setCurrentPage(restoredPage);
+        setJumpInputText(String(restoredPage));
+        setCropMode(restoredCrop);
+        setSwapSplitHalves(restoredSwap);
+        setSplitBannerDismissed(Boolean(recent.splitBannerDismissed));
+        latestDeps.resetRehearsalTracker(restoredPage);
+
+        const savedNotes = await storageService.getNotes(loadedMeta.deckId);
+        let activeNotes = savedNotes;
+        if (!activeNotes) {
+          activeNotes = createEmptyNotesBundle(
+            loadedMeta.deckId,
+            loadedMeta.fileName,
+            loadedMeta.extractedNotes,
+            loadedMeta.extractedPdfpcConfig,
+            loadedMeta.extractedSlideTargets,
+          );
+          await storageService.saveNotes(activeNotes);
+        }
+        latestDeps.setNotesBundle(activeNotes);
+        if (activeNotes.qrUrl) {
+          latestDeps.setQrOverlay({
+            visible: false,
+            url: activeNotes.qrUrl,
+            label: activeNotes.qrLabel ?? '',
+          });
+        }
+
+        const derivedMin = deriveDurationMinutesFromSlides(activeNotes.slides);
+        if (
+          prefs.countdownMinutes === DEFAULT_PREFS.countdownMinutes &&
+          derivedMin !== undefined &&
+          activeNotes.globalTargetSeconds === DEFAULT_PREFS.countdownMinutes * 60
+        ) {
+          latestDeps.applyCountdownMinutes(derivedMin);
+          const updatedBundle = { ...activeNotes, globalTargetSeconds: derivedMin * 60 };
+          latestDeps.setNotesBundle(updatedBundle);
+          await storageService.saveNotes(updatedBundle);
+        } else if (
+          prefs.countdownMinutes === DEFAULT_PREFS.countdownMinutes &&
+          activeNotes.globalTargetSeconds > 0 &&
+          activeNotes.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
+        ) {
+          const bundleMin = Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60));
+          latestDeps.applyCountdownMinutes(bundleMin);
+        }
+      } catch {
+        // Ignore corrupt cached deck on startup
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [bridgeRef]);
+
+  const navigateToSlide = useCallback(
+    (targetPage: number) => {
+      const currentMeta = metaRef.current;
+      const deps = bridgeRef.current;
+      if (!currentMeta || !deps) return;
+      const clamped = Math.max(1, Math.min(currentMeta.numPages, Math.trunc(targetPage)));
+      if (!Number.isFinite(clamped)) return;
+
+      const prevPage = currentPageRef.current;
+      const keepSlideTimer = isSameLogicalSlide(
+        prevPage,
+        clamped,
+        currentMeta.pageLabels,
+        currentMeta.numPages,
+        deps.shareNotesByPageLabel,
+      );
+      deps.onNavigateSlideTimer(clamped, keepSlideTimer, clamped !== prevPage);
+
+      setCurrentPage(clamped);
+      setJumpInputText(String(clamped));
+
+      void storageService.updateDeckState(currentMeta.deckId, { currentPage: clamped });
+
+      if (!deps.frozen) {
+        deps.postSync({
+          type: 'NAVIGATE',
+          page: clamped,
+          strokesForPage: deps.strokesByPage[clamped] ?? [],
+        });
+        deps.handleResetZoom();
+      } else {
+        deps.resetZoomLocal();
+      }
+    },
+    [bridgeRef],
+  );
+
+  const navigateRemoteDelta = useCallback(
+    (delta: number) => {
+      const currentMeta = metaRef.current;
+      const deps = bridgeRef.current;
+      if (!currentMeta || !deps) return;
+      const prevPage = currentPageRef.current;
+      const target = Math.max(1, Math.min(currentMeta.numPages, prevPage + delta));
+      if (target !== prevPage) {
+        deps.recordRemotePageChange(target);
+        setCurrentPage(target);
+        setJumpInputText(String(target));
+        deps.handleResetZoom();
+      }
+    },
+    [bridgeRef],
+  );
+
+  const navigateRemoteEdge = useCallback(
+    (edge: 'first' | 'last') => {
+      const currentMeta = metaRef.current;
+      const deps = bridgeRef.current;
+      if (!currentMeta || !deps) return;
+      const target = edge === 'first' ? 1 : currentMeta.numPages;
+      if (target !== currentPageRef.current) {
+        deps.recordRemotePageChange(target);
+        setCurrentPage(target);
+        setJumpInputText(String(target));
+        deps.handleResetZoom();
+      }
+    },
+    [bridgeRef],
+  );
+
+  const commitSlideJump = useCallback(
+    (raw: string) => {
+      const currentMeta = metaRef.current;
+      if (!currentMeta) return;
+      const parsed = Number.parseInt(raw, 10);
+      if (Number.isInteger(parsed) && parsed >= 1 && parsed <= currentMeta.numPages) {
+        navigateToSlide(parsed);
+      } else {
+        setJumpInputText(String(currentPageRef.current));
+      }
+    },
+    [navigateToSlide],
+  );
+
+  const ingestPdfBytes = useCallback(
+    async (
+      bytes: ArrayBuffer,
+      fileName: string,
+      pairedSidecar?: { text: string; name: string },
+      extraTypstQuery?: TypstPdfpcQueryResult | null,
+    ): Promise<void> => {
+      const deps = bridgeRef.current;
+      if (!deps) return;
+      deps.setErrorMessage(null);
+      deps.setInfoMessage(null);
+
+      if (!bytes || bytes.byteLength === 0) {
+        deps.setErrorMessage(deps.t.msgEmptyPdf);
+        return;
+      }
+
+      try {
+        const clonedForStorage = bytes.slice(0);
+        const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
+        const mergedEmbedded = mergeEmbeddedWithTypstQuery(
+          rawMeta.extractedNotes,
+          rawMeta.extractedSlideTargets,
+          rawMeta.extractedPdfpcConfig,
+          extraTypstQuery,
+        );
+        const loadedMeta: LoadedDeckMeta = {
+          ...rawMeta,
+          extractedNotes: mergedEmbedded.notes,
+          ...(mergedEmbedded.targets ? { extractedSlideTargets: mergedEmbedded.targets } : {}),
+          ...(mergedEmbedded.pdfpcConfig
+            ? { extractedPdfpcConfig: mergedEmbedded.pdfpcConfig }
+            : {}),
+        };
+
+        deps.notesBundleRef.current = null;
+        deps.setNotesBundle(null);
+        setMeta(loadedMeta);
+        setCurrentPage(1);
+        setJumpInputText('1');
+        setCropMode('full');
+        setSwapSplitHalves(false);
+        setSplitBannerDismissed(false);
+        deps.setStrokesByPage({});
+        deps.setIsEditingNotes(false);
+        deps.resetZoomLocal();
+        deps.resetRehearsalTracker(1);
+
+        await storageService.saveDeck({
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+          bytes: clonedForStorage,
+          lastOpenedAt: Date.now(),
+          currentPage: 1,
+          cropMode: 'full',
+          swapSplitHalves: false,
+          splitBannerDismissed: false,
+        });
+        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        await refreshRecentDecks();
+
+        let bundle = await storageService.getNotes(loadedMeta.deckId);
+        let applyDefaultMetadata = !pairedSidecar;
+
+        if (pairedSidecar) {
+          try {
+            bundle = await deps.applySidecarContent(
+              pairedSidecar.text,
+              pairedSidecar.name,
+              loadedMeta.deckId,
+              loadedMeta.fileName,
+              loadedMeta.numPages,
+            );
+          } catch (sidecarErr) {
+            applyDefaultMetadata = true;
+            deps.setErrorMessage(
+              `Error: PDF loaded, but failed to parse sidecar "${pairedSidecar.name}" (${
+                sidecarErr instanceof Error ? sidecarErr.message : String(sidecarErr)
+              }).`,
+            );
+          }
+        }
+
+        if (applyDefaultMetadata) {
+          if (!bundle) {
+            bundle = createEmptyNotesBundle(
+              loadedMeta.deckId,
+              loadedMeta.fileName,
+              loadedMeta.extractedNotes,
+              loadedMeta.extractedPdfpcConfig,
+              loadedMeta.extractedSlideTargets,
+            );
+            await storageService.saveNotes(bundle);
+          }
+
+          const derivedFromSlides = deriveDurationMinutesFromSlides(bundle.slides);
+          const embeddedOrDerivedDuration =
+            loadedMeta.extractedPdfpcConfig?.durationMinutes ??
+            (bundle.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
+              ? Math.max(1, Math.round(bundle.globalTargetSeconds / 60))
+              : derivedFromSlides);
+
+          if (embeddedOrDerivedDuration !== undefined) {
+            deps.applyCountdownMinutes(embeddedOrDerivedDuration);
+            await storageService.savePrefs({
+              countdownMinutes: embeddedOrDerivedDuration,
+            });
+            if (bundle.globalTargetSeconds !== embeddedOrDerivedDuration * 60) {
+              bundle = { ...bundle, globalTargetSeconds: embeddedOrDerivedDuration * 60 };
+              await storageService.saveNotes(bundle);
+            }
+          }
+          if (loadedMeta.extractedPdfpcConfig?.lastMinutes !== undefined) {
+            deps.applyLastMinutesWarning(loadedMeta.extractedPdfpcConfig.lastMinutes);
+          }
+          if (loadedMeta.extractedPdfpcConfig?.noteFontSize) {
+            const clampedFont = clampNoteFontSize(loadedMeta.extractedPdfpcConfig.noteFontSize);
+            deps.setNoteFontSizePx(clampedFont);
+          }
+          deps.setNotesBundle(bundle);
+          if (bundle.qrUrl) {
+            deps.setQrOverlay({
+              visible: false,
+              url: bundle.qrUrl,
+              label: bundle.qrLabel ?? '',
+            });
+          }
+        }
+
+        deps.postSync({
+          type: 'DECK_READY',
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+        });
+      } catch (err) {
+        deps.setErrorMessage(
+          `Error: Failed to load invalid or corrupt PDF "${fileName}" (${
+            err instanceof Error ? err.message : String(err)
+          }).`,
+        );
+      }
+    },
+    [bridgeRef, refreshRecentDecks],
+  );
+
+  const hotReloadPdfBytes = useCallback(
+    async (
+      bytes: ArrayBuffer,
+      fileName: string,
+      extraTypstQuery?: TypstPdfpcQueryResult | null,
+    ): Promise<void> => {
+      const deps = bridgeRef.current;
+      if (!deps) return;
+      deps.setErrorMessage(null);
+      if (!bytes || bytes.byteLength === 0) {
+        return;
+      }
+      try {
+        const clonedForStorage = bytes.slice(0);
+        const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
+        const mergedEmbedded = mergeEmbeddedWithTypstQuery(
+          rawMeta.extractedNotes,
+          rawMeta.extractedSlideTargets,
+          rawMeta.extractedPdfpcConfig,
+          extraTypstQuery,
+        );
+        const loadedMeta: LoadedDeckMeta = {
+          ...rawMeta,
+          extractedNotes: mergedEmbedded.notes,
+          ...(mergedEmbedded.targets ? { extractedSlideTargets: mergedEmbedded.targets } : {}),
+          ...(mergedEmbedded.pdfpcConfig
+            ? { extractedPdfpcConfig: mergedEmbedded.pdfpcConfig }
+            : {}),
+        };
+        const latestDeps = bridgeRef.current ?? deps;
+        const hadMeta = metaRef.current !== null;
+        const clampedPage = Math.max(
+          1,
+          Math.min(loadedMeta.numPages, hadMeta ? currentPageRef.current : 1),
+        );
+        const keptCropMode: CropMode = hadMeta ? cropModeRef.current : 'full';
+        const keptSwap = hadMeta ? swapSplitHalvesRef.current : false;
+        const keptSplitDismissed = hadMeta ? splitBannerDismissedRef.current : false;
+
+        const nextStrokesByPage: Record<number, InkStroke[]> = {};
+        for (const [pageKey, list] of Object.entries(latestDeps.strokesByPage)) {
+          const p = Number.parseInt(pageKey, 10);
+          if (Number.isInteger(p) && p >= 1 && p <= loadedMeta.numPages && list.length > 0) {
+            nextStrokesByPage[p] = list;
+          }
+        }
+
+        const prevBundle =
+          latestDeps.notesBundleRef.current ?? (await storageService.getNotes(loadedMeta.deckId));
+        const updatedNotes = mergeHotReloadNotesBundle(prevBundle, {
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          numPages: loadedMeta.numPages,
+          extractedNotes: loadedMeta.extractedNotes,
+          extractedTargets: loadedMeta.extractedSlideTargets,
+          extractedPdfpcConfig: loadedMeta.extractedPdfpcConfig,
+        });
+        await storageService.saveNotes(updatedNotes);
+
+        if (updatedNotes.qrUrl) {
+          latestDeps.setQrOverlay((prev) => ({
+            visible: prev.visible,
+            url: updatedNotes.qrUrl!,
+            label: updatedNotes.qrLabel ?? prev.label ?? '',
+          }));
+        }
+
+        await storageService.saveDeck({
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+          bytes: clonedForStorage,
+          lastOpenedAt: Date.now(),
+          currentPage: clampedPage,
+          cropMode: keptCropMode,
+          swapSplitHalves: keptSwap,
+          splitBannerDismissed: keptSplitDismissed,
+        });
+        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        await refreshRecentDecks();
+
+        setMeta(loadedMeta);
+        setCurrentPage(clampedPage);
+        setJumpInputText(String(clampedPage));
+        setCropMode(keptCropMode);
+        setSwapSplitHalves(keptSwap);
+        setSplitBannerDismissed(keptSplitDismissed);
+        latestDeps.setStrokesByPage(nextStrokesByPage);
+        latestDeps.setNotesBundle(updatedNotes);
+
+        latestDeps.postSync({
+          type: 'DECK_READY',
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+        });
+        latestDeps.broadcastStateSnapshot({
+          meta: loadedMeta,
+          currentPage: clampedPage,
+          cropMode: keptCropMode,
+          swapSplitHalves: keptSwap,
+          strokesByPage: nextStrokesByPage,
+        });
+      } catch (err) {
+        deps.setErrorMessage(
+          `Error: Failed to reload PDF "${fileName}" (${
+            err instanceof Error ? err.message : String(err)
+          }).`,
+        );
+      }
+    },
+    [bridgeRef, refreshRecentDecks],
+  );
+
+  typstCompiledHandlerRef.current = async (bytes, fileName, queryResult) => {
+    if (!metaRef.current) {
+      await ingestPdfBytes(bytes, fileName, undefined, queryResult);
+    } else {
+      await hotReloadPdfBytes(bytes, fileName, queryResult);
+    }
+  };
+
+  const handleLaunchFileRequest = useCallback(
+    async (req: LaunchFileRequest) => {
+      if (req.kind === 'typ') {
+        await typstLive.startWatchPath(req.path);
+      } else if (req.kind === 'pdf') {
+        try {
+          const bytes = await readLocalBinaryFile(req.path);
+          const fileName = req.path.split(/[\\/]/).pop() || 'deck.pdf';
+          await ingestPdfBytes(bytes, fileName);
+        } catch (err) {
+          bridgeRef.current?.setErrorMessage(
+            `Error: Failed to open launch PDF "${req.path}" (${
+              err instanceof Error ? err.message : String(err)
+            }).`,
+          );
+        }
+      }
+    },
+    [bridgeRef, ingestPdfBytes, typstLive],
+  );
+
+  const handleToggleWatchPdf = useCallback(async () => {
+    const watcher = fileWatchRef.current;
+    const deps = bridgeRef.current;
+    if (!watcher || !deps) return;
+
+    if (watcher.getPdfStatus().active) {
+      watcher.stopPdfWatch();
+      setPdfWatchStatus(watcher.getPdfStatus());
+      deps.setInfoMessage(deps.t.msgWatchStopped);
+      return;
+    }
+
+    deps.setErrorMessage(null);
+    try {
+      const handle = await pickPdfFileHandle();
+      if (!handle) {
+        return;
+      }
+      let isFirstCallback = true;
+      await watcher.watchPdf(
+        handle,
+        async (bytes, fileName) => {
+          const latestDeps = bridgeRef.current ?? deps;
+          const wasFirst = isFirstCallback;
+          isFirstCallback = false;
+          if (wasFirst && !metaRef.current) {
+            await ingestPdfBytes(bytes, fileName);
+            latestDeps.setInfoMessage(`${latestDeps.t.msgWatchingPdf} ${fileName}`);
+            return;
+          }
+          await hotReloadPdfBytes(bytes, fileName);
+          latestDeps.setInfoMessage(
+            wasFirst
+              ? `${latestDeps.t.msgWatchingPdf} ${fileName}`
+              : `${latestDeps.t.msgAutoReloadedPdf} ${fileName}`,
+          );
+        },
+        (status) => {
+          setPdfWatchStatus(status);
+          if (status.error) {
+            const latestDeps = bridgeRef.current ?? deps;
+            latestDeps.setErrorMessage(`${latestDeps.t.msgWatchFailed} (${status.error}).`);
+          }
+        },
+      );
+    } catch (err) {
+      deps.setErrorMessage(
+        `${deps.t.msgWatchStartFailed} (${err instanceof Error ? err.message : String(err)}).`,
+      );
+    }
+  }, [bridgeRef, ingestPdfBytes, hotReloadPdfBytes]);
+
+  const handleOpenRecentDeck = useCallback(
+    async (deckId: string) => {
+      const deps = bridgeRef.current;
+      if (!deps) return;
+      deps.setErrorMessage(null);
+      deps.setInfoMessage(null);
+      const record = await storageService.getDeck(deckId);
+      if (!record || !record.bytes || record.bytes.byteLength === 0) {
+        deps.setErrorMessage(deps.t.msgStoredDeckMissing);
+        await refreshRecentDecks();
+        return;
+      }
+
+      try {
+        const clonedForStorage = record.bytes.slice(0);
+        const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
+        const restoredPage = Math.max(
+          1,
+          Math.min(loadedMeta.numPages, record.currentPage ?? 1),
+        );
+        const restoredCrop = record.cropMode ?? 'full';
+        const restoredSwap = Boolean(record.swapSplitHalves);
+        const restoredDismissed = Boolean(record.splitBannerDismissed);
+
+        setMeta(loadedMeta);
+        setCurrentPage(restoredPage);
+        setJumpInputText(String(restoredPage));
+        setCropMode(restoredCrop);
+        setSwapSplitHalves(restoredSwap);
+        setSplitBannerDismissed(restoredDismissed);
+        deps.setStrokesByPage({});
+        deps.setIsEditingNotes(false);
+        deps.resetRehearsalTracker(restoredPage);
+
+        await storageService.saveDeck({
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+          bytes: clonedForStorage,
+          lastOpenedAt: Date.now(),
+          currentPage: restoredPage,
+          cropMode: restoredCrop,
+          swapSplitHalves: restoredSwap,
+          splitBannerDismissed: restoredDismissed,
+        });
+        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        await refreshRecentDecks();
+
+        const savedNotes = await storageService.getNotes(loadedMeta.deckId);
+        let activeNotes = savedNotes;
+        if (!activeNotes) {
+          activeNotes = createEmptyNotesBundle(
+            loadedMeta.deckId,
+            loadedMeta.fileName,
+            loadedMeta.extractedNotes,
+            loadedMeta.extractedPdfpcConfig,
+            loadedMeta.extractedSlideTargets,
+          );
+          await storageService.saveNotes(activeNotes);
+        }
+        deps.setNotesBundle(activeNotes);
+        if (activeNotes.qrUrl) {
+          deps.setQrOverlay({
+            visible: false,
+            url: activeNotes.qrUrl,
+            label: activeNotes.qrLabel ?? '',
+          });
+        }
+
+        const derivedMin = deriveDurationMinutesFromSlides(activeNotes.slides);
+        const targetMin =
+          activeNotes.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
+            ? Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60))
+            : derivedMin;
+        if (targetMin !== undefined) {
+          deps.applyCountdownMinutes(targetMin);
+          await storageService.savePrefs({ countdownMinutes: targetMin });
+          if (activeNotes.globalTargetSeconds !== targetMin * 60) {
+            const updatedBundle = { ...activeNotes, globalTargetSeconds: targetMin * 60 };
+            deps.setNotesBundle(updatedBundle);
+            await storageService.saveNotes(updatedBundle);
+          }
+        }
+
+        deps.postSync({
+          type: 'DECK_READY',
+          deckId: loadedMeta.deckId,
+          fileName: loadedMeta.fileName,
+          byteLength: loadedMeta.byteLength,
+        });
+      } catch (err) {
+        deps.setErrorMessage(
+          `Error: Failed to restore recent deck "${record.fileName}" (${
+            err instanceof Error ? err.message : String(err)
+          }).`,
+        );
+      }
+    },
+    [bridgeRef, refreshRecentDecks],
+  );
+
+  const handleDeleteRecentDeck = useCallback(
+    async (deckId: string) => {
+      await storageService.deleteDeck(deckId);
+      await refreshRecentDecks();
+    },
+    [refreshRecentDecks],
+  );
+
+  const handleCloseDeck = useCallback(async () => {
+    const deps = bridgeRef.current;
+    fileWatchRef.current?.stopPdfWatch();
+    if (fileWatchRef.current) {
+      setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
+    }
+    deps?.resetTimer();
+    setMeta(null);
+    deps?.setNotesBundle(null);
+    deps?.setIsEditingNotes(false);
+    deps?.setExportMenuOpen(false);
+    deps?.closeAllModals();
+    deps?.setInfoMessage(null);
+    deps?.setErrorMessage(null);
+    await storageService.savePrefs({ activeDeckId: null });
+    await refreshRecentDecks();
+  }, [bridgeRef, refreshRecentDecks]);
+
+  const handleLoadSampleDeck = useCallback(async () => {
+    const deps = bridgeRef.current;
+    if (!deps) return;
+    deps.setErrorMessage(null);
+    try {
+      const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+        ? import.meta.env.BASE_URL
+        : `${import.meta.env.BASE_URL}/`;
+      const [pdfRes, notesRes] = await Promise.all([
+        fetch(`${baseUrl}sample-deck.pdf`),
+        fetch(`${baseUrl}sample-notes.md`).catch(() => null),
+      ]);
+      if (!pdfRes.ok) {
+        throw new Error(`HTTP ${pdfRes.status}`);
+      }
+      const pdfBytes = await pdfRes.arrayBuffer();
+      const mdText = notesRes && notesRes.ok ? await notesRes.text() : undefined;
+      await ingestPdfBytes(
+        pdfBytes,
+        'sample-deck.pdf',
+        mdText ? { text: mdText, name: 'sample-notes.md' } : undefined,
+      );
+    } catch (err) {
+      deps.setErrorMessage(
+        `${deps.t.msgSampleLoadFailed} (${err instanceof Error ? err.message : String(err)}).`,
+      );
+    }
+  }, [bridgeRef, ingestPdfBytes]);
+
+  const handlePdfFileChange = useCallback(
+    async (e: ReactChangeEvent<HTMLInputElement>) => {
+      const deps = bridgeRef.current;
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      if (file.size === 0) {
+        deps?.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${file.name}" (0 bytes).`);
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      await ingestPdfBytes(buf, file.name);
+    },
+    [bridgeRef, ingestPdfBytes],
+  );
+
+  const handleDrop = useCallback(
+    async (e: ReactDragEvent<HTMLElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const deps = bridgeRef.current;
+      if (!deps) return;
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length === 0) return;
+
+      const pdfFile = files.find(
+        (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf',
+      );
+      const sidecarFile = files.find((f) =>
+        /\.(md|markdown|json|pdfpc)$/i.test(f.name.toLowerCase()),
+      );
+
+      if (pdfFile) {
+        if (pdfFile.size === 0) {
+          deps.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes).`);
+          return;
+        }
+        const buf = await pdfFile.arrayBuffer();
+        const sidecarText = sidecarFile ? await sidecarFile.text() : undefined;
+        await ingestPdfBytes(
+          buf,
+          pdfFile.name,
+          sidecarFile && sidecarText !== undefined
+            ? { text: sidecarText, name: sidecarFile.name }
+            : undefined,
+        );
+      } else if (sidecarFile && metaRef.current) {
+        await deps.handleSidecarFile(sidecarFile);
+      } else if (sidecarFile && !metaRef.current) {
+        deps.setInfoMessage(null);
+        deps.setErrorMessage(deps.t.msgNotesNeedPdfFirst);
+      } else {
+        deps.setInfoMessage(null);
+        deps.setErrorMessage(deps.t.msgUnsupportedDrop);
+      }
+    },
+    [bridgeRef, ingestPdfBytes],
+  );
+
+  const handleSelectCropMode = useCallback(
+    (nextMode: CropMode) => {
+      setCropMode(nextMode);
+      if (metaRef.current) {
+        void storageService.updateDeckState(metaRef.current.deckId, { cropMode: nextMode });
+      }
+      bridgeRef.current?.postSync({
+        type: 'CROP_MODE',
+        cropMode: nextMode,
+        swapSplitHalves: swapSplitHalvesRef.current,
+      });
+    },
+    [bridgeRef],
+  );
+
+  const handleToggleSwapSplit = useCallback(() => {
+    if (cropModeRef.current === 'full') return;
+    const nextSwap = !swapSplitHalvesRef.current;
+    setSwapSplitHalves(nextSwap);
+    if (metaRef.current) {
+      void storageService.updateDeckState(metaRef.current.deckId, { swapSplitHalves: nextSwap });
+    }
+    bridgeRef.current?.postSync({
+      type: 'CROP_MODE',
+      cropMode: cropModeRef.current,
+      swapSplitHalves: nextSwap,
+    });
+  }, [bridgeRef]);
+
+  const handleDismissSplitSuggestion = useCallback(() => {
+    setSplitBannerDismissed(true);
+    if (metaRef.current) {
+      void storageService.updateDeckState(metaRef.current.deckId, {
+        splitBannerDismissed: true,
+      });
+    }
+  }, []);
+
+  const { slideRegion } = resolveSplitCropRegions(cropMode, swapSplitHalves);
+  const showSplitSuggestionBanner =
+    Boolean(meta) &&
+    meta!.suggestedCropMode === 'split-horizontal' &&
+    cropMode === 'full' &&
+    !splitBannerDismissed;
+
+  return {
+    engine: engineRef.current,
+    pdfFileInputRef,
+    meta,
+    currentPage,
+    jumpInputText,
+    setJumpInputText,
+    cropMode,
+    swapSplitHalves,
+    recentDecks,
+    fsAccessSupported,
+    pdfWatchStatus,
+    typstLive,
+    slideRegion,
+    showSplitSuggestionBanner,
+    navigateToSlide,
+    navigateRemoteDelta,
+    navigateRemoteEdge,
+    commitSlideJump,
+    handleLaunchFileRequest,
+    handleToggleWatchPdf,
+    handleOpenRecentDeck,
+    handleDeleteRecentDeck,
+    handleCloseDeck,
+    handleLoadSampleDeck,
+    handlePdfFileChange,
+    handleDrop,
+    handleSelectCropMode,
+    handleToggleSwapSplit,
+    handleDismissSplitSuggestion,
+  };
+}

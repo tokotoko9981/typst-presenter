@@ -1,1801 +1,38 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FileWatchService,
-  isFileSystemAccessSupported,
-  pickNotesFileHandle,
-  pickPdfFileHandle,
-} from '../../core/files/FileWatchService.ts';
-import type { WatchStatus } from '../../core/files/FileWatchService.ts';
-import {
-  detectNotesSourceFormat,
-  evaluateDirectOverwrite,
-  overwriteLinkedMarkdown,
-  type LinkedNotesSource,
-} from '../../core/files/NotesFileSaver.ts';
-import { useI18n } from '../../core/i18n/I18nContext.tsx';
-import { useTheme } from '../../core/theme/ThemeContext.tsx';
-import {
-  createEmptyNotesBundle,
-  exportNotesToJson,
-  exportNotesToMarkdown,
-  exportNotesToPdfpc,
-  mergeHotReloadNotesBundle,
-  parseSidecarFileContent,
-} from '../../core/notes/NotesManager.ts';
-import {
-  hasRepeatedPageLabels,
-  isSameLogicalSlide,
-  resolveNoteForPage,
-} from '../../core/notes/logicalSlides.ts';
-import {
-  DEFAULT_READING_SPEED_PRESET,
-  estimateDeckTargetSeconds,
-  estimateReadingSeconds,
-  normalizeReadingSpeedPreset,
-  type ReadingSpeedPreset,
-} from '../../core/notes/readingTime.ts';
-import {
-  MAX_PANE_SPLIT_RATIO,
-  MIN_PANE_SPLIT_RATIO,
-} from '../../core/layout/paneSplit.ts';
-import type { DeckNotesBundle } from '../../core/notes/types.ts';
-import { PdfEngine } from '../../core/pdf/PdfEngine.ts';
-import type { CropMode, LoadedDeckMeta } from '../../core/pdf/types.ts';
-import { resolveSplitCropRegions } from '../../core/pdf/viewportMath.ts';
-import {
-  pickNotesFilePath,
-  readLocalBinaryFile,
-  readLocalTextFile,
-  writeLocalTextFile,
-} from '../../core/platform/DesktopBridge.ts';
-import {
-  mergeEmbeddedWithTypstQuery,
-  type TypstPdfpcQueryResult,
-} from '../../core/typst/typstPdfpcParser.ts';
-import type { LaunchFileRequest } from '../../core/platform/types.ts';
-import {
-  clampNoteFontSize,
-  DEFAULT_PREFS,
-  storageService,
-} from '../../core/storage/StorageService.ts';
-import type { StoredDeckRecord } from '../../core/storage/types.ts';
-import { SyncBridge } from '../../core/sync/SyncBridge.ts';
-import type { InkStroke, SyncMessage } from '../../core/sync/types.ts';
-import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
-
+import type { CSSProperties } from 'react';
+import { MAX_PANE_SPLIT_RATIO, MIN_PANE_SPLIT_RATIO } from '../../core/layout/paneSplit.ts';
 import { LaserColorPopover } from './components/LaserColorPopover.tsx';
 import { MasterBar } from './components/MasterBar.tsx';
 import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
 import { PresenterModals } from './components/PresenterModals.tsx';
 import { PresenterNotifications } from './components/PresenterNotifications.tsx';
+import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 import { SpeakerNotesPanel } from './components/SpeakerNotesPanel.tsx';
 import { StagePane } from './components/StagePane.tsx';
 import { StandbyView } from './components/StandbyView.tsx';
 import { TimerPacingPanel } from './components/TimerPacingPanel.tsx';
-import { useDesktopPlatform } from './hooks/useDesktopPlatform.ts';
-import { usePaneSplit } from './hooks/usePaneSplit.ts';
-import { usePresenterShortcuts } from './hooks/usePresenterShortcuts.ts';
-import { usePresenterUiShell } from './hooks/usePresenterUiShell.ts';
-import { useStageAnnotations } from './hooks/useStageAnnotations.ts';
-import { useTimerAndRehearsal } from './hooks/useTimerAndRehearsal.ts';
-import { useTypstLiveCompile } from './hooks/useTypstLiveCompile.ts';
-
-function getOrCreateSessionId(): string {
-  try {
-    const existing = sessionStorage.getItem('typst-presenter-session-id');
-    if (existing && existing.trim().length > 0) {
-      return existing.trim();
-    }
-    const created = `sess-${Math.random().toString(36).slice(2, 10)}`;
-    sessionStorage.setItem('typst-presenter-session-id', created);
-    return created;
-  } catch {
-    return 'default';
-  }
-}
-
-function triggerTextDownload(filename: string, content: string, mimeType: string): void {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
-
-function deriveDurationMinutesFromSlides(
-  slides: Record<number, { targetSeconds?: number }> | undefined,
-): number | undefined {
-  if (!slides) return undefined;
-  let totalSec = 0;
-  for (const entry of Object.values(slides)) {
-    if (entry?.targetSeconds && Number.isFinite(entry.targetSeconds) && entry.targetSeconds > 0) {
-      totalSec += entry.targetSeconds;
-    }
-  }
-  return totalSec > 0 ? Math.max(1, Math.round(totalSec / 60)) : undefined;
-}
+import { usePresenterController } from './hooks/usePresenterController.ts';
 
 export function PresenterConsole() {
-  const { locale, toggleLocale, t } = useI18n();
-  const { theme, toggleTheme } = useTheme();
-  const [sessionId] = useState<string>(() => getOrCreateSessionId());
-  const engineRef = useRef<PdfEngine | null>(null);
-  const syncBridgeRef = useRef<SyncBridge | null>(null);
-  const fileWatchRef = useRef<FileWatchService | null>(null);
-  const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
-  const sidecarFileInputRef = useRef<HTMLInputElement | null>(null);
   const {
-    exportMenuRef,
-    masterMenuRef,
-    openFileMenuRef,
-    timerSettingsRef,
-    laserMenuBtnRef,
-    laserPopoverRef,
-    readingTimeBtnRef,
-    activeModal,
-    setActiveModal,
-    helpInitialTab,
-    setHelpInitialTab,
-    exportMenuOpen,
-    setExportMenuOpen,
-    masterMenuOpen,
-    setMasterMenuOpen,
-    openFileMenuOpen,
-    setOpenFileMenuOpen,
-    timerSettingsOpen,
-    setTimerSettingsOpen,
-    laserMenuAnchor,
-    setLaserMenuAnchor,
-    readingTimeAnchor,
-    setReadingTimeAnchor,
-    closeGuardModalOpen,
-    setCloseGuardModalOpen,
-    infoMessage,
-    setInfoMessage,
-    errorMessage,
-    setErrorMessage,
-    popupBlockedUrl,
-    setPopupBlockedUrl,
-  } = usePresenterUiShell();
-
-  const {
-    splitContainerRef,
-    paneSplitRatio,
-    isDraggingSplit,
-    leftFr,
-    rightFr,
-    leftPercent,
-    restorePaneSplitRatio,
-    handleSplitPointerDown,
-    handleSplitDoubleClick,
-    handleSplitKeyDown,
-  } = usePaneSplit();
-
-  if (!engineRef.current) {
-    engineRef.current = new PdfEngine();
-  }
-  if (!fileWatchRef.current) {
-    fileWatchRef.current = new FileWatchService();
-  }
-
-  // Deck & navigation state
-  const [meta, setMeta] = useState<LoadedDeckMeta | null>(null);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [jumpInputText, setJumpInputText] = useState<string>('1');
-  const [cropMode, setCropMode] = useState<CropMode>('full');
-  const [swapSplitHalves, setSwapSplitHalves] = useState<boolean>(false);
-  const [splitBannerDismissed, setSplitBannerDismissed] = useState<boolean>(false);
-  const [recentDecks, setRecentDecks] = useState<StoredDeckRecord[]>([]);
-
-  // File Watch state
-  const [fsAccessSupported] = useState<boolean>(() => isFileSystemAccessSupported());
-  const [pdfWatchStatus, setPdfWatchStatus] = useState<WatchStatus>(() =>
-    fileWatchRef.current!.getPdfStatus(),
-  );
-
-  // Audience connection state
-  const [audienceConnected, setAudienceConnected] = useState<boolean>(false);
-
-  // Notes state
-  const [notesBundle, setNotesBundle] = useState<DeckNotesBundle | null>(null);
-  const [noteFontSizePx, setNoteFontSizePx] = useState<number>(DEFAULT_PREFS.noteFontSizePx);
-  const [isEditingNotes, setIsEditingNotes] = useState<boolean>(false);
-  const [draftNoteText, setDraftNoteText] = useState<string>('');
-  const [shareNotesByPageLabel, setShareNotesByPageLabel] = useState<boolean>(true);
-  const [linkedNotesSource, setLinkedNotesSource] = useState<LinkedNotesSource | null>(null);
-  const [slideTargetInputText, setSlideTargetInputText] = useState<string>('');
-  const [readingSpeedPreset, setReadingSpeedPreset] = useState<ReadingSpeedPreset>(
-    DEFAULT_READING_SPEED_PRESET,
-  );
-
-  const typstCompiledHandlerRef = useRef<
-    ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
-  >(null);
-
-  const typstLive = useTypstLiveCompile({
-    onCompiledPdf: async (bytes, fileName, queryResult) => {
-      if (typstCompiledHandlerRef.current) {
-        await typstCompiledHandlerRef.current(bytes, fileName, queryResult);
-      }
-    },
-  });
-
-  const postSync = useCallback((msg: SyncMessage) => {
-    syncBridgeRef.current?.post(msg);
-  }, []);
-
-  const closeLaserMenu = useCallback(() => {
-    setLaserMenuAnchor(null);
-  }, [setLaserMenuAnchor]);
-
-  const {
-    curtainMode,
-    frozen,
-    pointerTool,
-    laserColor,
-    penColor,
-    penWidth,
-    laserPoint,
-    spotlightPoint,
-    spotlightRadius,
-    strokesByPage,
-    setStrokesByPage,
-    inkVisible,
-    zoomMode,
-    zoomState,
-    qrOverlay,
-    setQrOverlay,
-    audienceProgressBar,
-    restoreAnnotationPrefs,
-    resetZoomLocal,
-    handleResetZoom,
-    handleToggleCurtain,
-    handleToggleFreeze,
-    handleToggleTool,
-    handleSelectLaserColor,
-    handleLaserMove,
-    handleSpotlightMove,
-    handleHoverPointChange,
-    handleZoomChange,
-    handleToggleZoomMode,
-    handleToggleAudienceProgressBar,
-    handleToggleQrOnAudience,
-    handleChangeQrUrl,
-    handleChangeQrLabel,
-    handleAdjustPenSize,
-    handleSelectPenColor,
-    handleToggleInkVisibility,
-    handleAdjustSpotlightRadius,
-    handleStrokeLiveUpdate,
-    handleStrokeCommit,
-    handleUndoStroke,
-    handleClearInk,
-    handleClearStageOverlay,
-  } = useStageAnnotations({
-    currentPage,
-    hasMeta: Boolean(meta),
-    postSync,
-    onCloseLaserMenu: closeLaserMenu,
-  });
-
-  // Resolved note & per-slide target seconds (shared by notes panel, timer & rehearsal report)
-  const hasRepeatedLabels = useMemo(
-    () => hasRepeatedPageLabels(meta?.pageLabels, meta?.numPages ?? 0),
-    [meta?.pageLabels, meta?.numPages],
-  );
-  const resolvedNote = useMemo(
-    () =>
-      resolveNoteForPage(
-        notesBundle?.slides,
-        currentPage,
-        meta?.pageLabels,
-        meta?.numPages ?? 0,
-        shareNotesByPageLabel,
-      ),
-    [notesBundle?.slides, currentPage, meta?.pageLabels, meta?.numPages, shareNotesByPageLabel],
-  );
-  const currentSlideEntry = resolvedNote.entry;
-  const currentSlideMarkdown = currentSlideEntry?.markdown ?? '';
-  const noteOwnerPage = resolvedNote.ownerPage;
-
-  const targetSecondsByPage = useMemo(() => {
-    const targets: Record<number, number | undefined> = {};
-    if (notesBundle) {
-      for (const [pageKey, entry] of Object.entries(notesBundle.slides)) {
-        const pageNum = Number.parseInt(pageKey, 10);
-        if (Number.isInteger(pageNum) && pageNum >= 1 && entry.targetSeconds !== undefined) {
-          targets[pageNum] = entry.targetSeconds;
-        }
-      }
-    }
-    return targets;
-  }, [notesBundle]);
-
-  const {
-    timerRunning,
-    countdownMinutes,
-    countdownInputText,
-    setCountdownInputText,
-    lastMinutesWarning,
-    lastMinutesInputText,
-    setLastMinutesInputText,
-    autoStartTimerOnFirstNav,
-    nowTick,
-    primaryTimerView,
-    chimeEnabled,
-    chimeVolume,
-    timerSnapshot,
-    ringManual,
-    lastBell,
-    rehearsalReport,
-    applyCountdownMinutes,
-    applyLastMinutesWarning,
-    restoreTimerPrefs,
-    refreshNowTick,
-    togglePrimaryTimerView,
-    handleChangeAutoStart,
-    handleToggleChime,
-    handleChangeChimeVolume,
-    startTimer,
-    pauseTimer,
-    resetTimer,
-    onNavigateSlideTimer,
-    recordRemotePageChange,
-    resetRehearsalTracker,
-    commitDurationInput,
-    commitWarningInput,
-  } = useTimerAndRehearsal({
-    currentPage,
-    numPages: meta?.numPages ?? 0,
-    currentSlideTargetSeconds: currentSlideEntry?.targetSeconds,
-    targetSecondsByPage,
-    statsModalOpen: activeModal === 'stats',
-    onGlobalTargetSecondsChange: (globalTargetSeconds) => {
-      if (notesBundleRef.current) {
-        const updatedBundle: DeckNotesBundle = {
-          ...notesBundleRef.current,
-          globalTargetSeconds,
-        };
-        setNotesBundle(updatedBundle);
-        void storageService.saveNotes(updatedBundle);
-      }
-    },
-  });
-
-  // Keep latest state in refs for async / SyncBridge / FileWatch callbacks
-  const notesBundleRef = useRef<DeckNotesBundle | null>(notesBundle);
-  notesBundleRef.current = notesBundle;
-
-  const stateRef = useRef({
-    meta,
-    currentPage,
-    cropMode,
-    swapSplitHalves,
-    splitBannerDismissed,
-    curtainMode,
-    frozen,
-    strokesByPage,
-    inkVisible,
-    pointerTool,
-    laserColor,
-    laserPoint,
-    spotlightPoint,
-    spotlightRadius,
-    zoomState,
-    qrOverlay,
-    audienceProgressBar,
-    timerRunning,
-  });
-  stateRef.current = {
-    meta,
-    currentPage,
-    cropMode,
-    swapSplitHalves,
-    splitBannerDismissed,
-    curtainMode,
-    frozen,
-    strokesByPage,
-    inkVisible,
-    pointerTool,
-    laserColor,
-    laserPoint,
-    spotlightPoint,
-    spotlightRadius,
-    zoomState,
-    qrOverlay,
-    audienceProgressBar,
-    timerRunning,
-  };
-
-  const broadcastStateSnapshot = useCallback(() => {
-    const s = stateRef.current;
-    const bridge = syncBridgeRef.current;
-    const pageStrokes = s.strokesByPage[s.currentPage] ?? [];
-    if (bridge) {
-      bridge.post({
-        type: 'STATE_SNAPSHOT',
-        deckId: s.meta?.deckId ?? null,
-        fileName: s.meta?.fileName ?? null,
-        currentPage: s.currentPage,
-        totalPages: s.meta?.numPages ?? 0,
-        cropMode: s.cropMode,
-        swapSplitHalves: s.swapSplitHalves,
-        curtainMode: s.curtainMode,
-        frozen: s.frozen,
-        strokesForPage: pageStrokes,
-        inkVisible: s.inkVisible,
-        pointerTool: s.pointerTool,
-        laserColor: s.laserColor,
-        laserPoint: s.laserPoint,
-        spotlightPoint: s.spotlightPoint,
-        spotlightRadius: s.spotlightRadius,
-        zoomState: s.zoomState,
-        qrOverlay: s.qrOverlay,
-        audienceProgressBar: s.audienceProgressBar,
-      });
-    }
-    void storageService.saveSessionSnapshot({
-      sessionId,
-      deckId: s.meta?.deckId ?? null,
-      fileName: s.meta?.fileName ?? null,
-      currentPage: s.currentPage,
-      totalPages: s.meta?.numPages ?? 0,
-      cropMode: s.cropMode,
-      swapSplitHalves: s.swapSplitHalves,
-      curtainMode: s.curtainMode,
-      frozen: s.frozen,
-      audienceProgressBar: s.audienceProgressBar,
-      updatedAt: Date.now(),
-    });
-  }, [sessionId]);
-
-  // Initialize SyncBridge
-  useEffect(() => {
-    const bridge = new SyncBridge(sessionId, 'presenter');
-    syncBridgeRef.current = bridge;
-
-    const unsubConn = bridge.onConnectionChange((connected) => {
-      setAudienceConnected(connected);
-    });
-
-    const unsubMsg = bridge.onMessage((msg: SyncMessage) => {
-      if (msg.type === 'HELLO' && msg.role === 'audience') {
-        broadcastStateSnapshot();
-      } else if (msg.type === 'REQUEST_NAVIGATE') {
-        const s = stateRef.current;
-        if (!s.meta) return;
-        const target = Math.max(1, Math.min(s.meta.numPages, s.currentPage + msg.delta));
-        if (target !== s.currentPage) {
-          recordRemotePageChange(target);
-          setCurrentPage(target);
-          setJumpInputText(String(target));
-          handleResetZoom();
-        }
-      } else if (msg.type === 'REQUEST_ACTION') {
-        const s = stateRef.current;
-        if (msg.action === 'first' && s.meta && s.currentPage !== 1) {
-          recordRemotePageChange(1);
-          setCurrentPage(1);
-          setJumpInputText('1');
-          handleResetZoom();
-        } else if (msg.action === 'last' && s.meta && s.currentPage !== s.meta.numPages) {
-          recordRemotePageChange(s.meta.numPages);
-          setCurrentPage(s.meta.numPages);
-          setJumpInputText(String(s.meta.numPages));
-          handleResetZoom();
-        } else if (msg.action === 'toggle-blackout') {
-          handleToggleCurtain('black');
-        } else if (msg.action === 'toggle-whiteout') {
-          handleToggleCurtain('white');
-        }
-      }
-    });
-
-    bridge.start();
-
-    return () => {
-      unsubConn();
-      unsubMsg();
-      bridge.destroy();
-      syncBridgeRef.current = null;
-    };
-  }, [sessionId, broadcastStateSnapshot, recordRemotePageChange, handleResetZoom, handleToggleCurtain]);
-
-  // Broadcast snapshot whenever core synchronized state changes
-  useEffect(() => {
-    broadcastStateSnapshot();
-  }, [
-    meta?.deckId,
-    currentPage,
-    cropMode,
-    swapSplitHalves,
-    curtainMode,
-    frozen,
-    inkVisible,
-    laserColor,
-    audienceProgressBar,
-    broadcastStateSnapshot,
-  ]);
-
-  const launchFileHandlerRef = useRef<(req: LaunchFileRequest) => Promise<void>>(async () => {});
-
-  const {
-    tauriMode,
-    webScreenDetailsSupported,
-    monitors,
-    selectedMonitorIndex,
-    setSelectedMonitorIndex,
-    guardEnabled,
-    setGuardEnabled,
-    refreshMonitors,
-    handleLaunchAudienceWindow,
-    handleForceCloseApp,
-  } = useDesktopPlatform({
-    sessionId,
-    audienceOpenFailedMessage: t.msgAudienceOpenFailed,
-    onBroadcastSnapshot: broadcastStateSnapshot,
-    onCloseGuardBlockedModal: () => setCloseGuardModalOpen(true),
-    onPopupBlockedUrl: setPopupBlockedUrl,
-    onErrorMessage: setErrorMessage,
-    onLaunchFile: async (req) => {
-      await launchFileHandlerRef.current(req);
-    },
-  });
-
-  const refreshRecentDecks = useCallback(async () => {
-    const list = await storageService.listDecks();
-    setRecentDecks(list);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      fileWatchRef.current?.stopAll();
-    };
-  }, []);
-
-  // Restore preferences & most recent deck from IndexedDB on initial mount
-  useEffect(() => {
-    let mounted = true;
-    void (async () => {
-      const prefs = await storageService.getPrefs();
-      if (!mounted) return;
-      setNoteFontSizePx(clampNoteFontSize(prefs.noteFontSizePx));
-      restoreTimerPrefs(prefs);
-      restoreAnnotationPrefs(prefs);
-      setShareNotesByPageLabel(prefs.shareNotesByPageLabel ?? true);
-      restorePaneSplitRatio(prefs.paneSplitRatio);
-      setReadingSpeedPreset(normalizeReadingSpeedPreset(prefs.readingSpeedPreset));
-
-      const decks = await storageService.listDecks();
-      if (!mounted) return;
-      setRecentDecks(decks);
-
-      const recent = prefs.activeDeckId
-        ? (await storageService.getDeck(prefs.activeDeckId)) ??
-          (await storageService.getMostRecentDeck())
-        : null;
-      if (!mounted || !recent || !recent.bytes || recent.bytes.byteLength === 0) return;
-
-      try {
-        const loadedMeta = await engineRef.current!.loadDeck(recent.bytes, recent.fileName);
-        if (!mounted) return;
-        const restoredPage = Math.max(
-          1,
-          Math.min(loadedMeta.numPages, recent.currentPage ?? 1),
-        );
-        const restoredCrop = recent.cropMode ?? 'full';
-        const restoredSwap = Boolean(recent.swapSplitHalves);
-
-        setMeta(loadedMeta);
-        setCurrentPage(restoredPage);
-        setJumpInputText(String(restoredPage));
-        setCropMode(restoredCrop);
-        setSwapSplitHalves(restoredSwap);
-        setSplitBannerDismissed(Boolean(recent.splitBannerDismissed));
-        resetRehearsalTracker(restoredPage);
-
-        const savedNotes = await storageService.getNotes(loadedMeta.deckId);
-        let activeNotes = savedNotes;
-        if (!activeNotes) {
-          activeNotes = createEmptyNotesBundle(
-            loadedMeta.deckId,
-            loadedMeta.fileName,
-            loadedMeta.extractedNotes,
-            loadedMeta.extractedPdfpcConfig,
-            loadedMeta.extractedSlideTargets,
-          );
-          await storageService.saveNotes(activeNotes);
-        }
-        setNotesBundle(activeNotes);
-        if (activeNotes.qrUrl) {
-          setQrOverlay({
-            visible: false,
-            url: activeNotes.qrUrl,
-            label: activeNotes.qrLabel ?? '',
-          });
-        }
-
-        const derivedMin = deriveDurationMinutesFromSlides(activeNotes.slides);
-        if (
-          prefs.countdownMinutes === DEFAULT_PREFS.countdownMinutes &&
-          derivedMin !== undefined &&
-          activeNotes.globalTargetSeconds === DEFAULT_PREFS.countdownMinutes * 60
-        ) {
-          applyCountdownMinutes(derivedMin);
-          const updatedBundle = { ...activeNotes, globalTargetSeconds: derivedMin * 60 };
-          setNotesBundle(updatedBundle);
-          await storageService.saveNotes(updatedBundle);
-        } else if (
-          prefs.countdownMinutes === DEFAULT_PREFS.countdownMinutes &&
-          activeNotes.globalTargetSeconds > 0 &&
-          activeNotes.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
-        ) {
-          const bundleMin = Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60));
-          applyCountdownMinutes(bundleMin);
-        }
-      } catch {
-        // Ignore corrupt cached deck on startup
-      }
-    })();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  // Navigate to a specific slide (1-based)
-  const navigateToSlide = useCallback(
-    (targetPage: number) => {
-      if (!meta) return;
-      const clamped = Math.max(1, Math.min(meta.numPages, Math.trunc(targetPage)));
-      if (!Number.isFinite(clamped)) return;
-
-      const keepSlideTimer = isSameLogicalSlide(
-        currentPage,
-        clamped,
-        meta.pageLabels,
-        meta.numPages,
-        shareNotesByPageLabel,
-      );
-      onNavigateSlideTimer(clamped, keepSlideTimer, clamped !== currentPage);
-
-      setCurrentPage(clamped);
-      setJumpInputText(String(clamped));
-
-      void storageService.updateDeckState(meta.deckId, { currentPage: clamped });
-
-      if (!frozen) {
-        syncBridgeRef.current?.post({
-          type: 'NAVIGATE',
-          page: clamped,
-          strokesForPage: strokesByPage[clamped] ?? [],
-        });
-        handleResetZoom();
-      } else {
-        resetZoomLocal();
-      }
-    },
-    [
-      meta,
-      currentPage,
-      frozen,
-      strokesByPage,
-      shareNotesByPageLabel,
-      onNavigateSlideTimer,
-      handleResetZoom,
-      resetZoomLocal,
-    ],
-  );
-
-  const applySidecarContent = useCallback(
-    async (
-      text: string,
-      sidecarName: string,
-      targetDeckId: string,
-      targetFileName: string,
-      totalDeckPages?: number,
-    ): Promise<DeckNotesBundle> => {
-      const parsed = parseSidecarFileContent(text, sidecarName);
-      const slideNums = Object.keys(parsed.slides)
-        .map((k) => Number.parseInt(k, 10))
-        .filter((n) => Number.isInteger(n) && n >= 1);
-      const hasMeta =
-        parsed.durationMinutes !== undefined ||
-        parsed.lastMinutesWarning !== undefined ||
-        parsed.noteFontSizePx !== undefined;
-
-      if (slideNums.length === 0 && !hasMeta) {
-        const fallbackBundle =
-          notesBundleRef.current ??
-          createEmptyNotesBundle(
-            targetDeckId,
-            targetFileName,
-            stateRef.current.meta?.extractedNotes,
-            stateRef.current.meta?.extractedPdfpcConfig,
-          );
-        setErrorMessage(`${t.msgSidecarNoNotesFound} (${sidecarName})`);
-        return fallbackBundle;
-      }
-
-      const effectiveDuration =
-        parsed.durationMinutes ?? deriveDurationMinutesFromSlides(parsed.slides);
-      const nextDuration = effectiveDuration ?? countdownMinutes;
-      const nextWarning = parsed.lastMinutesWarning ?? lastMinutesWarning;
-      const nextFont = parsed.noteFontSizePx
-        ? clampNoteFontSize(parsed.noteFontSizePx)
-        : noteFontSizePx;
-
-      if (effectiveDuration !== undefined) {
-        applyCountdownMinutes(effectiveDuration);
-      }
-      if (parsed.lastMinutesWarning !== undefined) {
-        applyLastMinutesWarning(parsed.lastMinutesWarning);
-      }
-      if (parsed.noteFontSizePx !== undefined) {
-        setNoteFontSizePx(nextFont);
-      }
-
-      await storageService.savePrefs({
-        countdownMinutes: nextDuration,
-        lastMinutesWarning: nextWarning,
-        noteFontSizePx: nextFont,
-      });
-
-      const updatedBundle: DeckNotesBundle = {
-        version: 1,
-        deckId: targetDeckId,
-        fileName: targetFileName,
-        globalTargetSeconds: nextDuration * 60,
-        lastMinutesWarning: nextWarning,
-        ...(parsed.qrUrl ? { qrUrl: parsed.qrUrl } : {}),
-        ...(parsed.qrLabel ? { qrLabel: parsed.qrLabel } : {}),
-        noteFontSizePx: nextFont,
-        slides: parsed.slides,
-      };
-      setNotesBundle(updatedBundle);
-      await storageService.saveNotes(updatedBundle);
-      if (parsed.qrUrl) {
-        setQrOverlay((prev) => ({
-          visible: prev.visible,
-          url: parsed.qrUrl!,
-          label: parsed.qrLabel ?? prev.label ?? '',
-        }));
-      }
-
-      if (slideNums.length > 0) {
-        const maxSlideNum = Math.max(...slideNums);
-        const exceedMsg =
-          totalDeckPages !== undefined && maxSlideNum > totalDeckPages
-            ? locale === 'ja'
-              ? `（注意: PDF のページ数 ${totalDeckPages} を超えるノート ${maxSlideNum} が含まれています）`
-              : ` (note: includes slide ${maxSlideNum}, which exceeds PDF page count ${totalDeckPages}).`
-            : '';
-        setInfoMessage(
-          locale === 'ja'
-            ? `${sidecarName} から ${slideNums.length} スライド分のノートを取り込みました${exceedMsg}`
-            : `Imported notes for ${slideNums.length} slide(s) from "${sidecarName}"${exceedMsg}`,
-        );
-      }
-
-      return updatedBundle;
-    },
-    [countdownMinutes, lastMinutesWarning, noteFontSizePx, locale, t],
-  );
-
-  // Load a PDF from ArrayBuffer
-  const ingestPdfBytes = useCallback(
-    async (
-      bytes: ArrayBuffer,
-      fileName: string,
-      pairedSidecar?: { text: string; name: string },
-      extraTypstQuery?: TypstPdfpcQueryResult | null,
-    ): Promise<void> => {
-      setErrorMessage(null);
-      setInfoMessage(null);
-
-      if (!bytes || bytes.byteLength === 0) {
-        setErrorMessage(t.msgEmptyPdf);
-        return;
-      }
-
-      try {
-        const clonedForStorage = bytes.slice(0);
-        const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
-        const mergedEmbedded = mergeEmbeddedWithTypstQuery(
-          rawMeta.extractedNotes,
-          rawMeta.extractedSlideTargets,
-          rawMeta.extractedPdfpcConfig,
-          extraTypstQuery,
-        );
-        const loadedMeta: LoadedDeckMeta = {
-          ...rawMeta,
-          extractedNotes: mergedEmbedded.notes,
-          ...(mergedEmbedded.targets ? { extractedSlideTargets: mergedEmbedded.targets } : {}),
-          ...(mergedEmbedded.pdfpcConfig
-            ? { extractedPdfpcConfig: mergedEmbedded.pdfpcConfig }
-            : {}),
-        };
-
-        notesBundleRef.current = null;
-        setNotesBundle(null);
-        setMeta(loadedMeta);
-        setCurrentPage(1);
-        setJumpInputText('1');
-        setCropMode('full');
-        setSwapSplitHalves(false);
-        setSplitBannerDismissed(false);
-        setStrokesByPage({});
-        setIsEditingNotes(false);
-        resetZoomLocal();
-        resetRehearsalTracker(1);
-
-        await storageService.saveDeck({
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-          bytes: clonedForStorage,
-          lastOpenedAt: Date.now(),
-          currentPage: 1,
-          cropMode: 'full',
-          swapSplitHalves: false,
-          splitBannerDismissed: false,
-        });
-        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
-        await refreshRecentDecks();
-
-        let bundle = await storageService.getNotes(loadedMeta.deckId);
-        let applyDefaultMetadata = !pairedSidecar;
-
-        if (pairedSidecar) {
-          try {
-            bundle = await applySidecarContent(
-              pairedSidecar.text,
-              pairedSidecar.name,
-              loadedMeta.deckId,
-              loadedMeta.fileName,
-              loadedMeta.numPages,
-            );
-          } catch (sidecarErr) {
-            applyDefaultMetadata = true;
-            setErrorMessage(
-              `Error: PDF loaded, but failed to parse sidecar "${pairedSidecar.name}" (${
-                sidecarErr instanceof Error ? sidecarErr.message : String(sidecarErr)
-              }).`,
-            );
-          }
-        }
-
-        if (applyDefaultMetadata) {
-          if (!bundle) {
-            bundle = createEmptyNotesBundle(
-              loadedMeta.deckId,
-              loadedMeta.fileName,
-              loadedMeta.extractedNotes,
-              loadedMeta.extractedPdfpcConfig,
-              loadedMeta.extractedSlideTargets,
-            );
-            await storageService.saveNotes(bundle);
-          }
-
-          const derivedFromSlides = deriveDurationMinutesFromSlides(bundle.slides);
-          const embeddedOrDerivedDuration =
-            loadedMeta.extractedPdfpcConfig?.durationMinutes ??
-            (bundle.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
-              ? Math.max(1, Math.round(bundle.globalTargetSeconds / 60))
-              : derivedFromSlides);
-
-          if (embeddedOrDerivedDuration !== undefined) {
-            applyCountdownMinutes(embeddedOrDerivedDuration);
-            await storageService.savePrefs({
-              countdownMinutes: embeddedOrDerivedDuration,
-            });
-            if (bundle.globalTargetSeconds !== embeddedOrDerivedDuration * 60) {
-              bundle = { ...bundle, globalTargetSeconds: embeddedOrDerivedDuration * 60 };
-              await storageService.saveNotes(bundle);
-            }
-          }
-          if (loadedMeta.extractedPdfpcConfig?.lastMinutes !== undefined) {
-            applyLastMinutesWarning(loadedMeta.extractedPdfpcConfig.lastMinutes);
-          }
-          if (loadedMeta.extractedPdfpcConfig?.noteFontSize) {
-            const clampedFont = clampNoteFontSize(loadedMeta.extractedPdfpcConfig.noteFontSize);
-            setNoteFontSizePx(clampedFont);
-          }
-          setNotesBundle(bundle);
-          if (bundle.qrUrl) {
-            setQrOverlay({
-              visible: false,
-              url: bundle.qrUrl,
-              label: bundle.qrLabel ?? '',
-            });
-          }
-        }
-
-        syncBridgeRef.current?.post({
-          type: 'DECK_READY',
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-        });
-      } catch (err) {
-        setErrorMessage(
-          `Error: Failed to load invalid or corrupt PDF "${fileName}" (${
-            err instanceof Error ? err.message : String(err)
-          }).`,
-        );
-      }
-    },
-    [applySidecarContent, refreshRecentDecks, t.msgEmptyPdf],
-  );
-
-  const hotReloadPdfBytes = useCallback(
-    async (
-      bytes: ArrayBuffer,
-      fileName: string,
-      extraTypstQuery?: TypstPdfpcQueryResult | null,
-    ): Promise<void> => {
-      setErrorMessage(null);
-      if (!bytes || bytes.byteLength === 0) {
-        return;
-      }
-      try {
-        const clonedForStorage = bytes.slice(0);
-        const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
-        const mergedEmbedded = mergeEmbeddedWithTypstQuery(
-          rawMeta.extractedNotes,
-          rawMeta.extractedSlideTargets,
-          rawMeta.extractedPdfpcConfig,
-          extraTypstQuery,
-        );
-        const loadedMeta: LoadedDeckMeta = {
-          ...rawMeta,
-          extractedNotes: mergedEmbedded.notes,
-          ...(mergedEmbedded.targets ? { extractedSlideTargets: mergedEmbedded.targets } : {}),
-          ...(mergedEmbedded.pdfpcConfig
-            ? { extractedPdfpcConfig: mergedEmbedded.pdfpcConfig }
-            : {}),
-        };
-        const s = stateRef.current;
-        const clampedPage = Math.max(
-          1,
-          Math.min(loadedMeta.numPages, s.meta ? s.currentPage : 1),
-        );
-        const keptCropMode = s.meta ? s.cropMode : 'full';
-        const keptSwap = s.meta ? s.swapSplitHalves : false;
-        const keptSplitDismissed = s.meta ? s.splitBannerDismissed : false;
-
-        const nextStrokesByPage: Record<number, InkStroke[]> = {};
-        for (const [pageKey, list] of Object.entries(s.strokesByPage)) {
-          const p = Number.parseInt(pageKey, 10);
-          if (Number.isInteger(p) && p >= 1 && p <= loadedMeta.numPages && list.length > 0) {
-            nextStrokesByPage[p] = list;
-          }
-        }
-
-        const prevBundle = notesBundleRef.current ?? (await storageService.getNotes(loadedMeta.deckId));
-        const updatedNotes = mergeHotReloadNotesBundle(prevBundle, {
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          numPages: loadedMeta.numPages,
-          extractedNotes: loadedMeta.extractedNotes,
-          extractedTargets: loadedMeta.extractedSlideTargets,
-          extractedPdfpcConfig: loadedMeta.extractedPdfpcConfig,
-        });
-        await storageService.saveNotes(updatedNotes);
-
-        if (updatedNotes.qrUrl) {
-          setQrOverlay((prev) => ({
-            visible: prev.visible,
-            url: updatedNotes.qrUrl!,
-            label: updatedNotes.qrLabel ?? prev.label ?? '',
-          }));
-        }
-
-        await storageService.saveDeck({
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-          bytes: clonedForStorage,
-          lastOpenedAt: Date.now(),
-          currentPage: clampedPage,
-          cropMode: keptCropMode,
-          swapSplitHalves: keptSwap,
-          splitBannerDismissed: keptSplitDismissed,
-        });
-        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
-        await refreshRecentDecks();
-
-        stateRef.current = {
-          ...stateRef.current,
-          meta: loadedMeta,
-          currentPage: clampedPage,
-          cropMode: keptCropMode,
-          swapSplitHalves: keptSwap,
-          splitBannerDismissed: keptSplitDismissed,
-          strokesByPage: nextStrokesByPage,
-        };
-
-        setMeta(loadedMeta);
-        setCurrentPage(clampedPage);
-        setJumpInputText(String(clampedPage));
-        setCropMode(keptCropMode);
-        setSwapSplitHalves(keptSwap);
-        setSplitBannerDismissed(keptSplitDismissed);
-        setStrokesByPage(nextStrokesByPage);
-        setNotesBundle(updatedNotes);
-
-        syncBridgeRef.current?.post({
-          type: 'DECK_READY',
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-        });
-        broadcastStateSnapshot();
-      } catch (err) {
-        setErrorMessage(
-          `Error: Failed to reload PDF "${fileName}" (${
-            err instanceof Error ? err.message : String(err)
-          }).`,
-        );
-      }
-    },
-    [broadcastStateSnapshot, refreshRecentDecks],
-  );
-
-  typstCompiledHandlerRef.current = async (bytes, fileName, queryResult) => {
-    if (!stateRef.current.meta) {
-      await ingestPdfBytes(bytes, fileName, undefined, queryResult);
-    } else {
-      await hotReloadPdfBytes(bytes, fileName, queryResult);
-    }
-  };
-
-  launchFileHandlerRef.current = async (req: LaunchFileRequest) => {
-    if (req.kind === 'typ') {
-      await typstLive.startWatchPath(req.path);
-    } else if (req.kind === 'pdf') {
-      try {
-        const bytes = await readLocalBinaryFile(req.path);
-        const fileName = req.path.split(/[\\/]/).pop() || 'deck.pdf';
-        await ingestPdfBytes(bytes, fileName);
-      } catch (err) {
-        setErrorMessage(
-          `Error: Failed to open launch PDF "${req.path}" (${
-            err instanceof Error ? err.message : String(err)
-          }).`,
-        );
-      }
-    }
-  };
-
-  const handleToggleWatchPdf = useCallback(async () => {
-    const watcher = fileWatchRef.current;
-    if (!watcher) return;
-
-    if (watcher.getPdfStatus().active) {
-      watcher.stopPdfWatch();
-      setPdfWatchStatus(watcher.getPdfStatus());
-      setInfoMessage(t.msgWatchStopped);
-      return;
-    }
-
-    setErrorMessage(null);
-    try {
-      const handle = await pickPdfFileHandle();
-      if (!handle) {
-        return;
-      }
-      let isFirstCallback = true;
-      await watcher.watchPdf(
-        handle,
-        async (bytes, fileName) => {
-          const wasFirst = isFirstCallback;
-          isFirstCallback = false;
-          if (wasFirst && !stateRef.current.meta) {
-            await ingestPdfBytes(bytes, fileName);
-            setInfoMessage(`${t.msgWatchingPdf} ${fileName}`);
-            return;
-          }
-          await hotReloadPdfBytes(bytes, fileName);
-          setInfoMessage(
-            wasFirst ? `${t.msgWatchingPdf} ${fileName}` : `${t.msgAutoReloadedPdf} ${fileName}`,
-          );
-        },
-        (status) => {
-          setPdfWatchStatus(status);
-          if (status.error) {
-            setErrorMessage(`${t.msgWatchFailed} (${status.error}).`);
-          }
-        },
-      );
-    } catch (err) {
-      setErrorMessage(
-        `${t.msgWatchStartFailed} (${err instanceof Error ? err.message : String(err)}).`,
-      );
-    }
-  }, [ingestPdfBytes, hotReloadPdfBytes, t]);
-
-  const handleOpenRecentDeck = useCallback(
-    async (deckId: string) => {
-      setErrorMessage(null);
-      setInfoMessage(null);
-      const record = await storageService.getDeck(deckId);
-      if (!record || !record.bytes || record.bytes.byteLength === 0) {
-        setErrorMessage(t.msgStoredDeckMissing);
-        await refreshRecentDecks();
-        return;
-      }
-
-      try {
-        const clonedForStorage = record.bytes.slice(0);
-        const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
-        const restoredPage = Math.max(
-          1,
-          Math.min(loadedMeta.numPages, record.currentPage ?? 1),
-        );
-        const restoredCrop = record.cropMode ?? 'full';
-        const restoredSwap = Boolean(record.swapSplitHalves);
-        const restoredDismissed = Boolean(record.splitBannerDismissed);
-
-        setMeta(loadedMeta);
-        setCurrentPage(restoredPage);
-        setJumpInputText(String(restoredPage));
-        setCropMode(restoredCrop);
-        setSwapSplitHalves(restoredSwap);
-        setSplitBannerDismissed(restoredDismissed);
-        setStrokesByPage({});
-        setIsEditingNotes(false);
-        resetRehearsalTracker(restoredPage);
-
-        await storageService.saveDeck({
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-          bytes: clonedForStorage,
-          lastOpenedAt: Date.now(),
-          currentPage: restoredPage,
-          cropMode: restoredCrop,
-          swapSplitHalves: restoredSwap,
-          splitBannerDismissed: restoredDismissed,
-        });
-        await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
-        await refreshRecentDecks();
-
-        const savedNotes = await storageService.getNotes(loadedMeta.deckId);
-        let activeNotes = savedNotes;
-        if (!activeNotes) {
-          activeNotes = createEmptyNotesBundle(
-            loadedMeta.deckId,
-            loadedMeta.fileName,
-            loadedMeta.extractedNotes,
-            loadedMeta.extractedPdfpcConfig,
-            loadedMeta.extractedSlideTargets,
-          );
-          await storageService.saveNotes(activeNotes);
-        }
-        setNotesBundle(activeNotes);
-        if (activeNotes.qrUrl) {
-          setQrOverlay({
-            visible: false,
-            url: activeNotes.qrUrl,
-            label: activeNotes.qrLabel ?? '',
-          });
-        }
-
-        const derivedMin = deriveDurationMinutesFromSlides(activeNotes.slides);
-        const targetMin =
-          activeNotes.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
-            ? Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60))
-            : derivedMin;
-        if (targetMin !== undefined) {
-          applyCountdownMinutes(targetMin);
-          await storageService.savePrefs({ countdownMinutes: targetMin });
-          if (activeNotes.globalTargetSeconds !== targetMin * 60) {
-            const updatedBundle = { ...activeNotes, globalTargetSeconds: targetMin * 60 };
-            setNotesBundle(updatedBundle);
-            await storageService.saveNotes(updatedBundle);
-          }
-        }
-
-        syncBridgeRef.current?.post({
-          type: 'DECK_READY',
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-        });
-      } catch (err) {
-        setErrorMessage(
-          `Error: Failed to restore recent deck "${record.fileName}" (${
-            err instanceof Error ? err.message : String(err)
-          }).`,
-        );
-      }
-    },
-    [refreshRecentDecks],
-  );
-
-  const handleDeleteRecentDeck = useCallback(
-    async (deckId: string) => {
-      await storageService.deleteDeck(deckId);
-      await refreshRecentDecks();
-    },
-    [refreshRecentDecks],
-  );
-
-  const handleCloseDeck = useCallback(async () => {
-    fileWatchRef.current?.stopPdfWatch();
-    if (fileWatchRef.current) {
-      setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
-    }
-    resetTimer();
-    setMeta(null);
-    setNotesBundle(null);
-    setIsEditingNotes(false);
-    setExportMenuOpen(false);
-    setActiveModal('none');
-    setInfoMessage(null);
-    setErrorMessage(null);
-    await storageService.savePrefs({ activeDeckId: null });
-    await refreshRecentDecks();
-  }, [refreshRecentDecks, resetTimer]);
-
-  const handleLoadSampleDeck = useCallback(async () => {
-    setErrorMessage(null);
-    try {
-      const baseUrl = import.meta.env.BASE_URL.endsWith('/')
-        ? import.meta.env.BASE_URL
-        : `${import.meta.env.BASE_URL}/`;
-      const [pdfRes, notesRes] = await Promise.all([
-        fetch(`${baseUrl}sample-deck.pdf`),
-        fetch(`${baseUrl}sample-notes.md`).catch(() => null),
-      ]);
-      if (!pdfRes.ok) {
-        throw new Error(`HTTP ${pdfRes.status}`);
-      }
-      const pdfBytes = await pdfRes.arrayBuffer();
-      const mdText = notesRes && notesRes.ok ? await notesRes.text() : undefined;
-      await ingestPdfBytes(
-        pdfBytes,
-        'sample-deck.pdf',
-        mdText ? { text: mdText, name: 'sample-notes.md' } : undefined,
-      );
-    } catch (err) {
-      setErrorMessage(
-        `${t.msgSampleLoadFailed} (${err instanceof Error ? err.message : String(err)}).`,
-      );
-    }
-  }, [ingestPdfBytes, t.msgSampleLoadFailed]);
-
-  const handlePdfFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size === 0) {
-      setErrorMessage(`${t.msgEmptyPdfNamed} "${file.name}" (0 bytes).`);
-      return;
-    }
-    const buf = await file.arrayBuffer();
-    await ingestPdfBytes(buf, file.name);
-  };
-
-  const handleSidecarFile = useCallback(
-    async (file: File) => {
-      setErrorMessage(null);
-      setInfoMessage(null);
-
-      try {
-        const text = await file.text();
-        const parsed = parseSidecarFileContent(text, file.name);
-        setLinkedNotesSource(null);
-        await applySidecarContent(
-          text,
-          file.name,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
-        );
-        void parsed;
-      } catch (err) {
-        setErrorMessage(
-          `${t.msgSidecarParseFailed} "${file.name}" (${
-            err instanceof Error ? err.message : String(err)
-          }).`,
-        );
-      }
-    },
-    [applySidecarContent, meta, t.msgSidecarParseFailed],
-  );
-
-  const handleChooseNotesFile = useCallback(async () => {
-    setErrorMessage(null);
-    setInfoMessage(null);
-
-    if (tauriMode) {
-      try {
-        const filePath = await pickNotesFilePath();
-        if (!filePath) return;
-        const text = await readLocalTextFile(filePath);
-        const fileName = filePath.split(/[\\/]/).pop() || 'notes.md';
-        const parsed = parseSidecarFileContent(text, fileName);
-        setLinkedNotesSource({
-          kind: 'tauri-path',
-          fileName,
-          filePath,
-          format: detectNotesSourceFormat(fileName),
-          isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
-        });
-        await applySidecarContent(
-          text,
-          fileName,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
-        );
-        return;
-      } catch (err) {
-        setErrorMessage(
-          `${t.msgOpenNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
-        );
-        return;
-      }
-    }
-
-    if (fsAccessSupported) {
-      try {
-        const handle = await pickNotesFileHandle();
-        if (!handle) return;
-        const file = await handle.getFile();
-        const text = await file.text();
-        const parsed = parseSidecarFileContent(text, handle.name);
-        setLinkedNotesSource({
-          kind: 'fs-handle',
-          fileName: handle.name,
-          handle,
-          format: detectNotesSourceFormat(handle.name),
-          isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
-        });
-        await applySidecarContent(
-          text,
-          handle.name,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
-        );
-        return;
-      } catch (err) {
-        setErrorMessage(
-          `${t.msgOpenNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
-        );
-        return;
-      }
-    }
-
-    sidecarFileInputRef.current?.click();
-  }, [applySidecarContent, fsAccessSupported, meta, tauriMode, t.msgOpenNotesFailed]);
-
-  const handleSidecarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    await handleSidecarFile(file);
-  };
-
-  const handleDrop = async (e: React.DragEvent<HTMLElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const files = Array.from(e.dataTransfer?.files ?? []);
-    if (files.length === 0) return;
-
-    const pdfFile = files.find(
-      (f) => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf',
-    );
-    const sidecarFile = files.find((f) =>
-      /\.(md|markdown|json|pdfpc)$/i.test(f.name.toLowerCase()),
-    );
-
-    if (pdfFile) {
-      if (pdfFile.size === 0) {
-        setErrorMessage(`${t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes).`);
-        return;
-      }
-      const buf = await pdfFile.arrayBuffer();
-      const sidecarText = sidecarFile ? await sidecarFile.text() : undefined;
-      await ingestPdfBytes(
-        buf,
-        pdfFile.name,
-        sidecarFile && sidecarText !== undefined
-          ? { text: sidecarText, name: sidecarFile.name }
-          : undefined,
-      );
-    } else if (sidecarFile && meta) {
-      await handleSidecarFile(sidecarFile);
-    } else if (sidecarFile && !meta) {
-      setInfoMessage(null);
-      setErrorMessage(t.msgNotesNeedPdfFirst);
-    } else {
-      setInfoMessage(null);
-      setErrorMessage(t.msgUnsupportedDrop);
-    }
-  };
-
-  const handleSelectCropMode = (nextMode: CropMode) => {
-    setCropMode(nextMode);
-    if (meta) {
-      void storageService.updateDeckState(meta.deckId, { cropMode: nextMode });
-    }
-    syncBridgeRef.current?.post({
-      type: 'CROP_MODE',
-      cropMode: nextMode,
-      swapSplitHalves,
-    });
-  };
-
-  const handleToggleSwapSplit = () => {
-    if (cropMode === 'full') return;
-    const nextSwap = !swapSplitHalves;
-    setSwapSplitHalves(nextSwap);
-    if (meta) {
-      void storageService.updateDeckState(meta.deckId, { swapSplitHalves: nextSwap });
-    }
-    syncBridgeRef.current?.post({
-      type: 'CROP_MODE',
-      cropMode,
-      swapSplitHalves: nextSwap,
-    });
-  };
-
-  useEffect(() => {
-    setSlideTargetInputText(
-      currentSlideEntry?.targetSeconds ? String(currentSlideEntry.targetSeconds) : '',
-    );
-  }, [currentPage, currentSlideEntry?.targetSeconds]);
-
-  const commitSlideTargetInput = useCallback(
-    async (raw: string) => {
-      if (!meta) return;
-      const trimmed = raw.trim();
-      const parsed = trimmed === '' ? 0 : Number.parseInt(trimmed, 10);
-      const nextSeconds = Number.isFinite(parsed) && parsed > 0 ? Math.min(3600, parsed) : undefined;
-      setSlideTargetInputText(nextSeconds !== undefined ? String(nextSeconds) : '');
-
-      const baseBundle =
-        notesBundle ??
-        createEmptyNotesBundle(
-          meta.deckId,
-          meta.fileName,
-          meta.extractedNotes,
-          meta.extractedPdfpcConfig,
-          meta.extractedSlideTargets,
-        );
-      const prevEntry = baseBundle.slides[noteOwnerPage] ?? currentSlideEntry;
-      const nextEntry = {
-        markdown: prevEntry?.markdown ?? '',
-        ...(nextSeconds !== undefined ? { targetSeconds: nextSeconds } : {}),
-        updatedAt: Date.now(),
-        source: 'manual' as const,
-      };
-      const updatedBundle: DeckNotesBundle = {
-        ...baseBundle,
-        slides: {
-          ...baseBundle.slides,
-          [noteOwnerPage]: nextEntry,
-        },
-      };
-      setNotesBundle(updatedBundle);
-      await storageService.saveNotes(updatedBundle);
-    },
-    [meta, notesBundle, noteOwnerPage, currentSlideEntry],
-  );
-
-  const openNotesEditor = useCallback(() => {
-    setDraftNoteText(currentSlideMarkdown);
-    setIsEditingNotes(true);
-  }, [currentSlideMarkdown]);
-
-  const saveNotesEditor = useCallback(async () => {
-    if (!meta) {
-      setIsEditingNotes(false);
-      return;
-    }
-    const baseBundle =
-      notesBundle ??
-      createEmptyNotesBundle(
-        meta.deckId,
-        meta.fileName,
-        meta.extractedNotes,
-        meta.extractedPdfpcConfig,
-        meta.extractedSlideTargets,
-      );
-    const existingTarget =
-      baseBundle.slides[noteOwnerPage]?.targetSeconds ?? currentSlideEntry?.targetSeconds;
-    const updatedBundle: DeckNotesBundle = {
-      ...baseBundle,
-      slides: {
-        ...baseBundle.slides,
-        [noteOwnerPage]: {
-          markdown: draftNoteText,
-          ...(existingTarget !== undefined ? { targetSeconds: existingTarget } : {}),
-          updatedAt: Date.now(),
-          source: 'manual',
-        },
-      },
-    };
-    setNotesBundle(updatedBundle);
-    setIsEditingNotes(false);
-    await storageService.saveNotes(updatedBundle);
-  }, [meta, notesBundle, noteOwnerPage, currentSlideEntry?.targetSeconds, draftNoteText]);
-
-  const handleAdjustFontSize = async (delta: number) => {
-    const nextPx = clampNoteFontSize(noteFontSizePx + delta);
-    setNoteFontSizePx(nextPx);
-    await storageService.savePrefs({ noteFontSizePx: nextPx });
-    if (notesBundle) {
-      const updated = { ...notesBundle, noteFontSizePx: nextPx };
-      setNotesBundle(updated);
-      await storageService.saveNotes(updated);
-    }
-  };
-
-  const handleImportEmbeddedNotes = async () => {
-    if (!meta) return;
-    const extractedEntries = Object.entries(meta.extractedNotes ?? {});
-    if (extractedEntries.length === 0) {
-      setInfoMessage(t.msgNoEmbeddedNotes);
-      return;
-    }
-    const freshBundle = createEmptyNotesBundle(
-      meta.deckId,
-      meta.fileName,
-      meta.extractedNotes,
-      meta.extractedPdfpcConfig,
-      meta.extractedSlideTargets,
-    );
-    setNotesBundle(freshBundle);
-    await storageService.saveNotes(freshBundle);
-    setInfoMessage(
-      locale === 'ja'
-        ? `${extractedEntries.length} スライド分の埋め込みノートを取り込みました。`
-        : `Imported embedded notes for ${extractedEntries.length} slide(s).`,
-    );
-  };
-
-  const handleExportNotes = (format: 'md' | 'json' | 'pdfpc') => {
-    const baseName = (meta?.fileName ?? 'deck').replace(/\.pdf$/i, '');
-    const bundle =
-      notesBundle ??
-      createEmptyNotesBundle(meta?.deckId ?? 'deck', meta?.fileName ?? 'deck.pdf');
-    const numPages = meta?.numPages ?? 1;
-
-    if (format === 'md') {
-      const content = exportNotesToMarkdown(bundle, numPages);
-      triggerTextDownload(`${baseName}-notes.md`, content, 'text/markdown;charset=utf-8');
-    } else if (format === 'json') {
-      const content = exportNotesToJson(bundle);
-      triggerTextDownload(`${baseName}-notes.json`, content, 'application/json;charset=utf-8');
-    } else {
-      const content = exportNotesToPdfpc(bundle, numPages, meta?.pageLabels);
-      triggerTextDownload(`${baseName}.pdfpc`, content, 'application/json;charset=utf-8');
-    }
-  };
-
-  const handleOverwriteLinkedMarkdown = async () => {
-    setErrorMessage(null);
-    setInfoMessage(null);
-    const evalResult = evaluateDirectOverwrite(linkedNotesSource);
-    if (!evalResult.allowed) {
-      if (evalResult.reason === 'marp-slidev-protected') {
-        setErrorMessage(t.msgOverwriteMarpProtected);
-        return;
-      }
-      handleExportNotes('md');
-      return;
-    }
-
-    const bundle =
-      notesBundle ??
-      createEmptyNotesBundle(meta?.deckId ?? 'deck', meta?.fileName ?? 'deck.pdf');
-    const content = exportNotesToMarkdown(bundle, meta?.numPages ?? 1);
-    try {
-      await overwriteLinkedMarkdown(linkedNotesSource, content, writeLocalTextFile);
-      setInfoMessage(`${t.msgOverwriteMdSuccess} ${linkedNotesSource!.fileName}`);
-    } catch (err) {
-      setErrorMessage(
-        `${t.msgOverwriteFailed} "${linkedNotesSource!.fileName}" (${
-          err instanceof Error ? err.message : String(err)
-        }).`,
-      );
-    }
-  };
-
-  const handleApplyActualAsTargets = useCallback(
-    async (targets: Record<number, number>) => {
-      if (!meta) return;
-      const baseBundle =
-        notesBundle ??
-        createEmptyNotesBundle(
-          meta.deckId,
-          meta.fileName,
-          meta.extractedNotes,
-          meta.extractedPdfpcConfig,
-        );
-      const now = Date.now();
-      const nextSlides = { ...baseBundle.slides };
-      let appliedCount = 0;
-
-      for (const [pageStr, seconds] of Object.entries(targets)) {
-        const pageNum = Number.parseInt(pageStr, 10);
-        if (!Number.isInteger(pageNum) || pageNum < 1) continue;
-        if (!Number.isFinite(seconds) || seconds <= 0) continue;
-        const existing = nextSlides[pageNum];
-        nextSlides[pageNum] = {
-          markdown: existing?.markdown ?? '',
-          targetSeconds: Math.round(seconds),
-          updatedAt: now,
-          source: 'manual',
-        };
-        appliedCount += 1;
-      }
-
-      const updatedBundle: DeckNotesBundle = {
-        ...baseBundle,
-        slides: nextSlides,
-      };
-      setNotesBundle(updatedBundle);
-      await storageService.saveNotes(updatedBundle);
-      setInfoMessage(
-        locale === 'ja'
-          ? `${appliedCount} スライド分の実測時間を目標時間へ反映しました。`
-          : `Applied actual rehearsal times as slide targets for ${appliedCount} slide(s).`,
-      );
-    },
-    [meta, notesBundle, locale],
-  );
-
-  const activeSlideScript = isEditingNotes ? draftNoteText : currentSlideMarkdown;
-  const currentReadingEstimate = useMemo(
-    () => estimateReadingSeconds(activeSlideScript, readingSpeedPreset),
-    [activeSlideScript, readingSpeedPreset],
-  );
-
-  const missingReadingEstimate = useMemo(
-    () =>
-      estimateDeckTargetSeconds({
-        totalPages: meta?.numPages ?? 0,
-        slides: notesBundle?.slides,
-        pageLabels: meta?.pageLabels,
-        shareNotesByPageLabel,
-        preset: readingSpeedPreset,
-        mode: 'missing-only',
-      }),
-    [meta?.numPages, meta?.pageLabels, notesBundle?.slides, shareNotesByPageLabel, readingSpeedPreset],
-  );
-
-  const overwriteReadingEstimate = useMemo(
-    () =>
-      estimateDeckTargetSeconds({
-        totalPages: meta?.numPages ?? 0,
-        slides: notesBundle?.slides,
-        pageLabels: meta?.pageLabels,
-        shareNotesByPageLabel,
-        preset: readingSpeedPreset,
-        mode: 'overwrite-all',
-      }),
-    [meta?.numPages, meta?.pageLabels, notesBundle?.slides, shareNotesByPageLabel, readingSpeedPreset],
-  );
-
-  const handleChangeReadingSpeedPreset = useCallback((preset: ReadingSpeedPreset) => {
-    setReadingSpeedPreset(preset);
-    void storageService.savePrefs({ readingSpeedPreset: preset });
-  }, []);
-
-  const handleApplyEstimatedTargets = useCallback(
-    async (targets: Record<number, number>) => {
-      if (!meta) return;
-      const entries = Object.entries(targets);
-      if (entries.length === 0) {
-        setReadingTimeAnchor(null);
-        return;
-      }
-
-      const baseBundle =
-        notesBundle ??
-        createEmptyNotesBundle(
-          meta.deckId,
-          meta.fileName,
-          meta.extractedNotes,
-          meta.extractedPdfpcConfig,
-          meta.extractedSlideTargets,
-        );
-      const now = Date.now();
-      const nextSlides = { ...baseBundle.slides };
-      let appliedCount = 0;
-
-      for (const [pageStr, seconds] of entries) {
-        const pageNum = Number.parseInt(pageStr, 10);
-        if (!Number.isInteger(pageNum) || pageNum < 1) continue;
-        if (!Number.isFinite(seconds) || seconds <= 0) continue;
-        const existing = nextSlides[pageNum];
-        nextSlides[pageNum] = {
-          markdown: existing?.markdown ?? '',
-          targetSeconds: Math.round(seconds),
-          updatedAt: now,
-          source: 'manual',
-        };
-        appliedCount += 1;
-      }
-
-      const updatedBundle: DeckNotesBundle = {
-        ...baseBundle,
-        slides: nextSlides,
-      };
-      setNotesBundle(updatedBundle);
-      if (targets[noteOwnerPage] !== undefined) {
-        setSlideTargetInputText(String(targets[noteOwnerPage]));
-      }
-      setReadingTimeAnchor(null);
-      await storageService.saveNotes(updatedBundle);
-      setInfoMessage(
-        locale === 'ja'
-          ? `目標時間の自動見積もりを ${appliedCount} スライドに反映しました。`
-          : `${t.readingTimeAppliedToast} ${appliedCount} slide(s).`,
-      );
-    },
-    [meta, notesBundle, noteOwnerPage, locale, t.readingTimeAppliedToast],
-  );
-
-  const handleOpenStatsModal = useCallback(() => {
-    refreshNowTick();
-    setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
-  }, [refreshNowTick, setActiveModal]);
-
-  // Focus-safe global keyboard shortcuts
-  usePresenterShortcuts({
-    numPages: meta?.numPages ?? null,
-    currentPage,
-    isEditingNotes,
-    activeModal,
-    curtainMode,
-    pointerTool,
-    zoomMode,
-    zoomScale: zoomState.scale,
-    onNavigateToSlide: navigateToSlide,
-    onSaveNotesEditor: saveNotesEditor,
-    onSetActiveModal: setActiveModal,
-    onSetHelpInitialTab: setHelpInitialTab,
-    onOpenStatsModal: handleOpenStatsModal,
-    onOpenNotesEditor: openNotesEditor,
-    onToggleCurtain: handleToggleCurtain,
-    onToggleFreeze: handleToggleFreeze,
-    onToggleTool: handleToggleTool,
-    onToggleZoomMode: handleToggleZoomMode,
-    onResetZoom: handleResetZoom,
-    onClearStageOverlay: handleClearStageOverlay,
-    onClearInk: handleClearInk,
-    onToggleInkVisibility: handleToggleInkVisibility,
-    onAdjustSpotlightRadius: handleAdjustSpotlightRadius,
-    onAdjustPenSize: handleAdjustPenSize,
-  });
-
-  const { slideRegion } = resolveSplitCropRegions(cropMode, swapSplitHalves);
-  const showSplitSuggestionBanner =
-    Boolean(meta) &&
-    meta!.suggestedCropMode === 'split-horizontal' &&
-    cropMode === 'full' &&
-    !splitBannerDismissed;
-
-  const commitSlideJump = (raw: string) => {
-    if (!meta) return;
-    const parsed = Number.parseInt(raw, 10);
-    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= meta.numPages) {
-      navigateToSlide(parsed);
-    } else {
-      setJumpInputText(String(currentPage));
-    }
-  };
+    locale,
+    toggleLocale,
+    t,
+    theme,
+    toggleTheme,
+    ui,
+    paneSplit,
+    deck,
+    stage,
+    notes,
+    timer,
+    sync,
+    desktop,
+    dispatchCommand,
+    handleOpenStatsModal,
+    handleToggleLaserColorMenu,
+    handleToggleReadingTimePopover,
+    triggerTextDownload,
+  } = usePresenterController();
 
   return (
     <main
@@ -1804,24 +41,24 @@ export function PresenterConsole() {
         e.preventDefault();
         e.stopPropagation();
       }}
-      onDrop={handleDrop}
+      onDrop={(e) => void deck.handleDrop(e)}
       className="flex h-screen w-screen flex-col overflow-hidden bg-[var(--tp-bg-canvas)] text-[var(--tp-text-primary)]"
     >
       {/* Hidden persistent file inputs for PDF & Sidecar uploads */}
       <input
-        ref={pdfFileInputRef}
+        ref={deck.pdfFileInputRef}
         type="file"
         accept=".pdf,application/pdf"
         data-testid="pdf-file-input"
-        onChange={handlePdfFileChange}
+        onChange={(e) => void deck.handlePdfFileChange(e)}
         className="sr-only"
       />
       <input
-        ref={sidecarFileInputRef}
+        ref={notes.sidecarFileInputRef}
         type="file"
         accept=".md,.markdown,.json,.pdfpc"
         data-testid="sidecar-file-input"
-        onChange={handleSidecarFileChange}
+        onChange={(e) => void notes.handleSidecarFileChange(e)}
         className="sr-only"
       />
 
@@ -1830,382 +67,354 @@ export function PresenterConsole() {
         t={t}
         locale={locale}
         theme={theme}
-        meta={meta}
-        currentPage={currentPage}
-        jumpInputText={jumpInputText}
-        cropMode={cropMode}
-        audienceProgressBar={audienceProgressBar}
-        tauriMode={tauriMode}
-        fsAccessSupported={fsAccessSupported}
-        webScreenDetailsSupported={webScreenDetailsSupported}
-        pdfWatchStatus={pdfWatchStatus}
-        typstWatchedPath={typstLive.watchedPath}
-        typstBuildStatus={typstLive.buildStatus}
-        typstCliUnavailable={Boolean(typstLive.cliStatus && !typstLive.cliStatus.available)}
-        monitors={monitors}
-        selectedMonitorIndex={selectedMonitorIndex}
-        audienceConnected={audienceConnected}
-        guardEnabled={guardEnabled}
-        activeModal={activeModal}
-        masterMenuOpen={masterMenuOpen}
-        openFileMenuOpen={openFileMenuOpen}
-        masterMenuRef={masterMenuRef}
-        openFileMenuRef={openFileMenuRef}
+        meta={deck.meta}
+        currentPage={deck.currentPage}
+        jumpInputText={deck.jumpInputText}
+        cropMode={deck.cropMode}
+        audienceProgressBar={stage.audienceProgressBar}
+        tauriMode={desktop.tauriMode}
+        fsAccessSupported={deck.fsAccessSupported}
+        webScreenDetailsSupported={desktop.webScreenDetailsSupported}
+        pdfWatchStatus={deck.pdfWatchStatus}
+        typstWatchedPath={deck.typstLive.watchedPath}
+        typstBuildStatus={deck.typstLive.buildStatus}
+        typstCliUnavailable={Boolean(
+          deck.typstLive.cliStatus && !deck.typstLive.cliStatus.available,
+        )}
+        monitors={desktop.monitors}
+        selectedMonitorIndex={desktop.selectedMonitorIndex}
+        audienceConnected={sync.audienceConnected}
+        guardEnabled={desktop.guardEnabled}
+        activeModal={ui.activeModal}
+        masterMenuOpen={ui.masterMenuOpen}
+        openFileMenuOpen={ui.openFileMenuOpen}
+        masterMenuRef={ui.masterMenuRef}
+        openFileMenuRef={ui.openFileMenuRef}
         onToggleMasterMenu={() => {
-          setMasterMenuOpen((prev) => !prev);
-          setOpenFileMenuOpen(false);
+          ui.setMasterMenuOpen((prev) => !prev);
+          ui.setOpenFileMenuOpen(false);
         }}
-        onCloseMasterMenu={() => setMasterMenuOpen(false)}
+        onCloseMasterMenu={() => ui.setMasterMenuOpen(false)}
         onToggleOpenFileMenu={() => {
-          setOpenFileMenuOpen((prev) => !prev);
-          setMasterMenuOpen(false);
+          ui.setOpenFileMenuOpen((prev) => !prev);
+          ui.setMasterMenuOpen(false);
         }}
-        onCloseOpenFileMenu={() => setOpenFileMenuOpen(false)}
-        onCloseDeck={() => void handleCloseDeck()}
-        onLoadSampleDeck={() => void handleLoadSampleDeck()}
-        onToggleWatchPdf={() => void handleToggleWatchPdf()}
-        onSelectCropMode={handleSelectCropMode}
-        onToggleSwapSplit={handleToggleSwapSplit}
-        onToggleAudienceProgressBar={handleToggleAudienceProgressBar}
-        onOpenTypstDrawer={() => typstLive.setDrawerOpen(true)}
-        onTriggerPdfPicker={() => pdfFileInputRef.current?.click()}
-        onPickTypstFile={() => void typstLive.pickAndStartWatch()}
-        onNavigateToSlide={navigateToSlide}
-        onChangeJumpInput={setJumpInputText}
-        onCommitSlideJump={commitSlideJump}
-        onSelectMonitorIndex={setSelectedMonitorIndex}
-        onRefreshMonitors={() => void refreshMonitors()}
-        onLaunchAudienceWindow={() => void handleLaunchAudienceWindow()}
-        onToggleGuard={() => setGuardEnabled((prev) => !prev)}
+        onCloseOpenFileMenu={() => ui.setOpenFileMenuOpen(false)}
+        onCloseDeck={() => void deck.handleCloseDeck()}
+        onLoadSampleDeck={() => void deck.handleLoadSampleDeck()}
+        onToggleWatchPdf={() => void deck.handleToggleWatchPdf()}
+        onSelectCropMode={deck.handleSelectCropMode}
+        onToggleSwapSplit={deck.handleToggleSwapSplit}
+        onToggleAudienceProgressBar={stage.handleToggleAudienceProgressBar}
+        onOpenTypstDrawer={() => deck.typstLive.setDrawerOpen(true)}
+        onTriggerPdfPicker={() => deck.pdfFileInputRef.current?.click()}
+        onPickTypstFile={() => void deck.typstLive.pickAndStartWatch()}
+        onNavigateToSlide={(page) => dispatchCommand({ type: 'navigate', page }, 'ui')}
+        onChangeJumpInput={deck.setJumpInputText}
+        onCommitSlideJump={deck.commitSlideJump}
+        onSelectMonitorIndex={desktop.setSelectedMonitorIndex}
+        onRefreshMonitors={() => void desktop.refreshMonitors()}
+        onLaunchAudienceWindow={() => void desktop.handleLaunchAudienceWindow()}
+        onToggleGuard={() => desktop.setGuardEnabled((prev) => !prev)}
         onToggleUiGuide={() =>
-          setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))
+          ui.setActiveModal((prev) => (prev === 'ui-guide' ? 'none' : 'ui-guide'))
         }
         onToggleHelp={() => {
-          setHelpInitialTab('shortcuts');
-          setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
+          ui.setHelpInitialTab('shortcuts');
+          ui.setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
         }}
         onToggleTheme={toggleTheme}
         onToggleLocale={toggleLocale}
       />
 
       {/* Fixed Reading Time Estimator Popover */}
-      {readingTimeAnchor && meta && (
+      {ui.readingTimeAnchor && deck.meta && (
         <ReadingTimePopover
-          anchor={readingTimeAnchor}
-          anchorRef={readingTimeBtnRef}
-          preset={readingSpeedPreset}
-          currentEstimate={currentReadingEstimate}
-          inheritedFromPage={resolvedNote.inheritedFromPage}
-          missingEstimate={missingReadingEstimate}
-          overwriteEstimate={overwriteReadingEstimate}
-          onChangePreset={handleChangeReadingSpeedPreset}
+          anchor={ui.readingTimeAnchor}
+          anchorRef={ui.readingTimeBtnRef}
+          preset={notes.readingSpeedPreset}
+          currentEstimate={notes.currentReadingEstimate}
+          inheritedFromPage={notes.resolvedNote.inheritedFromPage}
+          missingEstimate={notes.missingReadingEstimate}
+          overwriteEstimate={notes.overwriteReadingEstimate}
+          onChangePreset={notes.handleChangeReadingSpeedPreset}
           onApplyCurrent={() => {
-            if (currentReadingEstimate.estimatedSeconds > 0) {
-              void handleApplyEstimatedTargets({
-                [noteOwnerPage]: currentReadingEstimate.estimatedSeconds,
+            if (notes.currentReadingEstimate.estimatedSeconds > 0) {
+              void notes.handleApplyEstimatedTargets({
+                [notes.resolvedNote.ownerPage]: notes.currentReadingEstimate.estimatedSeconds,
               });
             }
           }}
-          onApplyMissing={() => void handleApplyEstimatedTargets(missingReadingEstimate.targets)}
-          onApplyAll={() => void handleApplyEstimatedTargets(overwriteReadingEstimate.targets)}
-          onClose={() => setReadingTimeAnchor(null)}
+          onApplyMissing={() =>
+            void notes.handleApplyEstimatedTargets(notes.missingReadingEstimate.targets)
+          }
+          onApplyAll={() =>
+            void notes.handleApplyEstimatedTargets(notes.overwriteReadingEstimate.targets)
+          }
+          onClose={() => ui.setReadingTimeAnchor(null)}
         />
       )}
 
       {/* Fixed Laser Color Popover */}
-      {laserMenuAnchor && (
+      {ui.laserMenuAnchor && (
         <LaserColorPopover
           t={t}
-          anchor={laserMenuAnchor}
-          laserColor={laserColor}
-          popoverRef={laserPopoverRef}
-          onSelectColor={handleSelectLaserColor}
+          anchor={ui.laserMenuAnchor}
+          laserColor={stage.laserColor}
+          popoverRef={ui.laserPopoverRef}
+          onSelectColor={stage.handleSelectLaserColor}
         />
       )}
 
       {/* Non-intrusive Floating Notifications (Zero Layout Push) */}
       <PresenterNotifications
         t={t}
-        errorMessage={errorMessage}
-        infoMessage={infoMessage}
-        popupBlockedUrl={popupBlockedUrl}
-        showSplitSuggestionBanner={showSplitSuggestionBanner}
-        onDismissError={() => setErrorMessage(null)}
-        onDismissInfo={() => setInfoMessage(null)}
-        onDismissPopupBlocked={() => setPopupBlockedUrl(null)}
-        onApplySplitHorizontal={() => handleSelectCropMode('split-horizontal')}
-        onDismissSplitSuggestion={() => {
-          setSplitBannerDismissed(true);
-          if (meta) {
-            void storageService.updateDeckState(meta.deckId, {
-              splitBannerDismissed: true,
-            });
-          }
-        }}
+        errorMessage={ui.errorMessage}
+        infoMessage={ui.infoMessage}
+        popupBlockedUrl={ui.popupBlockedUrl}
+        showSplitSuggestionBanner={deck.showSplitSuggestionBanner}
+        onDismissError={() => ui.setErrorMessage(null)}
+        onDismissInfo={() => ui.setInfoMessage(null)}
+        onDismissPopupBlocked={() => ui.setPopupBlockedUrl(null)}
+        onApplySplitHorizontal={() => deck.handleSelectCropMode('split-horizontal')}
+        onDismissSplitSuggestion={deck.handleDismissSplitSuggestion}
       />
 
       {/* Main Content Area: Standby vs Active 1px-Tiled Workspace */}
-      {!meta ? (
+      {!deck.meta ? (
         <StandbyView
           t={t}
-          tauriMode={tauriMode}
-          fsAccessSupported={fsAccessSupported}
-          pdfWatchActive={pdfWatchStatus.active}
-          recentDecks={recentDecks}
-          onTriggerPdfPicker={() => pdfFileInputRef.current?.click()}
-          onPickTypstFile={() => void typstLive.pickAndStartWatch()}
-          onLoadSampleDeck={handleLoadSampleDeck}
-          onToggleWatchPdf={() => void handleToggleWatchPdf()}
+          tauriMode={desktop.tauriMode}
+          fsAccessSupported={deck.fsAccessSupported}
+          pdfWatchActive={deck.pdfWatchStatus.active}
+          recentDecks={deck.recentDecks}
+          onTriggerPdfPicker={() => deck.pdfFileInputRef.current?.click()}
+          onPickTypstFile={() => void deck.typstLive.pickAndStartWatch()}
+          onLoadSampleDeck={deck.handleLoadSampleDeck}
+          onToggleWatchPdf={() => void deck.handleToggleWatchPdf()}
           onOpenQuickGuide={() => {
-            setHelpInitialTab('quickstart');
-            setActiveModal('help');
+            ui.setHelpInitialTab('quickstart');
+            ui.setActiveModal('help');
           }}
-          onOpenRecentDeck={(deckId) => void handleOpenRecentDeck(deckId)}
-          onDeleteRecentDeck={(deckId) => void handleDeleteRecentDeck(deckId)}
+          onOpenRecentDeck={(deckId) => void deck.handleOpenRecentDeck(deckId)}
+          onDeleteRecentDeck={(deckId) => void deck.handleDeleteRecentDeck(deckId)}
         />
       ) : (
+        <div
+          ref={paneSplit.splitContainerRef}
+          data-testid="pane-split-container"
+          style={
+            {
+              '--presenter-left-fr': paneSplit.leftFr,
+              '--presenter-right-fr': paneSplit.rightFr,
+            } as CSSProperties
+          }
+          className="presenter-split-layout flex-1 overflow-y-auto bg-[var(--tp-bg-canvas)] lg:overflow-hidden"
+        >
+          {/* Left / Center: PGM Tally Bar + Current Slide Stage + Context Bar + 36px Stage Dock */}
+          <StagePane
+            t={t}
+            locale={locale}
+            engine={deck.engine}
+            meta={deck.meta}
+            currentPage={deck.currentPage}
+            slideRegion={deck.slideRegion}
+            audienceConnected={sync.audienceConnected}
+            curtainMode={stage.curtainMode}
+            frozen={stage.frozen}
+            qrOverlay={stage.qrOverlay}
+            zoomState={stage.zoomState}
+            zoomMode={stage.zoomMode}
+            pointerTool={stage.pointerTool}
+            penColor={stage.penColor}
+            penWidth={stage.penWidth}
+            laserColor={stage.laserColor}
+            laserPoint={stage.laserPoint}
+            spotlightPoint={stage.spotlightPoint}
+            spotlightRadius={stage.spotlightRadius}
+            strokes={stage.strokesByPage[deck.currentPage] ?? []}
+            inkVisible={stage.inkVisible}
+            laserMenuOpen={ui.laserMenuAnchor !== null}
+            laserMenuBtnRef={ui.laserMenuBtnRef}
+            onToggleQrOnAudience={stage.handleToggleQrOnAudience}
+            onZoomChange={stage.handleZoomChange}
+            onResetZoom={() => dispatchCommand({ type: 'resetZoom' }, 'ui')}
+            onNavigatePage={(page) => dispatchCommand({ type: 'navigate', page }, 'ui')}
+            onLaserMove={stage.handleLaserMove}
+            onSpotlightMove={stage.handleSpotlightMove}
+            onSpotlightRadiusDelta={(delta) =>
+              dispatchCommand({ type: 'adjustSpotlightRadius', delta }, 'ui')
+            }
+            onHoverPointChange={stage.handleHoverPointChange}
+            onStrokeLiveUpdate={stage.handleStrokeLiveUpdate}
+            onStrokeCommit={stage.handleStrokeCommit}
+            onSelectPenColor={stage.handleSelectPenColor}
+            onAdjustPenSize={(delta) => dispatchCommand({ type: 'adjustPenSize', delta }, 'ui')}
+            onUndoStroke={stage.handleUndoStroke}
+            onClearInk={() => dispatchCommand({ type: 'clearInk' }, 'ui')}
+            onToggleInkVisibility={() => dispatchCommand({ type: 'toggleInkVisibility' }, 'ui')}
+            onToggleCurtain={(mode) => dispatchCommand({ type: 'toggleCurtain', mode }, 'ui')}
+            onToggleFreeze={() => dispatchCommand({ type: 'toggleFreeze' }, 'ui')}
+            onToggleTool={(tool) => dispatchCommand({ type: 'toggleTool', tool }, 'ui')}
+            onToggleLaserColorMenu={handleToggleLaserColorMenu}
+            onToggleZoomMode={() => dispatchCommand({ type: 'toggleZoomMode' }, 'ui')}
+            onToggleQrModal={() => ui.setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
+            onToggleGridModal={() =>
+              ui.setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))
+            }
+            onToggleOutlineModal={() =>
+              ui.setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))
+            }
+            onToggleStatsModal={handleOpenStatsModal}
+          />
+
+          {/* 1px Hairline Draggable Pane Divider */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t.paneSplitHandleAria}
+            aria-valuemin={Math.round(MIN_PANE_SPLIT_RATIO * 100)}
+            aria-valuemax={Math.round(MAX_PANE_SPLIT_RATIO * 100)}
+            aria-valuenow={paneSplit.leftPercent}
+            title={t.paneSplitHandleTitle}
+            tabIndex={0}
+            data-testid="pane-split-handle"
+            data-split-ratio={paneSplit.paneSplitRatio.toFixed(2)}
+            onPointerDown={paneSplit.handleSplitPointerDown}
+            onDoubleClick={paneSplit.handleSplitDoubleClick}
+            onKeyDown={paneSplit.handleSplitKeyDown}
+            className={`group relative z-10 -mx-[2px] hidden w-[5px] shrink-0 cursor-col-resize select-none items-center justify-center focus:outline-none lg:flex`}
+          >
             <div
-              ref={splitContainerRef}
-              data-testid="pane-split-container"
-              style={
-                {
-                  '--presenter-left-fr': leftFr,
-                  '--presenter-right-fr': rightFr,
-                } as React.CSSProperties
-              }
-              className="presenter-split-layout flex-1 overflow-y-auto bg-[var(--tp-bg-canvas)] lg:overflow-hidden"
-            >
-              {/* Left / Center: PGM Tally Bar + Current Slide Stage + Context Bar + 36px Stage Dock */}
-              <StagePane
+              className={`h-full w-px transition-colors ${
+                paneSplit.isDraggingSplit
+                  ? 'bg-[var(--tp-text-primary)]'
+                  : 'bg-[var(--tp-border-hairline)] group-hover:bg-[var(--tp-border-strong)] group-focus-visible:bg-[var(--tp-text-primary)]'
+              }`}
+            />
+          </div>
+
+          {/* Right Column: 1px-Tiled Next Preview + Timer Instrument + Speaker Notes */}
+          <div
+            data-testid="pane-right"
+            className="flex min-w-0 flex-col border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] lg:overflow-hidden lg:border-t-0"
+          >
+            {/* Top row of right column: Next Slide Preview & Timer Instrument Panel */}
+            <div className="grid grid-cols-12 items-stretch border-b border-[var(--tp-border-hairline)]">
+              {/* Next Slide Preview (Tightly fitted, zero dead whitespace) */}
+              <NextSlidePreviewPanel
                 t={t}
-                locale={locale}
-                engine={engineRef.current}
-                meta={meta}
-                currentPage={currentPage}
-                slideRegion={slideRegion}
-                audienceConnected={audienceConnected}
-                curtainMode={curtainMode}
-                frozen={frozen}
-                qrOverlay={qrOverlay}
-                zoomState={zoomState}
-                zoomMode={zoomMode}
-                pointerTool={pointerTool}
-                penColor={penColor}
-                penWidth={penWidth}
-                laserColor={laserColor}
-                laserPoint={laserPoint}
-                spotlightPoint={spotlightPoint}
-                spotlightRadius={spotlightRadius}
-                strokes={strokesByPage[currentPage] ?? []}
-                inkVisible={inkVisible}
-                laserMenuOpen={laserMenuAnchor !== null}
-                laserMenuBtnRef={laserMenuBtnRef}
-                onToggleQrOnAudience={handleToggleQrOnAudience}
-                onZoomChange={handleZoomChange}
-                onResetZoom={handleResetZoom}
-                onNavigatePage={navigateToSlide}
-                onLaserMove={handleLaserMove}
-                onSpotlightMove={handleSpotlightMove}
-                onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
-                onHoverPointChange={handleHoverPointChange}
-                onStrokeLiveUpdate={handleStrokeLiveUpdate}
-                onStrokeCommit={handleStrokeCommit}
-                onSelectPenColor={handleSelectPenColor}
-                onAdjustPenSize={handleAdjustPenSize}
-                onUndoStroke={handleUndoStroke}
-                onClearInk={handleClearInk}
-                onToggleInkVisibility={handleToggleInkVisibility}
-                onToggleCurtain={handleToggleCurtain}
-                onToggleFreeze={handleToggleFreeze}
-                onToggleTool={handleToggleTool}
-                onToggleLaserColorMenu={() => {
-                  if (laserMenuAnchor) {
-                    setLaserMenuAnchor(null);
-                    return;
-                  }
-                  const rect = laserMenuBtnRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    setLaserMenuAnchor({
-                      top: Math.max(8, Math.round(rect.top - 36)),
-                      left: Math.max(8, Math.round(rect.left - 32)),
-                    });
-                  }
-                }}
-                onToggleZoomMode={handleToggleZoomMode}
-                onToggleQrModal={() => setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
-                onToggleGridModal={() =>
-                  setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))
-                }
-                onToggleOutlineModal={() =>
-                  setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))
-                }
-                onToggleStatsModal={handleOpenStatsModal}
+                engine={deck.engine}
+                deckId={deck.meta.deckId}
+                currentPage={deck.currentPage}
+                numPages={deck.meta.numPages}
+                slideRegion={deck.slideRegion}
+                onNavigateToSlide={(page) => dispatchCommand({ type: 'navigate', page }, 'ui')}
               />
 
-              {/* 1px Hairline Draggable Pane Divider */}
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label={t.paneSplitHandleAria}
-                aria-valuemin={Math.round(MIN_PANE_SPLIT_RATIO * 100)}
-                aria-valuemax={Math.round(MAX_PANE_SPLIT_RATIO * 100)}
-                aria-valuenow={leftPercent}
-                title={t.paneSplitHandleTitle}
-                tabIndex={0}
-                data-testid="pane-split-handle"
-                data-split-ratio={paneSplitRatio.toFixed(2)}
-                onPointerDown={handleSplitPointerDown}
-                onDoubleClick={handleSplitDoubleClick}
-                onKeyDown={handleSplitKeyDown}
-                className={`group relative z-10 -mx-[2px] hidden w-[5px] shrink-0 cursor-col-resize select-none items-center justify-center focus:outline-none lg:flex`}
-              >
-                <div
-                  className={`h-full w-px transition-colors ${
-                    isDraggingSplit
-                      ? 'bg-[var(--tp-text-primary)]'
-                      : 'bg-[var(--tp-border-hairline)] group-hover:bg-[var(--tp-border-strong)] group-focus-visible:bg-[var(--tp-text-primary)]'
-                  }`}
-                />
-              </div>
-
-              {/* Right Column: 1px-Tiled Next Preview + Timer Instrument + Speaker Notes */}
-              <div
-                data-testid="pane-right"
-                className="flex min-w-0 flex-col border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] lg:overflow-hidden lg:border-t-0"
-              >
-                {/* Top row of right column: Next Slide Preview & Timer Instrument Panel */}
-                <div className="grid grid-cols-12 items-stretch border-b border-[var(--tp-border-hairline)]">
-                  {/* Next Slide Preview (Tightly fitted, zero dead whitespace) */}
-                  <NextSlidePreviewPanel
-                    t={t}
-                    engine={engineRef.current}
-                    deckId={meta.deckId}
-                    currentPage={currentPage}
-                    numPages={meta.numPages}
-                    slideRegion={slideRegion}
-                    onNavigateToSlide={navigateToSlide}
-                  />
-
-                  {/* Timer & Pacing Instrument Panel */}
-                  <TimerPacingPanel
-                    t={t}
-                    timerSettingsRef={timerSettingsRef}
-                    primaryTimerView={primaryTimerView}
-                    timerSnapshot={timerSnapshot}
-                    nowTick={nowTick}
-                    timerRunning={timerRunning}
-                    countdownMinutes={countdownMinutes}
-                    countdownInputText={countdownInputText}
-                    lastMinutesWarning={lastMinutesWarning}
-                    lastMinutesInputText={lastMinutesInputText}
-                    autoStartTimerOnFirstNav={autoStartTimerOnFirstNav}
-                    chimeEnabled={chimeEnabled}
-                    chimeVolume={chimeVolume}
-                    lastBellCount={lastBell ? lastBell.count : null}
-                    timerSettingsOpen={timerSettingsOpen}
-                    currentSlideTargetSeconds={currentSlideEntry?.targetSeconds}
-                    onTogglePrimaryTimerView={togglePrimaryTimerView}
-                    onToggleTimerSettings={() => setTimerSettingsOpen((prev) => !prev)}
-                    onChangeCountdownInput={setCountdownInputText}
-                    onCommitDurationInput={commitDurationInput}
-                    onChangeLastMinutesInput={setLastMinutesInputText}
-                    onCommitWarningInput={commitWarningInput}
-                    onChangeAutoStart={handleChangeAutoStart}
-                    onToggleChime={handleToggleChime}
-                    onRingManual={(count) => ringManual(count)}
-                    onChangeChimeVolume={handleChangeChimeVolume}
-                    onToggleTimerRunning={timerRunning ? pauseTimer : startTimer}
-                    onResetTimer={resetTimer}
-                  />
-                </div>
-
-                {/* Speaker Notes Panel (Slimmed Header & Footer) */}
-                <SpeakerNotesPanel
-                  locale={locale}
-                  t={t}
-                  exportMenuRef={exportMenuRef}
-                  readingTimeBtnRef={readingTimeBtnRef}
-                  slideTargetInputText={slideTargetInputText}
-                  isEditingNotes={isEditingNotes}
-                  draftNoteText={draftNoteText}
-                  currentSlideMarkdown={currentSlideMarkdown}
-                  noteFontSizePx={noteFontSizePx}
-                  exportMenuOpen={exportMenuOpen}
-                  hasLinkedNotesSource={Boolean(linkedNotesSource)}
-                  hasRepeatedLabels={hasRepeatedLabels}
-                  shareNotesByPageLabel={shareNotesByPageLabel}
-                  resolvedNoteGroupLabel={resolvedNote.group.label}
-                  resolvedNoteSubIndex={resolvedNote.group.subIndex}
-                  resolvedNoteSubCount={resolvedNote.group.subCount}
-                  resolvedNoteInheritedFromPage={resolvedNote.inheritedFromPage}
-                  currentReadingCjkChars={currentReadingEstimate.cjkChars}
-                  currentReadingLatinWords={currentReadingEstimate.latinWords}
-                  currentReadingEstimatedSeconds={currentReadingEstimate.estimatedSeconds}
-                  readingTimePopoverOpen={readingTimeAnchor !== null}
-                  onAdjustFontSize={(delta) => void handleAdjustFontSize(delta)}
-                  onChangeSlideTargetInput={setSlideTargetInputText}
-                  onCommitSlideTargetInput={(raw) => void commitSlideTargetInput(raw)}
-                  onOpenNotesEditor={openNotesEditor}
-                  onSaveNotesEditor={() => void saveNotesEditor()}
-                  onChangeDraftNoteText={setDraftNoteText}
-                  onOpenNotesImport={() => setActiveModal('notes-import')}
-                  onImportEmbeddedNotes={() => void handleImportEmbeddedNotes()}
-                  onToggleExportMenu={() => setExportMenuOpen((prev) => !prev)}
-                  onCloseExportMenu={() => setExportMenuOpen(false)}
-                  onOverwriteLinkedMarkdown={() => void handleOverwriteLinkedMarkdown()}
-                  onExportNotes={handleExportNotes}
-                  onChangeShareNotesByPageLabel={(next) => {
-                    setShareNotesByPageLabel(next);
-                    void storageService.savePrefs({ shareNotesByPageLabel: next });
-                  }}
-                  onToggleReadingTimePopover={() => {
-                    if (readingTimeAnchor) {
-                      setReadingTimeAnchor(null);
-                      return;
-                    }
-                    const rect = readingTimeBtnRef.current?.getBoundingClientRect();
-                    if (rect) {
-                      setReadingTimeAnchor({
-                        top: Math.round(rect.bottom + 6),
-                        left: Math.round(rect.left),
-                        triggerTop: Math.round(rect.top),
-                        triggerRight: Math.round(rect.right),
-                      });
-                    }
-                  }}
-                />
-              </div>
+              {/* Timer & Pacing Instrument Panel */}
+              <TimerPacingPanel
+                t={t}
+                timerSettingsRef={ui.timerSettingsRef}
+                primaryTimerView={timer.primaryTimerView}
+                timerSnapshot={timer.timerSnapshot}
+                nowTick={timer.nowTick}
+                timerRunning={timer.timerRunning}
+                countdownMinutes={timer.countdownMinutes}
+                countdownInputText={timer.countdownInputText}
+                lastMinutesWarning={timer.lastMinutesWarning}
+                lastMinutesInputText={timer.lastMinutesInputText}
+                autoStartTimerOnFirstNav={timer.autoStartTimerOnFirstNav}
+                chimeEnabled={timer.chimeEnabled}
+                chimeVolume={timer.chimeVolume}
+                lastBellCount={timer.lastBell ? timer.lastBell.count : null}
+                timerSettingsOpen={ui.timerSettingsOpen}
+                currentSlideTargetSeconds={notes.currentSlideEntry?.targetSeconds}
+                onTogglePrimaryTimerView={timer.togglePrimaryTimerView}
+                onToggleTimerSettings={() => ui.setTimerSettingsOpen((prev) => !prev)}
+                onChangeCountdownInput={timer.setCountdownInputText}
+                onCommitDurationInput={timer.commitDurationInput}
+                onChangeLastMinutesInput={timer.setLastMinutesInputText}
+                onCommitWarningInput={timer.commitWarningInput}
+                onChangeAutoStart={timer.handleChangeAutoStart}
+                onToggleChime={timer.handleToggleChime}
+                onRingManual={(count) => timer.ringManual(count)}
+                onChangeChimeVolume={timer.handleChangeChimeVolume}
+                onToggleTimerRunning={timer.timerRunning ? timer.pauseTimer : timer.startTimer}
+                onResetTimer={timer.resetTimer}
+              />
             </div>
+
+            {/* Speaker Notes Panel (Slimmed Header & Footer) */}
+            <SpeakerNotesPanel
+              locale={locale}
+              t={t}
+              exportMenuRef={ui.exportMenuRef}
+              readingTimeBtnRef={ui.readingTimeBtnRef}
+              slideTargetInputText={notes.slideTargetInputText}
+              isEditingNotes={notes.isEditingNotes}
+              draftNoteText={notes.draftNoteText}
+              currentSlideMarkdown={notes.currentSlideMarkdown}
+              noteFontSizePx={notes.noteFontSizePx}
+              exportMenuOpen={ui.exportMenuOpen}
+              hasLinkedNotesSource={Boolean(notes.linkedNotesSource)}
+              hasRepeatedLabels={notes.hasRepeatedLabels}
+              shareNotesByPageLabel={notes.shareNotesByPageLabel}
+              resolvedNoteGroupLabel={notes.resolvedNote.group.label}
+              resolvedNoteSubIndex={notes.resolvedNote.group.subIndex}
+              resolvedNoteSubCount={notes.resolvedNote.group.subCount}
+              resolvedNoteInheritedFromPage={notes.resolvedNote.inheritedFromPage}
+              currentReadingCjkChars={notes.currentReadingEstimate.cjkChars}
+              currentReadingLatinWords={notes.currentReadingEstimate.latinWords}
+              currentReadingEstimatedSeconds={notes.currentReadingEstimate.estimatedSeconds}
+              readingTimePopoverOpen={ui.readingTimeAnchor !== null}
+              onAdjustFontSize={(delta) => void notes.handleAdjustFontSize(delta)}
+              onChangeSlideTargetInput={notes.setSlideTargetInputText}
+              onCommitSlideTargetInput={(raw) => void notes.commitSlideTargetInput(raw)}
+              onOpenNotesEditor={notes.openNotesEditor}
+              onSaveNotesEditor={() => void notes.saveNotesEditor()}
+              onChangeDraftNoteText={notes.setDraftNoteText}
+              onOpenNotesImport={() => ui.setActiveModal('notes-import')}
+              onImportEmbeddedNotes={() => void notes.handleImportEmbeddedNotes()}
+              onToggleExportMenu={() => ui.setExportMenuOpen((prev) => !prev)}
+              onCloseExportMenu={() => ui.setExportMenuOpen(false)}
+              onOverwriteLinkedMarkdown={() => void notes.handleOverwriteLinkedMarkdown()}
+              onExportNotes={notes.handleExportNotes}
+              onChangeShareNotesByPageLabel={notes.handleChangeShareNotesByPageLabel}
+              onToggleReadingTimePopover={handleToggleReadingTimePopover}
+            />
+          </div>
+        </div>
       )}
 
       {/* Slide Grid, Outline, Lazy Modals & Close Guard Modal */}
       <PresenterModals
         t={t}
-        activeModal={activeModal}
-        helpInitialTab={helpInitialTab}
-        meta={meta}
-        engine={engineRef.current}
-        currentPage={currentPage}
-        slideRegion={slideRegion}
-        qrOverlay={qrOverlay}
-        rehearsalReport={rehearsalReport}
-        typstLive={typstLive}
-        closeGuardModalOpen={closeGuardModalOpen}
-        onCloseModal={() => setActiveModal('none')}
-        onNavigateToSlide={navigateToSlide}
-        onChooseNotesFile={() => void handleChooseNotesFile()}
-        onDropNotesFile={(file) => void handleSidecarFile(file)}
-        onImportEmbeddedNotes={() => void handleImportEmbeddedNotes()}
+        activeModal={ui.activeModal}
+        helpInitialTab={ui.helpInitialTab}
+        meta={deck.meta}
+        engine={deck.engine}
+        currentPage={deck.currentPage}
+        slideRegion={deck.slideRegion}
+        qrOverlay={stage.qrOverlay}
+        rehearsalReport={timer.rehearsalReport}
+        typstLive={deck.typstLive}
+        closeGuardModalOpen={ui.closeGuardModalOpen}
+        onCloseModal={() => ui.setActiveModal('none')}
+        onNavigateToSlide={(page) => dispatchCommand({ type: 'navigate', page }, 'ui')}
+        onChooseNotesFile={() => void notes.handleChooseNotesFile()}
+        onDropNotesFile={(file) => void notes.handleSidecarFile(file)}
+        onImportEmbeddedNotes={() => void notes.handleImportEmbeddedNotes()}
         onDownloadText={triggerTextDownload}
-        onChangeQrUrl={handleChangeQrUrl}
-        onChangeQrLabel={handleChangeQrLabel}
-        onToggleQrOnAudience={handleToggleQrOnAudience}
-        onApplyActualAsTargets={(targets) => void handleApplyActualAsTargets(targets)}
-        onCloseGuardKeepPresenting={() => setCloseGuardModalOpen(false)}
+        onChangeQrUrl={stage.handleChangeQrUrl}
+        onChangeQrLabel={stage.handleChangeQrLabel}
+        onToggleQrOnAudience={stage.handleToggleQrOnAudience}
+        onApplyActualAsTargets={(targets) => void notes.handleApplyActualAsTargets(targets)}
+        onCloseGuardKeepPresenting={() => ui.setCloseGuardModalOpen(false)}
         onCloseGuardForceExit={() => {
-          setCloseGuardModalOpen(false);
-          setGuardEnabled(false);
-          handleForceCloseApp();
+          ui.setCloseGuardModalOpen(false);
+          desktop.setGuardEnabled(false);
+          desktop.handleForceCloseApp();
         }}
       />
     </main>

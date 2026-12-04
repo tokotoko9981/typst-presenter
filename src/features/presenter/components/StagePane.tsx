@@ -75,7 +75,7 @@ export interface StagePaneProps {
   onSpotlightMove: (pt: NormalizedPoint | null) => void;
   onSpotlightRadiusDelta: (delta: number) => void;
   onHoverPointChange: (pt: NormalizedPoint | null) => void;
-  onStrokeLiveUpdate: (stroke: InkStroke | null) => void;
+  onStrokeLiveUpdate: (stroke: InkStroke) => void;
   onStrokeCommit: (stroke: InkStroke) => void;
   onSelectPenColor: (hex: string) => void;
   onAdjustPenSize: (delta: number) => void;

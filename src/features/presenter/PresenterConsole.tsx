@@ -669,12 +669,12 @@ export function PresenterConsole() {
       void storageService.updateDeckState(meta.deckId, { currentPage: clamped });
 
       if (!frozen) {
-        handleResetZoom();
         syncBridgeRef.current?.post({
           type: 'NAVIGATE',
           page: clamped,
           strokesForPage: strokesByPage[clamped] ?? [],
         });
+        handleResetZoom();
       } else {
         resetZoomLocal();
       }

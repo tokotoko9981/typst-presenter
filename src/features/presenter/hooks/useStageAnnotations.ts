@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { DEFAULT_PREFS, storageService } from '../../../core/storage/StorageService.ts';
-import type { UserPreferences } from '../../../core/storage/types.ts';
+import type { PresenterPrefs } from '../../../core/storage/types.ts';
 import type {
   CurtainMode,
   InkStroke,
@@ -72,7 +72,7 @@ export function useStageAnnotations({
   const strokesByPageRef = useRef(strokesByPage);
   strokesByPageRef.current = strokesByPage;
 
-  const restoreAnnotationPrefs = useCallback((prefs: UserPreferences) => {
+  const restoreAnnotationPrefs = useCallback((prefs: PresenterPrefs) => {
     setLaserColor(prefs.laserColor || DEFAULT_PREFS.laserColor);
     setPenColor(prefs.penColor || DEFAULT_PREFS.penColor);
     setPenWidth(clampPenWidth(prefs.penWidth));

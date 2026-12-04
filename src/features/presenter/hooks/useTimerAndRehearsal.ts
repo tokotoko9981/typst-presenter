@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clampChimeVolume } from '../../../core/audio/ChimeEngine.ts';
 import { DEFAULT_PREFS, storageService } from '../../../core/storage/StorageService.ts';
-import type { UserPreferences } from '../../../core/storage/types.ts';
+import type { PresenterPrefs } from '../../../core/storage/types.ts';
 import { RehearsalTracker } from '../../../core/timer/RehearsalTracker.ts';
 import { computeTimerSnapshot } from '../../../core/timer/TimerEngine.ts';
 import { useChimeAlerts } from './useChimeAlerts.ts';
@@ -73,7 +73,7 @@ export function useTimerAndRehearsal({
     setLastMinutesInputText(String(minutes));
   }, []);
 
-  const restoreTimerPrefs = useCallback((prefs: UserPreferences) => {
+  const restoreTimerPrefs = useCallback((prefs: PresenterPrefs) => {
     setCountdownMinutes(prefs.countdownMinutes);
     setCountdownInputText(String(prefs.countdownMinutes));
     setLastMinutesWarning(prefs.lastMinutesWarning);

@@ -127,6 +127,7 @@ npm run tauri:build
 
 ## 主な変更履歴
 
+- **v0.6.2（Phase 6A 品質・保守性強化）**: マスターバーのテーマ／言語切替昇格とタリー色統一、GitHub Actions フル CI 化（Frontend / Rust / Playwright E2E・Node 24 対応）、未使用翻訳キー整理・遅延読込・Vite チャンク分割、および `PresenterConsole.tsx` のコンポーネント／フック分割（5,055 行 → 422 行・`PresenterCommandDispatcher` 導入）。
 - **v0.6.0〜v0.6.1（UI 全面刷新・[DESIGN.md](./DESIGN.md)）**: 放送スイッチャー／ステージ計器盤型の 1px タイリング構成（40px 単段マスターバー、Standby 画面、非侵襲トースト、PGM タリー帯、36px ステージ制御ドック、計器盤タイマー、モノクロ HUD 型 UI 操作ガイド、技術リファレンス型ヘルプ）へ刷新。
 - **Phase 4（v0.4.x〜v0.5.0）**: 公式サンプル刷新、原稿文字数からの目標時間自動見積もり、左右ペイン分割比率のドラッグ調整。
 - **Phase 3（v0.4.0）**: Tauri v2 デスクトップ `.typ` 直接コンパイル監視とコンパイル保護、単一 `.typ` 原稿対応、論理スライド合算。

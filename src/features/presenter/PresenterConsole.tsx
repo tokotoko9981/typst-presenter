@@ -1,23 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BarChart3,
-  ChevronDown,
-  Crosshair,
-  Eye,
-  EyeOff,
-  Focus,
-  LayoutGrid,
-  ListTree,
-  Minus,
-  PenTool,
-  Plus,
-  QrCode,
-  Snowflake,
-  Trash2,
-  Undo2,
-  ZoomIn,
-} from 'lucide-react';
-import { LASER_COLOR_SWATCHES, SlideStage } from '../../components/SlideStage.tsx';
 import { clampChimeVolume } from '../../core/audio/ChimeEngine.ts';
 import {
   FileWatchService,
@@ -106,18 +87,19 @@ import type {
   SyncMessage,
   ZoomState,
 } from '../../core/sync/types.ts';
-import { DEFAULT_ZOOM_STATE, isZoomed, zoomAtPoint } from '../../core/zoom/zoomMath.ts';
+import { DEFAULT_ZOOM_STATE, isZoomed } from '../../core/zoom/zoomMath.ts';
 import { RehearsalTracker } from '../../core/timer/RehearsalTracker.ts';
 import { computeTimerSnapshot } from '../../core/timer/TimerEngine.ts';
 import type { HelpModalTab } from './HelpModal.tsx';
-import { BlackoutScreenIcon, WhiteoutScreenIcon } from './components/CurtainIcons.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 
+import { LaserColorPopover } from './components/LaserColorPopover.tsx';
 import { MasterBar } from './components/MasterBar.tsx';
 import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
 import { PresenterModals } from './components/PresenterModals.tsx';
 import { PresenterNotifications } from './components/PresenterNotifications.tsx';
 import { SpeakerNotesPanel } from './components/SpeakerNotesPanel.tsx';
+import { StagePane } from './components/StagePane.tsx';
 import { StandbyView } from './components/StandbyView.tsx';
 import { TimerPacingPanel } from './components/TimerPacingPanel.tsx';
 import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
@@ -152,14 +134,6 @@ function triggerTextDownload(filename: string, content: string, mimeType: string
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-
-const PEN_COLOR_SWATCHES = [
-  { id: 'red', label: 'Red', hex: '#ef4444' },
-  { id: 'blue', label: 'Blue', hex: '#3b82f6' },
-  { id: 'yellow', label: 'Yellow', hex: '#facc15' },
-  { id: 'green', label: 'Green', hex: '#22c55e' },
-  { id: 'white', label: 'White', hex: '#ffffff' },
-] as const;
 
 function clampPenWidth(width: number): number {
   if (!Number.isFinite(width)) return DEFAULT_PREFS.penWidth;
@@ -2467,9 +2441,6 @@ export function PresenterConsole() {
     }
   };
 
-  const iconBtnClass =
-    'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
-
   return (
     <main
       data-testid="presenter-shell"
@@ -2587,48 +2558,13 @@ export function PresenterConsole() {
 
       {/* Fixed Laser Color Popover */}
       {laserMenuAnchor && (
-        <div
-          ref={laserPopoverRef}
-          role="menu"
-          data-testid="laser-color-popover"
-          aria-label={t.laserColorMenuTooltip}
-          style={{ top: `${laserMenuAnchor.top}px`, left: `${laserMenuAnchor.left}px` }}
-          className="fixed z-50 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
-        >
-          {LASER_COLOR_SWATCHES.map((swatch) => {
-            const selected = laserColor.toLowerCase() === swatch.hex.toLowerCase();
-            const label =
-              swatch.id === 'red'
-                ? t.laserColorRed
-                : swatch.id === 'green'
-                  ? t.laserColorGreen
-                  : t.laserColorBlue;
-            return (
-              <button
-                key={swatch.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                data-testid={`laser-color-${swatch.id}`}
-                aria-label={label}
-                title={label}
-                onClick={() => handleSelectLaserColor(swatch.hex)}
-                className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium transition ${
-                  selected
-                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-hover)] text-[var(--tp-text-primary)]'
-                    : 'border-transparent text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: swatch.hex }}
-                  className="h-2.5 w-2.5 rounded-full"
-                />
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <LaserColorPopover
+          t={t}
+          anchor={laserMenuAnchor}
+          laserColor={laserColor}
+          popoverRef={laserPopoverRef}
+          onSelectColor={handleSelectLaserColor}
+        />
       )}
 
       {/* Non-intrusive Floating Notifications (Zero Layout Push) */}
@@ -2687,579 +2623,92 @@ export function PresenterConsole() {
               className="presenter-split-layout flex-1 overflow-y-auto bg-[var(--tp-bg-canvas)] lg:overflow-hidden"
             >
               {/* Left / Center: PGM Tally Bar + Current Slide Stage + Context Bar + 36px Stage Dock */}
-              <div
-                data-testid="pane-left"
-                className="relative flex min-h-[280px] min-w-0 flex-col overflow-hidden bg-[var(--tp-bg-canvas)] lg:min-h-0"
-              >
-                {/* PGM / PVW Broadcast Tally Strip */}
-                {(() => {
-                  const tallyTone =
-                    curtainMode === 'black' || curtainMode === 'white' || frozen
-                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                      : audienceConnected
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                        : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
-                  const tallyDot =
-                    curtainMode === 'black' || curtainMode === 'white' || frozen
-                      ? 'bg-amber-500'
-                      : audienceConnected
-                        ? 'bg-emerald-500'
-                        : 'bg-[var(--tp-text-muted)]/50';
-                  const tallyLabel =
-                    curtainMode === 'black'
-                      ? t.tallyBlackout
-                      : curtainMode === 'white'
-                        ? t.tallyWhiteout
-                        : frozen
-                          ? t.tallyFrozen
-                          : audienceConnected
-                            ? t.onAirLabel
-                            : t.tallyOffline;
-                  const tallyTitle =
-                    curtainMode === 'black'
-                      ? locale === 'ja'
-                        ? '黒画面カーテンで聴衆画面を遮断中 (B / Esc で解除)'
-                        : 'Blackout curtain active on Audience (press B or Esc to clear)'
-                      : curtainMode === 'white'
-                        ? locale === 'ja'
-                          ? '白画面カーテンで聴衆画面を遮断中 (W / Esc で解除)'
-                          : 'Whiteout curtain active on Audience (press W or Esc to clear)'
-                        : frozen
-                          ? locale === 'ja'
-                            ? '聴衆画面を現在のスライドで固定中 (F で解除)'
-                            : 'Audience display frozen on current slide (press F to unfreeze)'
-                          : audienceConnected
-                            ? locale === 'ja'
-                              ? '聴衆ウィンドウへ送出中'
-                              : 'Sending live output to Audience window'
-                            : locale === 'ja'
-                              ? '聴衆ウィンドウ未接続（右上の「聴衆画面」ボタンで開きます）'
-                              : 'Audience window disconnected (click Audience at top-right to open)';
-                  return (
-                    <div
-                      data-testid="stage-tally-bar"
-                      title={tallyTitle}
-                      className={`flex h-6 shrink-0 items-center justify-between border-b px-2.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${tallyTone}`}
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tallyDot}`} />
-                        <span>{tallyLabel}</span>
-                      </span>
-                      <span className="tabular-nums">
-                        {t.slideLabel} {String(currentPage).padStart(2, '0')} / {String(meta.numPages).padStart(2, '0')}
-                      </span>
-                    </div>
-                  );
-                })()}
-
-                <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 pb-10">
-                  {qrOverlay.visible && (
-                    <div
-                      data-testid="presenter-qr-active-badge"
-                      className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)]"
-                    >
-                      <QrCode className="h-3 w-3 text-emerald-500" aria-hidden="true" />
-                      <span>{t.qrActiveBadge}</span>
-                      <button
-                        type="button"
-                        onClick={handleToggleQrOnAudience}
-                        className="ml-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[10px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-                      >
-                        {t.dismiss}
-                      </button>
-                    </div>
-                  )}
-
-                  {(zoomMode || isZoomed(zoomState)) && (
-                    <div
-                      data-testid="zoom-hud"
-                      className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-primary)]"
-                    >
-                      <span className="font-mono font-semibold tabular-nums">
-                        {zoomState.scale.toFixed(1)}x
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={t.zoomOutBtn}
-                        title={t.zoomOutBtn}
-                        onClick={() =>
-                          handleZoomChange(zoomAtPoint(zoomState, zoomState.scale / 1.25, 0.5, 0.5))
-                        }
-                        className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        -
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={t.zoomInBtn}
-                        title={t.zoomInBtn}
-                        onClick={() =>
-                          handleZoomChange(zoomAtPoint(zoomState, zoomState.scale * 1.25, 0.5, 0.5))
-                        }
-                        className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        +
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="zoom-reset-button"
-                        onClick={handleResetZoom}
-                        className="rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-hover)] px-1.5 py-0.5 font-medium text-[var(--tp-text-primary)]"
-                      >
-                        {t.zoomResetBtn}
-                      </button>
-                    </div>
-                  )}
-
-                  <SlideStage
-                    engine={engineRef.current}
-                    deckId={meta.deckId}
-                    pageNumber={currentPage}
-                    cropRegion={slideRegion}
-                    canvasTestId="presenter-slide-canvas"
-                    stageTestId="presenter-stage"
-                    interactive={true}
-                    showLinks={true}
-                    pointerTool={pointerTool}
-                    penColor={penColor}
-                    penWidth={penWidth}
-                    laserColor={laserColor}
-                    laserPoint={laserPoint}
-                    spotlightPoint={spotlightPoint}
-                    spotlightRadius={spotlightRadius}
-                    strokes={strokesByPage[currentPage] ?? []}
-                    inkVisible={inkVisible}
-                    curtainMode={curtainMode}
-                    isAudience={false}
-                    zoomState={zoomState}
-                    zoomMode={zoomMode}
-                    onZoomChange={handleZoomChange}
-                    onNavigatePage={navigateToSlide}
-                    onSwipeNext={() => {
-                      if (currentPage < meta.numPages) navigateToSlide(currentPage + 1);
-                    }}
-                    onSwipePrev={() => {
-                      if (currentPage > 1) navigateToSlide(currentPage - 1);
-                    }}
-                    onLaserMove={(pt) => {
-                      setLaserPoint(pt);
-                      syncBridgeRef.current?.post({
-                        type: 'LASER_MOVE',
-                        active: pt !== null,
-                        point: pt,
-                        color: laserColor,
-                      });
-                    }}
-                    onSpotlightMove={(pt) => {
-                      setSpotlightPoint(pt);
-                      syncBridgeRef.current?.post({
-                        type: 'SPOTLIGHT_MOVE',
-                        active: pt !== null,
-                        point: pt,
-                        radius: spotlightRadius,
-                      });
-                    }}
-                    onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
-                    onHoverPointChange={(pt) => {
-                      lastStageHoverRef.current = pt;
-                    }}
-                    onStrokeLiveUpdate={handleStrokeLiveUpdate}
-                    onStrokeCommit={handleStrokeCommit}
-                  />
-                </div>
-
-                {/* Contextual Tool Expansion Bar (Only when Pen, Spotlight, or active page strokes) */}
-                {(pointerTool === 'pen' ||
-                  pointerTool === 'spotlight' ||
-                  (strokesByPage[currentPage]?.length ?? 0) > 0 ||
-                  !inkVisible) && (
-                  <div
-                    data-testid="stage-context-bar"
-                    className="absolute inset-x-0 bottom-9 z-20 flex h-8 items-center justify-between gap-2 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                  >
-                    <div className="flex shrink-0 items-center gap-2">
-                      {pointerTool === 'pen' && (
-                        <>
-                          <div
-                            role="group"
-                            title={t.inkColorsLabel}
-                            aria-label="Ink colors"
-                            className="flex items-center gap-1"
-                          >
-                            {PEN_COLOR_SWATCHES.map((swatch) => {
-                              const selected = penColor === swatch.hex;
-                              const isWhite = swatch.id === 'white';
-                              return (
-                                <button
-                                  key={swatch.id}
-                                  type="button"
-                                  data-testid={`pen-color-${swatch.id}`}
-                                  aria-label={`Ink color ${swatch.label}`}
-                                  aria-pressed={selected}
-                                  title={swatch.label}
-                                  onClick={() => handleSelectPenColor(swatch.hex)}
-                                  style={{ backgroundColor: swatch.hex }}
-                                  className={`h-3.5 w-3.5 rounded-full border transition ${
-                                    selected
-                                      ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
-                                      : isWhite
-                                        ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
-                                        : 'border-black/30 opacity-85 hover:opacity-100'
-                                  }`}
-                                />
-                              );
-                            })}
-                          </div>
-
-                          <span className="h-4 w-px bg-[var(--tp-border-hairline)]" aria-hidden="true" />
-
-                          <div
-                            role="group"
-                            title={t.penWidthLabel}
-                            aria-label="Pen width"
-                            className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
-                          >
-                            <button
-                              type="button"
-                              aria-label="Pen size -"
-                              title={t.penMinus}
-                              onClick={() => handleAdjustPenSize(-0.004)}
-                              className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                            </button>
-                            <span
-                              aria-hidden="true"
-                              className="flex h-full w-4 items-center justify-center bg-[var(--tp-bg-canvas)]"
-                            >
-                              <span
-                                style={{
-                                  backgroundColor: penColor,
-                                  width: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                                  height: `${Math.max(4, Math.min(10, Math.round(penWidth * 550 + 3)))}px`,
-                                }}
-                                className={`rounded-full ${
-                                  penColor.toLowerCase() === '#ffffff' ? 'ring-1 ring-[var(--tp-border-strong)]' : ''
-                                }`}
-                              />
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Pen size +"
-                              title={t.penPlus}
-                              onClick={() => handleAdjustPenSize(0.004)}
-                              className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </>
-                      )}
-
-                      {pointerTool === 'spotlight' && (
-                        <div
-                          role="group"
-                          title={t.spotlightSizeLabel}
-                          aria-label="Spotlight radius"
-                          className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
-                        >
-                          <button
-                            type="button"
-                            data-testid="spotlight-size-down"
-                            aria-label="Spotlight size -"
-                            title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
-                            onClick={() => handleAdjustSpotlightRadius(-0.04)}
-                            className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                          >
-                            <Minus className="h-2.5 w-2.5" aria-hidden="true" />
-                          </button>
-                          <span
-                            data-testid="spotlight-radius-readout"
-                            aria-hidden="true"
-                            className="inline-flex h-full min-w-[30px] items-center justify-center bg-[var(--tp-bg-canvas)] px-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] tabular-nums"
-                          >
-                            {Math.round(spotlightRadius * 100)}%
-                          </span>
-                          <button
-                            type="button"
-                            data-testid="spotlight-size-up"
-                            aria-label="Spotlight size +"
-                            title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
-                            onClick={() => handleAdjustSpotlightRadius(0.04)}
-                            className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                          >
-                            <Plus className="h-2.5 w-2.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {(pointerTool === 'pen' ||
-                      (strokesByPage[currentPage]?.length ?? 0) > 0 ||
-                      !inkVisible) && (
-                      <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          type="button"
-                          aria-label={t.undoBtn}
-                          title={t.undoBtn}
-                          onClick={handleUndoStroke}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Undo2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={t.clearInkBtn}
-                          title={t.clearInkBtn}
-                          onClick={handleClearInk}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="toggle-ink-visibility"
-                          aria-label={t.inkBtn}
-                          title={t.inkBtn}
-                          aria-pressed={inkVisible}
-                          onClick={handleToggleInkVisibility}
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition ${
-                            inkVisible
-                              ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                              : 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                          }`}
-                        >
-                          {inkVisible ? (
-                            <Eye className="h-3 w-3" aria-hidden="true" />
-                          ) : (
-                            <EyeOff className="h-3 w-3" aria-hidden="true" />
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 36px Stage Control Dock */}
-                <div
-                  data-testid="stage-dock"
-                  className="flex h-9 shrink-0 items-center justify-between gap-2 overflow-x-auto border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                >
-                  {/* Group 1: Stage Curtains & Freeze */}
-                  <div
-                    data-coachmark-group="stage"
-                    data-coachmark-block="stage-curtain"
-                    aria-label={t.uiGuideStageCurtain}
-                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-                  >
-                    <button
-                      type="button"
-                      aria-label={t.blackoutBtn}
-                      title={t.blackoutBtn}
-                      aria-pressed={curtainMode === 'black'}
-                      onClick={() => handleToggleCurtain('black')}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        curtainMode === 'black'
-                          ? 'border-red-500/80 bg-red-500/20 text-red-600 dark:text-red-400'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <BlackoutScreenIcon />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={t.whiteoutBtn}
-                      title={t.whiteoutBtn}
-                      aria-pressed={curtainMode === 'white'}
-                      onClick={() => handleToggleCurtain('white')}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        curtainMode === 'white'
-                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <WhiteoutScreenIcon />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={t.freezeBtn}
-                      title={t.freezeBtn}
-                      aria-pressed={frozen}
-                      onClick={handleToggleFreeze}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        frozen
-                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {/* Group 2: Pointer, Spotlight, Zoom & Pen */}
-                  <div
-                    data-coachmark-group="stage"
-                    data-coachmark-block="stage-pointer"
-                    aria-label={t.uiGuideStagePointer}
-                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-                  >
-                    <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
-                      <button
-                        type="button"
-                        aria-label={t.laserBtn}
-                        title={t.laserBtn}
-                        aria-pressed={pointerTool === 'laser'}
-                        onClick={() => handleToggleTool('laser')}
-                        className={`relative inline-flex h-full w-7 shrink-0 items-center justify-center transition ${
-                          pointerTool === 'laser'
-                            ? 'bg-red-500/20 text-red-600 dark:text-red-400'
-                            : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-                        }`}
-                      >
-                        <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span
-                          aria-hidden="true"
-                          style={{ backgroundColor: laserColor }}
-                          className="absolute right-0.5 bottom-0.5 h-1.5 w-1.5 rounded-full"
-                        />
-                      </button>
-                      <button
-                        ref={laserMenuBtnRef}
-                        type="button"
-                        data-testid="laser-color-menu-button"
-                        aria-label={t.laserColorMenuTooltip}
-                        title={t.laserColorMenuTooltip}
-                        aria-haspopup="menu"
-                        aria-expanded={laserMenuAnchor !== null}
-                        onClick={() => {
-                          if (laserMenuAnchor) {
-                            setLaserMenuAnchor(null);
-                            return;
-                          }
-                          const rect = laserMenuBtnRef.current?.getBoundingClientRect();
-                          if (rect) {
-                            setLaserMenuAnchor({
-                              top: Math.max(8, Math.round(rect.top - 36)),
-                              left: Math.max(8, Math.round(rect.left - 32)),
-                            });
-                          }
-                        }}
-                        className="inline-flex h-full w-4 shrink-0 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
-                      >
-                        <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label={t.spotlightBtn}
-                      title={t.spotlightBtn}
-                      aria-pressed={pointerTool === 'spotlight'}
-                      onClick={() => handleToggleTool('spotlight')}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        pointerTool === 'spotlight'
-                          ? 'border-amber-500/80 bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <Focus className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="zoom-toggle-button"
-                      aria-label={t.zoomBtn}
-                      title={t.zoomBtn}
-                      aria-pressed={zoomMode || isZoomed(zoomState)}
-                      onClick={handleToggleZoomMode}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        zoomMode || isZoomed(zoomState)
-                          ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={t.penBtn}
-                      title={t.penBtn}
-                      aria-pressed={pointerTool === 'pen'}
-                      onClick={() => handleToggleTool('pen')}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        pointerTool === 'pen'
-                          ? 'border-red-500/80 bg-red-500/20 text-red-600 dark:text-red-400'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-
-                  {/* Group 3: QR / Grid / Outline / Stats */}
-                  <div
-                    data-coachmark-group="stage"
-                    data-coachmark-block="stage-views"
-                    aria-label={t.uiGuideStageViews}
-                    className="flex shrink-0 items-center gap-1 whitespace-nowrap"
-                  >
-                    <button
-                      type="button"
-                      data-testid="qr-overlay-button"
-                      aria-label={t.qrBtn}
-                      title={t.qrBtn}
-                      aria-pressed={qrOverlay.visible}
-                      onClick={() => setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
-                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition ${
-                        qrOverlay.visible
-                          ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={t.gridAria}
-                      title={t.gridBtn}
-                      onClick={() => setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))}
-                      className={iconBtnClass}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      aria-label={t.outlineBtn}
-                      title={t.outlineBtn}
-                      onClick={() => setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))}
-                      className={iconBtnClass}
-                    >
-                      <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="open-stats-button"
-                      aria-label={t.statsBtn}
-                      title={t.statsBtn}
-                      disabled={!meta}
-                      onClick={() => {
-                        if (!meta) return;
-                        setNowTick(Date.now());
-                        setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
-                      }}
-                      className={iconBtnClass}
-                    >
-                      <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <StagePane
+                t={t}
+                locale={locale}
+                engine={engineRef.current}
+                meta={meta}
+                currentPage={currentPage}
+                slideRegion={slideRegion}
+                audienceConnected={audienceConnected}
+                curtainMode={curtainMode}
+                frozen={frozen}
+                qrOverlay={qrOverlay}
+                zoomState={zoomState}
+                zoomMode={zoomMode}
+                pointerTool={pointerTool}
+                penColor={penColor}
+                penWidth={penWidth}
+                laserColor={laserColor}
+                laserPoint={laserPoint}
+                spotlightPoint={spotlightPoint}
+                spotlightRadius={spotlightRadius}
+                strokes={strokesByPage[currentPage] ?? []}
+                inkVisible={inkVisible}
+                laserMenuOpen={laserMenuAnchor !== null}
+                laserMenuBtnRef={laserMenuBtnRef}
+                onToggleQrOnAudience={handleToggleQrOnAudience}
+                onZoomChange={handleZoomChange}
+                onResetZoom={handleResetZoom}
+                onNavigatePage={navigateToSlide}
+                onLaserMove={(pt) => {
+                  setLaserPoint(pt);
+                  syncBridgeRef.current?.post({
+                    type: 'LASER_MOVE',
+                    active: pt !== null,
+                    point: pt,
+                    color: laserColor,
+                  });
+                }}
+                onSpotlightMove={(pt) => {
+                  setSpotlightPoint(pt);
+                  syncBridgeRef.current?.post({
+                    type: 'SPOTLIGHT_MOVE',
+                    active: pt !== null,
+                    point: pt,
+                    radius: spotlightRadius,
+                  });
+                }}
+                onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
+                onHoverPointChange={(pt) => {
+                  lastStageHoverRef.current = pt;
+                }}
+                onStrokeLiveUpdate={handleStrokeLiveUpdate}
+                onStrokeCommit={handleStrokeCommit}
+                onSelectPenColor={handleSelectPenColor}
+                onAdjustPenSize={handleAdjustPenSize}
+                onUndoStroke={handleUndoStroke}
+                onClearInk={handleClearInk}
+                onToggleInkVisibility={handleToggleInkVisibility}
+                onToggleCurtain={handleToggleCurtain}
+                onToggleFreeze={handleToggleFreeze}
+                onToggleTool={handleToggleTool}
+                onToggleLaserColorMenu={() => {
+                  if (laserMenuAnchor) {
+                    setLaserMenuAnchor(null);
+                    return;
+                  }
+                  const rect = laserMenuBtnRef.current?.getBoundingClientRect();
+                  if (rect) {
+                    setLaserMenuAnchor({
+                      top: Math.max(8, Math.round(rect.top - 36)),
+                      left: Math.max(8, Math.round(rect.left - 32)),
+                    });
+                  }
+                }}
+                onToggleZoomMode={handleToggleZoomMode}
+                onToggleQrModal={() => setActiveModal((prev) => (prev === 'qr' ? 'none' : 'qr'))}
+                onToggleGridModal={() =>
+                  setActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'))
+                }
+                onToggleOutlineModal={() =>
+                  setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))
+                }
+                onToggleStatsModal={() => {
+                  setNowTick(Date.now());
+                  setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
+                }}
+              />
 
               {/* 1px Hairline Draggable Pane Divider */}
               <div

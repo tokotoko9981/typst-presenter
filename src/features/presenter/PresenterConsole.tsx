@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clampChimeVolume } from '../../core/audio/ChimeEngine.ts';
 import {
   FileWatchService,
   isFileSystemAccessSupported,
@@ -61,18 +60,7 @@ import {
 } from '../../core/storage/StorageService.ts';
 import type { StoredDeckRecord } from '../../core/storage/types.ts';
 import { SyncBridge } from '../../core/sync/SyncBridge.ts';
-import type {
-  CurtainMode,
-  InkStroke,
-  NormalizedPoint,
-  PointerTool,
-  QrOverlayState,
-  SyncMessage,
-  ZoomState,
-} from '../../core/sync/types.ts';
-import { DEFAULT_ZOOM_STATE, isZoomed } from '../../core/zoom/zoomMath.ts';
-import { RehearsalTracker } from '../../core/timer/RehearsalTracker.ts';
-import { computeTimerSnapshot } from '../../core/timer/TimerEngine.ts';
+import type { InkStroke, SyncMessage } from '../../core/sync/types.ts';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 
 import { LaserColorPopover } from './components/LaserColorPopover.tsx';
@@ -84,11 +72,12 @@ import { SpeakerNotesPanel } from './components/SpeakerNotesPanel.tsx';
 import { StagePane } from './components/StagePane.tsx';
 import { StandbyView } from './components/StandbyView.tsx';
 import { TimerPacingPanel } from './components/TimerPacingPanel.tsx';
-import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
 import { useDesktopPlatform } from './hooks/useDesktopPlatform.ts';
 import { usePaneSplit } from './hooks/usePaneSplit.ts';
 import { usePresenterShortcuts } from './hooks/usePresenterShortcuts.ts';
 import { usePresenterUiShell } from './hooks/usePresenterUiShell.ts';
+import { useStageAnnotations } from './hooks/useStageAnnotations.ts';
+import { useTimerAndRehearsal } from './hooks/useTimerAndRehearsal.ts';
 import { useTypstLiveCompile } from './hooks/useTypstLiveCompile.ts';
 
 function getOrCreateSessionId(): string {
@@ -117,16 +106,6 @@ function triggerTextDownload(filename: string, content: string, mimeType: string
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-function clampPenWidth(width: number): number {
-  if (!Number.isFinite(width)) return DEFAULT_PREFS.penWidth;
-  return Math.max(0.003, Math.min(0.032, Number(width.toFixed(4))));
-}
-
-function clampSpotlightRadius(radius: number): number {
-  if (!Number.isFinite(radius)) return DEFAULT_PREFS.spotlightRadius;
-  return Math.max(0.05, Math.min(0.45, Number(radius.toFixed(4))));
-}
-
 function deriveDurationMinutesFromSlides(
   slides: Record<number, { targetSeconds?: number }> | undefined,
 ): number | undefined {
@@ -147,11 +126,8 @@ export function PresenterConsole() {
   const engineRef = useRef<PdfEngine | null>(null);
   const syncBridgeRef = useRef<SyncBridge | null>(null);
   const fileWatchRef = useRef<FileWatchService | null>(null);
-  const rehearsalTrackerRef = useRef(new RehearsalTracker());
   const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
   const sidecarFileInputRef = useRef<HTMLInputElement | null>(null);
-  const lastStageHoverRef = useRef<NormalizedPoint | null>(null);
-
   const {
     exportMenuRef,
     masterMenuRef,
@@ -221,34 +197,8 @@ export function PresenterConsole() {
     fileWatchRef.current!.getPdfStatus(),
   );
 
-  // Audience & Curtain / Freeze state
+  // Audience connection state
   const [audienceConnected, setAudienceConnected] = useState<boolean>(false);
-  const [curtainMode, setCurtainMode] = useState<CurtainMode>('none');
-  const [frozen, setFrozen] = useState<boolean>(false);
-
-  // Pointer & Ink annotations state
-  const [pointerTool, setPointerTool] = useState<PointerTool>('none');
-  const [laserColor, setLaserColor] = useState<string>(DEFAULT_PREFS.laserColor);
-  const [penColor, setPenColor] = useState<string>(DEFAULT_PREFS.penColor);
-  const [penWidth, setPenWidth] = useState<number>(DEFAULT_PREFS.penWidth);
-  const [laserPoint, setLaserPoint] = useState<NormalizedPoint | null>(null);
-  const [spotlightPoint, setSpotlightPoint] = useState<NormalizedPoint | null>(null);
-  const [spotlightRadius, setSpotlightRadius] = useState<number>(DEFAULT_PREFS.spotlightRadius);
-  const [strokesByPage, setStrokesByPage] = useState<Record<number, InkStroke[]>>({});
-  const [inkVisible, setInkVisible] = useState<boolean>(true);
-
-  // Phase 2: Zoom/Pan, Q&A QR, Audience Progress Bar & Chime state
-  const [zoomMode, setZoomMode] = useState<boolean>(false);
-  const [zoomState, setZoomState] = useState<ZoomState>(DEFAULT_ZOOM_STATE);
-  const [qrOverlay, setQrOverlay] = useState<QrOverlayState>({
-    visible: false,
-    url: '',
-    label: '',
-  });
-  const [audienceProgressBar, setAudienceProgressBar] = useState<boolean>(false);
-  const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
-  const [chimeVolume, setChimeVolume] = useState<number>(0.7);
-  const [chimeResetToken, setChimeResetToken] = useState<number>(0);
 
   // Notes state
   const [notesBundle, setNotesBundle] = useState<DeckNotesBundle | null>(null);
@@ -257,6 +207,10 @@ export function PresenterConsole() {
   const [draftNoteText, setDraftNoteText] = useState<string>('');
   const [shareNotesByPageLabel, setShareNotesByPageLabel] = useState<boolean>(true);
   const [linkedNotesSource, setLinkedNotesSource] = useState<LinkedNotesSource | null>(null);
+  const [slideTargetInputText, setSlideTargetInputText] = useState<string>('');
+  const [readingSpeedPreset, setReadingSpeedPreset] = useState<ReadingSpeedPreset>(
+    DEFAULT_READING_SPEED_PRESET,
+  );
 
   const typstCompiledHandlerRef = useRef<
     ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
@@ -270,31 +224,147 @@ export function PresenterConsole() {
     },
   });
 
-  // Timer state
-  const [timerRunning, setTimerRunning] = useState<boolean>(false);
-  const [accumulatedElapsedMs, setAccumulatedElapsedMs] = useState<number>(0);
-  const [lastResumeMs, setLastResumeMs] = useState<number | null>(null);
-  const [slideAccumulatedMs, setSlideAccumulatedMs] = useState<number>(0);
-  const [slideLastResumeMs, setSlideLastResumeMs] = useState<number | null>(null);
-  const [countdownMinutes, setCountdownMinutes] = useState<number>(DEFAULT_PREFS.countdownMinutes);
-  const [countdownInputText, setCountdownInputText] = useState<string>(
-    String(DEFAULT_PREFS.countdownMinutes),
-  );
-  const [lastMinutesWarning, setLastMinutesWarning] = useState<number>(
-    DEFAULT_PREFS.lastMinutesWarning,
-  );
-  const [lastMinutesInputText, setLastMinutesInputText] = useState<string>(
-    String(DEFAULT_PREFS.lastMinutesWarning),
-  );
-  const [slideTargetInputText, setSlideTargetInputText] = useState<string>('');
-  const [autoStartTimerOnFirstNav, setAutoStartTimerOnFirstNav] = useState<boolean>(false);
-  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const postSync = useCallback((msg: SyncMessage) => {
+    syncBridgeRef.current?.post(msg);
+  }, []);
 
-  // Timer display & reading speed preferences
-  const [primaryTimerView, setPrimaryTimerView] = useState<'remaining' | 'elapsed'>('remaining');
-  const [readingSpeedPreset, setReadingSpeedPreset] = useState<ReadingSpeedPreset>(
-    DEFAULT_READING_SPEED_PRESET,
+  const closeLaserMenu = useCallback(() => {
+    setLaserMenuAnchor(null);
+  }, [setLaserMenuAnchor]);
+
+  const {
+    curtainMode,
+    frozen,
+    pointerTool,
+    laserColor,
+    penColor,
+    penWidth,
+    laserPoint,
+    spotlightPoint,
+    spotlightRadius,
+    strokesByPage,
+    setStrokesByPage,
+    inkVisible,
+    zoomMode,
+    zoomState,
+    qrOverlay,
+    setQrOverlay,
+    audienceProgressBar,
+    restoreAnnotationPrefs,
+    resetZoomLocal,
+    handleResetZoom,
+    handleToggleCurtain,
+    handleToggleFreeze,
+    handleToggleTool,
+    handleSelectLaserColor,
+    handleLaserMove,
+    handleSpotlightMove,
+    handleHoverPointChange,
+    handleZoomChange,
+    handleToggleZoomMode,
+    handleToggleAudienceProgressBar,
+    handleToggleQrOnAudience,
+    handleChangeQrUrl,
+    handleChangeQrLabel,
+    handleAdjustPenSize,
+    handleSelectPenColor,
+    handleToggleInkVisibility,
+    handleAdjustSpotlightRadius,
+    handleStrokeLiveUpdate,
+    handleStrokeCommit,
+    handleUndoStroke,
+    handleClearInk,
+    handleClearStageOverlay,
+  } = useStageAnnotations({
+    currentPage,
+    hasMeta: Boolean(meta),
+    postSync,
+    onCloseLaserMenu: closeLaserMenu,
+  });
+
+  // Resolved note & per-slide target seconds (shared by notes panel, timer & rehearsal report)
+  const hasRepeatedLabels = useMemo(
+    () => hasRepeatedPageLabels(meta?.pageLabels, meta?.numPages ?? 0),
+    [meta?.pageLabels, meta?.numPages],
   );
+  const resolvedNote = useMemo(
+    () =>
+      resolveNoteForPage(
+        notesBundle?.slides,
+        currentPage,
+        meta?.pageLabels,
+        meta?.numPages ?? 0,
+        shareNotesByPageLabel,
+      ),
+    [notesBundle?.slides, currentPage, meta?.pageLabels, meta?.numPages, shareNotesByPageLabel],
+  );
+  const currentSlideEntry = resolvedNote.entry;
+  const currentSlideMarkdown = currentSlideEntry?.markdown ?? '';
+  const noteOwnerPage = resolvedNote.ownerPage;
+
+  const targetSecondsByPage = useMemo(() => {
+    const targets: Record<number, number | undefined> = {};
+    if (notesBundle) {
+      for (const [pageKey, entry] of Object.entries(notesBundle.slides)) {
+        const pageNum = Number.parseInt(pageKey, 10);
+        if (Number.isInteger(pageNum) && pageNum >= 1 && entry.targetSeconds !== undefined) {
+          targets[pageNum] = entry.targetSeconds;
+        }
+      }
+    }
+    return targets;
+  }, [notesBundle]);
+
+  const {
+    timerRunning,
+    countdownMinutes,
+    countdownInputText,
+    setCountdownInputText,
+    lastMinutesWarning,
+    lastMinutesInputText,
+    setLastMinutesInputText,
+    autoStartTimerOnFirstNav,
+    nowTick,
+    primaryTimerView,
+    chimeEnabled,
+    chimeVolume,
+    timerSnapshot,
+    ringManual,
+    lastBell,
+    rehearsalReport,
+    applyCountdownMinutes,
+    applyLastMinutesWarning,
+    restoreTimerPrefs,
+    refreshNowTick,
+    togglePrimaryTimerView,
+    handleChangeAutoStart,
+    handleToggleChime,
+    handleChangeChimeVolume,
+    startTimer,
+    pauseTimer,
+    resetTimer,
+    onNavigateSlideTimer,
+    recordRemotePageChange,
+    resetRehearsalTracker,
+    commitDurationInput,
+    commitWarningInput,
+  } = useTimerAndRehearsal({
+    currentPage,
+    numPages: meta?.numPages ?? 0,
+    currentSlideTargetSeconds: currentSlideEntry?.targetSeconds,
+    targetSecondsByPage,
+    statsModalOpen: activeModal === 'stats',
+    onGlobalTargetSecondsChange: (globalTargetSeconds) => {
+      if (notesBundleRef.current) {
+        const updatedBundle: DeckNotesBundle = {
+          ...notesBundleRef.current,
+          globalTargetSeconds,
+        };
+        setNotesBundle(updatedBundle);
+        void storageService.saveNotes(updatedBundle);
+      }
+    },
+  });
 
   // Keep latest state in refs for async / SyncBridge / FileWatch callbacks
   const notesBundleRef = useRef<DeckNotesBundle | null>(notesBundle);
@@ -400,41 +470,27 @@ export function PresenterConsole() {
         if (!s.meta) return;
         const target = Math.max(1, Math.min(s.meta.numPages, s.currentPage + msg.delta));
         if (target !== s.currentPage) {
-          rehearsalTrackerRef.current.onPageChange(target, s.timerRunning);
+          recordRemotePageChange(target);
           setCurrentPage(target);
           setJumpInputText(String(target));
-          setZoomMode(false);
-          setZoomState(DEFAULT_ZOOM_STATE);
-          syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+          handleResetZoom();
         }
       } else if (msg.type === 'REQUEST_ACTION') {
         const s = stateRef.current;
         if (msg.action === 'first' && s.meta && s.currentPage !== 1) {
-          rehearsalTrackerRef.current.onPageChange(1, s.timerRunning);
+          recordRemotePageChange(1);
           setCurrentPage(1);
           setJumpInputText('1');
-          setZoomMode(false);
-          setZoomState(DEFAULT_ZOOM_STATE);
-          syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+          handleResetZoom();
         } else if (msg.action === 'last' && s.meta && s.currentPage !== s.meta.numPages) {
-          rehearsalTrackerRef.current.onPageChange(s.meta.numPages, s.timerRunning);
+          recordRemotePageChange(s.meta.numPages);
           setCurrentPage(s.meta.numPages);
           setJumpInputText(String(s.meta.numPages));
-          setZoomMode(false);
-          setZoomState(DEFAULT_ZOOM_STATE);
-          syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+          handleResetZoom();
         } else if (msg.action === 'toggle-blackout') {
-          setCurtainMode((prev) => {
-            const next: CurtainMode = prev === 'black' ? 'none' : 'black';
-            syncBridgeRef.current?.post({ type: 'CURTAIN', mode: next });
-            return next;
-          });
+          handleToggleCurtain('black');
         } else if (msg.action === 'toggle-whiteout') {
-          setCurtainMode((prev) => {
-            const next: CurtainMode = prev === 'white' ? 'none' : 'white';
-            syncBridgeRef.current?.post({ type: 'CURTAIN', mode: next });
-            return next;
-          });
+          handleToggleCurtain('white');
         }
       }
     });
@@ -447,7 +503,7 @@ export function PresenterConsole() {
       bridge.destroy();
       syncBridgeRef.current = null;
     };
-  }, [sessionId, broadcastStateSnapshot]);
+  }, [sessionId, broadcastStateSnapshot, recordRemotePageChange, handleResetZoom, handleToggleCurtain]);
 
   // Broadcast snapshot whenever core synchronized state changes
   useEffect(() => {
@@ -508,18 +564,8 @@ export function PresenterConsole() {
       const prefs = await storageService.getPrefs();
       if (!mounted) return;
       setNoteFontSizePx(clampNoteFontSize(prefs.noteFontSizePx));
-      setCountdownMinutes(prefs.countdownMinutes);
-      setCountdownInputText(String(prefs.countdownMinutes));
-      setLastMinutesWarning(prefs.lastMinutesWarning);
-      setLastMinutesInputText(String(prefs.lastMinutesWarning));
-      setAutoStartTimerOnFirstNav(Boolean(prefs.autoStartTimerOnFirstNav));
-      setLaserColor(prefs.laserColor || DEFAULT_PREFS.laserColor);
-      setPenColor(prefs.penColor || DEFAULT_PREFS.penColor);
-      setPenWidth(clampPenWidth(prefs.penWidth));
-      setSpotlightRadius(clampSpotlightRadius(prefs.spotlightRadius));
-      setChimeEnabled(Boolean(prefs.chimeEnabled));
-      setChimeVolume(clampChimeVolume(prefs.chimeVolume ?? DEFAULT_PREFS.chimeVolume ?? 0.7));
-      setAudienceProgressBar(Boolean(prefs.audienceProgressBar));
+      restoreTimerPrefs(prefs);
+      restoreAnnotationPrefs(prefs);
       setShareNotesByPageLabel(prefs.shareNotesByPageLabel ?? true);
       restorePaneSplitRatio(prefs.paneSplitRatio);
       setReadingSpeedPreset(normalizeReadingSpeedPreset(prefs.readingSpeedPreset));
@@ -550,7 +596,7 @@ export function PresenterConsole() {
         setCropMode(restoredCrop);
         setSwapSplitHalves(restoredSwap);
         setSplitBannerDismissed(Boolean(recent.splitBannerDismissed));
-        rehearsalTrackerRef.current.reset(restoredPage);
+        resetRehearsalTracker(restoredPage);
 
         const savedNotes = await storageService.getNotes(loadedMeta.deckId);
         let activeNotes = savedNotes;
@@ -579,8 +625,7 @@ export function PresenterConsole() {
           derivedMin !== undefined &&
           activeNotes.globalTargetSeconds === DEFAULT_PREFS.countdownMinutes * 60
         ) {
-          setCountdownMinutes(derivedMin);
-          setCountdownInputText(String(derivedMin));
+          applyCountdownMinutes(derivedMin);
           const updatedBundle = { ...activeNotes, globalTargetSeconds: derivedMin * 60 };
           setNotesBundle(updatedBundle);
           await storageService.saveNotes(updatedBundle);
@@ -590,8 +635,7 @@ export function PresenterConsole() {
           activeNotes.globalTargetSeconds !== DEFAULT_PREFS.countdownMinutes * 60
         ) {
           const bundleMin = Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60));
-          setCountdownMinutes(bundleMin);
-          setCountdownInputText(String(bundleMin));
+          applyCountdownMinutes(bundleMin);
         }
       } catch {
         // Ignore corrupt cached deck on startup
@@ -603,57 +647,6 @@ export function PresenterConsole() {
     };
   }, []);
 
-  // Interval tick for timer & wall clock
-  useEffect(() => {
-    const intervalMs = timerRunning ? 200 : 1000;
-    const id = setInterval(() => {
-      setNowTick(Date.now());
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [timerRunning]);
-
-  const startTimer = useCallback(() => {
-    const now = Date.now();
-    setNowTick(now);
-    rehearsalTrackerRef.current.start(stateRef.current.currentPage, now);
-    setTimerRunning((alreadyRunning) => {
-      if (alreadyRunning) return true;
-      setLastResumeMs(now);
-      setSlideLastResumeMs(now);
-      return true;
-    });
-  }, []);
-
-  const pauseTimer = useCallback(() => {
-    const now = Date.now();
-    setNowTick(now);
-    rehearsalTrackerRef.current.pause(now);
-    setTimerRunning((wasRunning) => {
-      if (!wasRunning) return false;
-      setAccumulatedElapsedMs((prev) =>
-        lastResumeMs !== null ? prev + Math.max(0, now - lastResumeMs) : prev,
-      );
-      setSlideAccumulatedMs((prev) =>
-        slideLastResumeMs !== null ? prev + Math.max(0, now - slideLastResumeMs) : prev,
-      );
-      setLastResumeMs(null);
-      setSlideLastResumeMs(null);
-      return false;
-    });
-  }, [lastResumeMs, slideLastResumeMs]);
-
-  const resetTimer = useCallback(() => {
-    const now = Date.now();
-    setNowTick(now);
-    rehearsalTrackerRef.current.reset(stateRef.current.currentPage);
-    setTimerRunning(false);
-    setAccumulatedElapsedMs(0);
-    setLastResumeMs(null);
-    setSlideAccumulatedMs(0);
-    setSlideLastResumeMs(null);
-    setChimeResetToken((n) => n + 1);
-  }, []);
-
   // Navigate to a specific slide (1-based)
   const navigateToSlide = useCallback(
     (targetPage: number) => {
@@ -661,8 +654,6 @@ export function PresenterConsole() {
       const clamped = Math.max(1, Math.min(meta.numPages, Math.trunc(targetPage)));
       if (!Number.isFinite(clamped)) return;
 
-      const now = Date.now();
-      setNowTick(now);
       const keepSlideTimer = isSameLogicalSlide(
         currentPage,
         clamped,
@@ -670,45 +661,33 @@ export function PresenterConsole() {
         meta.numPages,
         shareNotesByPageLabel,
       );
-      if (!keepSlideTimer) {
-        setSlideAccumulatedMs(0);
-        setSlideLastResumeMs(timerRunning ? now : null);
-      }
-
-      const willAutoStart = autoStartTimerOnFirstNav && !timerRunning && clamped !== currentPage;
-      const nextRunning = timerRunning || willAutoStart;
-      rehearsalTrackerRef.current.onPageChange(clamped, nextRunning, now);
-
-      if (willAutoStart) {
-        setTimerRunning(true);
-        setLastResumeMs(now);
-        setSlideLastResumeMs(now);
-      }
+      onNavigateSlideTimer(clamped, keepSlideTimer, clamped !== currentPage);
 
       setCurrentPage(clamped);
       setJumpInputText(String(clamped));
-      setZoomMode(false);
-      setZoomState(DEFAULT_ZOOM_STATE);
 
       void storageService.updateDeckState(meta.deckId, { currentPage: clamped });
 
       if (!frozen) {
+        handleResetZoom();
         syncBridgeRef.current?.post({
           type: 'NAVIGATE',
           page: clamped,
           strokesForPage: strokesByPage[clamped] ?? [],
         });
-        syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+      } else {
+        resetZoomLocal();
       }
     },
     [
       meta,
-      timerRunning,
-      autoStartTimerOnFirstNav,
       currentPage,
       frozen,
       strokesByPage,
       shareNotesByPageLabel,
+      onNavigateSlideTimer,
+      handleResetZoom,
+      resetZoomLocal,
     ],
   );
 
@@ -751,12 +730,10 @@ export function PresenterConsole() {
         : noteFontSizePx;
 
       if (effectiveDuration !== undefined) {
-        setCountdownMinutes(effectiveDuration);
-        setCountdownInputText(String(effectiveDuration));
+        applyCountdownMinutes(effectiveDuration);
       }
       if (parsed.lastMinutesWarning !== undefined) {
-        setLastMinutesWarning(parsed.lastMinutesWarning);
-        setLastMinutesInputText(String(parsed.lastMinutesWarning));
+        applyLastMinutesWarning(parsed.lastMinutesWarning);
       }
       if (parsed.noteFontSizePx !== undefined) {
         setNoteFontSizePx(nextFont);
@@ -853,9 +830,8 @@ export function PresenterConsole() {
         setSplitBannerDismissed(false);
         setStrokesByPage({});
         setIsEditingNotes(false);
-        setZoomMode(false);
-        setZoomState(DEFAULT_ZOOM_STATE);
-        rehearsalTrackerRef.current.reset(1);
+        resetZoomLocal();
+        resetRehearsalTracker(1);
 
         await storageService.saveDeck({
           deckId: loadedMeta.deckId,
@@ -913,8 +889,7 @@ export function PresenterConsole() {
               : derivedFromSlides);
 
           if (embeddedOrDerivedDuration !== undefined) {
-            setCountdownMinutes(embeddedOrDerivedDuration);
-            setCountdownInputText(String(embeddedOrDerivedDuration));
+            applyCountdownMinutes(embeddedOrDerivedDuration);
             await storageService.savePrefs({
               countdownMinutes: embeddedOrDerivedDuration,
             });
@@ -924,8 +899,7 @@ export function PresenterConsole() {
             }
           }
           if (loadedMeta.extractedPdfpcConfig?.lastMinutes !== undefined) {
-            setLastMinutesWarning(loadedMeta.extractedPdfpcConfig.lastMinutes);
-            setLastMinutesInputText(String(loadedMeta.extractedPdfpcConfig.lastMinutes));
+            applyLastMinutesWarning(loadedMeta.extractedPdfpcConfig.lastMinutes);
           }
           if (loadedMeta.extractedPdfpcConfig?.noteFontSize) {
             const clampedFont = clampNoteFontSize(loadedMeta.extractedPdfpcConfig.noteFontSize);
@@ -1175,7 +1149,7 @@ export function PresenterConsole() {
         setSplitBannerDismissed(restoredDismissed);
         setStrokesByPage({});
         setIsEditingNotes(false);
-        rehearsalTrackerRef.current.reset(restoredPage);
+        resetRehearsalTracker(restoredPage);
 
         await storageService.saveDeck({
           deckId: loadedMeta.deckId,
@@ -1218,8 +1192,7 @@ export function PresenterConsole() {
             ? Math.max(1, Math.round(activeNotes.globalTargetSeconds / 60))
             : derivedMin;
         if (targetMin !== undefined) {
-          setCountdownMinutes(targetMin);
-          setCountdownInputText(String(targetMin));
+          applyCountdownMinutes(targetMin);
           await storageService.savePrefs({ countdownMinutes: targetMin });
           if (activeNotes.globalTargetSeconds !== targetMin * 60) {
             const updatedBundle = { ...activeNotes, globalTargetSeconds: targetMin * 60 };
@@ -1474,221 +1447,6 @@ export function PresenterConsole() {
       swapSplitHalves: nextSwap,
     });
   };
-
-  const handleToggleCurtain = useCallback(
-    (target: 'black' | 'white') => {
-      setCurtainMode((prev) => {
-        const next: CurtainMode = prev === target ? 'none' : target;
-        syncBridgeRef.current?.post({ type: 'CURTAIN', mode: next });
-        return next;
-      });
-    },
-    [],
-  );
-
-  const handleToggleFreeze = useCallback(() => {
-    setFrozen((prev) => {
-      const next = !prev;
-      syncBridgeRef.current?.post({ type: 'FREEZE', frozen: next });
-      if (!next && meta) {
-        syncBridgeRef.current?.post({
-          type: 'NAVIGATE',
-          page: currentPage,
-          strokesForPage: strokesByPage[currentPage] ?? [],
-        });
-      }
-      return next;
-    });
-  }, [meta, currentPage, strokesByPage]);
-
-  const handleToggleTool = useCallback(
-    (tool: PointerTool) => {
-      setPointerTool((prev) => {
-        const next: PointerTool = prev === tool ? 'none' : tool;
-        if (next === 'laser') {
-          const initialPt = lastStageHoverRef.current;
-          setLaserPoint(initialPt);
-          syncBridgeRef.current?.post({
-            type: 'LASER_MOVE',
-            active: initialPt !== null,
-            point: initialPt,
-            color: laserColor,
-          });
-        } else if (prev === 'laser') {
-          setLaserPoint(null);
-          syncBridgeRef.current?.post({
-            type: 'LASER_MOVE',
-            active: false,
-            point: null,
-            color: laserColor,
-          });
-        }
-
-        if (next === 'spotlight') {
-          const initialSpot = lastStageHoverRef.current ?? spotlightPoint ?? { x: 0.5, y: 0.5 };
-          setSpotlightPoint(initialSpot);
-          syncBridgeRef.current?.post({
-            type: 'SPOTLIGHT_MOVE',
-            active: true,
-            point: initialSpot,
-            radius: spotlightRadius,
-          });
-        } else if (prev === 'spotlight') {
-          setSpotlightPoint(null);
-          syncBridgeRef.current?.post({
-            type: 'SPOTLIGHT_MOVE',
-            active: false,
-            point: null,
-            radius: spotlightRadius,
-          });
-        }
-        return next;
-      });
-    },
-    [spotlightPoint, spotlightRadius, laserColor],
-  );
-
-  const handleSelectLaserColor = useCallback((color: string) => {
-    setLaserColor(color);
-    setLaserMenuAnchor(null);
-    void storageService.savePrefs({ laserColor: color });
-    const s = stateRef.current;
-    syncBridgeRef.current?.post({
-      type: 'LASER_MOVE',
-      active: s.pointerTool === 'laser' && s.laserPoint !== null,
-      point: s.pointerTool === 'laser' ? s.laserPoint : null,
-      color,
-    });
-  }, []);
-
-  const handleZoomChange = useCallback((nextZoom: ZoomState) => {
-    setZoomState(nextZoom);
-    syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: nextZoom });
-  }, []);
-
-  const handleResetZoom = useCallback(() => {
-    setZoomMode(false);
-    setZoomState(DEFAULT_ZOOM_STATE);
-    syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
-  }, []);
-
-  const handleToggleZoomMode = useCallback(() => {
-    setZoomMode((prev) => {
-      const next = !prev;
-      if (!next && isZoomed(stateRef.current.zoomState)) {
-        setZoomState(DEFAULT_ZOOM_STATE);
-        syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
-      }
-      return next;
-    });
-  }, []);
-
-  const handleToggleAudienceProgressBar = useCallback(() => {
-    setAudienceProgressBar((prev) => {
-      const next = !prev;
-      void storageService.savePrefs({ audienceProgressBar: next });
-      syncBridgeRef.current?.post({ type: 'PROGRESS_BAR', visible: next });
-      return next;
-    });
-  }, []);
-
-  const handleToggleQrOnAudience = useCallback(() => {
-    setQrOverlay((prev) => {
-      const next: QrOverlayState = {
-        ...prev,
-        visible: !prev.visible,
-      };
-      syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
-      return next;
-    });
-  }, []);
-
-  const handleAdjustPenSize = useCallback((delta: number) => {
-    setPenWidth((prev) => {
-      const next = clampPenWidth(prev + delta);
-      void storageService.savePrefs({ penWidth: next });
-      return next;
-    });
-  }, []);
-
-  const handleSelectPenColor = useCallback((color: string) => {
-    setPenColor(color);
-    void storageService.savePrefs({ penColor: color });
-  }, []);
-
-  const handleToggleInkVisibility = useCallback(() => {
-    setInkVisible((prev) => {
-      const next = !prev;
-      syncBridgeRef.current?.post({ type: 'INK_VISIBILITY', visible: next });
-      return next;
-    });
-  }, []);
-
-  const handleAdjustSpotlightRadius = useCallback((delta: number) => {
-    const next = clampSpotlightRadius(stateRef.current.spotlightRadius + delta);
-    stateRef.current.spotlightRadius = next;
-    setSpotlightRadius(next);
-    void storageService.savePrefs({ spotlightRadius: next });
-    if (stateRef.current.pointerTool === 'spotlight') {
-      const pt = stateRef.current.spotlightPoint ?? { x: 0.5, y: 0.5 };
-      syncBridgeRef.current?.post({
-        type: 'SPOTLIGHT_MOVE',
-        active: true,
-        point: pt,
-        radius: next,
-      });
-    }
-  }, []);
-
-  const handleStrokeLiveUpdate = useCallback((stroke: InkStroke) => {
-    syncBridgeRef.current?.post({ type: 'STROKE_UPDATE', stroke });
-  }, []);
-
-  const handleStrokeCommit = useCallback((stroke: InkStroke) => {
-    setStrokesByPage((prev) => {
-      const existing = prev[stroke.page] ?? [];
-      const next = [...existing, stroke];
-      return { ...prev, [stroke.page]: next };
-    });
-    syncBridgeRef.current?.post({ type: 'STROKE_ADD', stroke });
-  }, []);
-
-  const handleUndoStroke = useCallback(() => {
-    setStrokesByPage((prev) => {
-      const existing = prev[currentPage] ?? [];
-      if (existing.length === 0) return prev;
-      return { ...prev, [currentPage]: existing.slice(0, -1) };
-    });
-    syncBridgeRef.current?.post({ type: 'STROKE_UNDO', page: currentPage });
-  }, [currentPage]);
-
-  const handleClearInk = useCallback(() => {
-    setStrokesByPage((prev) => {
-      if (!prev[currentPage] || prev[currentPage]!.length === 0) return prev;
-      return { ...prev, [currentPage]: [] };
-    });
-    syncBridgeRef.current?.post({ type: 'STROKE_CLEAR', page: currentPage });
-  }, [currentPage]);
-
-  // Notes actions
-  const hasRepeatedLabels = useMemo(
-    () => hasRepeatedPageLabels(meta?.pageLabels, meta?.numPages ?? 0),
-    [meta?.pageLabels, meta?.numPages],
-  );
-  const resolvedNote = useMemo(
-    () =>
-      resolveNoteForPage(
-        notesBundle?.slides,
-        currentPage,
-        meta?.pageLabels,
-        meta?.numPages ?? 0,
-        shareNotesByPageLabel,
-      ),
-    [notesBundle?.slides, currentPage, meta?.pageLabels, meta?.numPages, shareNotesByPageLabel],
-  );
-  const currentSlideEntry = resolvedNote.entry;
-  const currentSlideMarkdown = currentSlideEntry?.markdown ?? '';
-  const noteOwnerPage = resolvedNote.ownerPage;
 
   useEffect(() => {
     setSlideTargetInputText(
@@ -1989,42 +1747,10 @@ export function PresenterConsole() {
     [meta, notesBundle, noteOwnerPage, locale, t.readingTimeAppliedToast],
   );
 
-  const handleClearStageOverlay = useCallback(() => {
-    if (curtainMode !== 'none') {
-      setCurtainMode('none');
-      syncBridgeRef.current?.post({ type: 'CURTAIN', mode: 'none' });
-    }
-    if (pointerTool !== 'none') {
-      if (pointerTool === 'laser') {
-        setLaserPoint(null);
-        syncBridgeRef.current?.post({
-          type: 'LASER_MOVE',
-          active: false,
-          point: null,
-          color: laserColor,
-        });
-      } else if (pointerTool === 'spotlight') {
-        setSpotlightPoint(null);
-        syncBridgeRef.current?.post({
-          type: 'SPOTLIGHT_MOVE',
-          active: false,
-          point: null,
-          radius: spotlightRadius,
-        });
-      }
-      setPointerTool('none');
-    }
-    if (zoomMode || isZoomed(zoomState)) {
-      setZoomMode(false);
-      setZoomState(DEFAULT_ZOOM_STATE);
-      syncBridgeRef.current?.post({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
-    }
-  }, [curtainMode, pointerTool, spotlightRadius, laserColor, zoomMode, zoomState]);
-
   const handleOpenStatsModal = useCallback(() => {
-    setNowTick(Date.now());
+    refreshNowTick();
     setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
-  }, []);
+  }, [refreshNowTick, setActiveModal]);
 
   // Focus-safe global keyboard shortcuts
   usePresenterShortcuts({
@@ -2054,98 +1780,12 @@ export function PresenterConsole() {
     onAdjustPenSize: handleAdjustPenSize,
   });
 
-  const timerSnapshot = useMemo(
-    () =>
-      computeTimerSnapshot({
-        running: timerRunning,
-        accumulatedElapsedMs,
-        lastResumeTimestampMs: lastResumeMs,
-        slideAccumulatedElapsedMs: slideAccumulatedMs,
-        slideLastResumeTimestampMs: slideLastResumeMs,
-        countdownMinutes,
-        lastMinutesWarning,
-        slideTargetSeconds: currentSlideEntry?.targetSeconds,
-        nowMs: nowTick,
-      }),
-    [
-      timerRunning,
-      accumulatedElapsedMs,
-      lastResumeMs,
-      slideAccumulatedMs,
-      slideLastResumeMs,
-      countdownMinutes,
-      lastMinutesWarning,
-      currentSlideEntry?.targetSeconds,
-      nowTick,
-    ],
-  );
-
-  const { ringManual, lastBell } = useChimeAlerts({
-    enabled: chimeEnabled,
-    volume: chimeVolume,
-    running: timerRunning,
-    remainingMs: timerSnapshot.remainingMs,
-    lastMinutesWarning,
-    countdownMinutes,
-    resetToken: chimeResetToken,
-  });
-
-  const targetSecondsByPage = useMemo(() => {
-    const targets: Record<number, number | undefined> = {};
-    if (notesBundle) {
-      for (const [pageKey, entry] of Object.entries(notesBundle.slides)) {
-        const pageNum = Number.parseInt(pageKey, 10);
-        if (Number.isInteger(pageNum) && pageNum >= 1 && entry.targetSeconds !== undefined) {
-          targets[pageNum] = entry.targetSeconds;
-        }
-      }
-    }
-    return targets;
-  }, [notesBundle]);
-
-  const rehearsalReport = useMemo(() => {
-    if (activeModal !== 'stats' || !meta) return null;
-    return rehearsalTrackerRef.current.buildReport(meta.numPages, targetSecondsByPage, nowTick);
-  }, [activeModal, meta, targetSecondsByPage, nowTick]);
-
   const { slideRegion } = resolveSplitCropRegions(cropMode, swapSplitHalves);
   const showSplitSuggestionBanner =
     Boolean(meta) &&
     meta!.suggestedCropMode === 'split-horizontal' &&
     cropMode === 'full' &&
     !splitBannerDismissed;
-
-  const commitDurationInput = (raw: string) => {
-    const parsed = Number.parseFloat(raw);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      const clamped = Math.min(600, Math.max(1, Math.round(parsed)));
-      setCountdownMinutes(clamped);
-      setCountdownInputText(String(clamped));
-      void storageService.savePrefs({ countdownMinutes: clamped });
-      if (notesBundleRef.current) {
-        const updatedBundle: DeckNotesBundle = {
-          ...notesBundleRef.current,
-          globalTargetSeconds: clamped * 60,
-        };
-        setNotesBundle(updatedBundle);
-        void storageService.saveNotes(updatedBundle);
-      }
-    } else {
-      setCountdownInputText(String(countdownMinutes));
-    }
-  };
-
-  const commitWarningInput = (raw: string) => {
-    const parsed = Number.parseFloat(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) {
-      const clamped = Math.min(120, Math.max(0, Math.round(parsed)));
-      setLastMinutesWarning(clamped);
-      setLastMinutesInputText(String(clamped));
-      void storageService.savePrefs({ lastMinutesWarning: clamped });
-    } else {
-      setLastMinutesInputText(String(lastMinutesWarning));
-    }
-  };
 
   const commitSlideJump = (raw: string) => {
     if (!meta) return;
@@ -2364,28 +2004,10 @@ export function PresenterConsole() {
                 onZoomChange={handleZoomChange}
                 onResetZoom={handleResetZoom}
                 onNavigatePage={navigateToSlide}
-                onLaserMove={(pt) => {
-                  setLaserPoint(pt);
-                  syncBridgeRef.current?.post({
-                    type: 'LASER_MOVE',
-                    active: pt !== null,
-                    point: pt,
-                    color: laserColor,
-                  });
-                }}
-                onSpotlightMove={(pt) => {
-                  setSpotlightPoint(pt);
-                  syncBridgeRef.current?.post({
-                    type: 'SPOTLIGHT_MOVE',
-                    active: pt !== null,
-                    point: pt,
-                    radius: spotlightRadius,
-                  });
-                }}
+                onLaserMove={handleLaserMove}
+                onSpotlightMove={handleSpotlightMove}
                 onSpotlightRadiusDelta={handleAdjustSpotlightRadius}
-                onHoverPointChange={(pt) => {
-                  lastStageHoverRef.current = pt;
-                }}
+                onHoverPointChange={handleHoverPointChange}
                 onStrokeLiveUpdate={handleStrokeLiveUpdate}
                 onStrokeCommit={handleStrokeCommit}
                 onSelectPenColor={handleSelectPenColor}
@@ -2417,10 +2039,7 @@ export function PresenterConsole() {
                 onToggleOutlineModal={() =>
                   setActiveModal((prev) => (prev === 'outline' ? 'none' : 'outline'))
                 }
-                onToggleStatsModal={() => {
-                  setNowTick(Date.now());
-                  setActiveModal((prev) => (prev === 'stats' ? 'none' : 'stats'));
-                }}
+                onToggleStatsModal={handleOpenStatsModal}
               />
 
               {/* 1px Hairline Draggable Pane Divider */}
@@ -2485,32 +2104,16 @@ export function PresenterConsole() {
                     lastBellCount={lastBell ? lastBell.count : null}
                     timerSettingsOpen={timerSettingsOpen}
                     currentSlideTargetSeconds={currentSlideEntry?.targetSeconds}
-                    onTogglePrimaryTimerView={() =>
-                      setPrimaryTimerView((prev) =>
-                        prev === 'remaining' ? 'elapsed' : 'remaining',
-                      )
-                    }
+                    onTogglePrimaryTimerView={togglePrimaryTimerView}
                     onToggleTimerSettings={() => setTimerSettingsOpen((prev) => !prev)}
                     onChangeCountdownInput={setCountdownInputText}
                     onCommitDurationInput={commitDurationInput}
                     onChangeLastMinutesInput={setLastMinutesInputText}
                     onCommitWarningInput={commitWarningInput}
-                    onChangeAutoStart={(checked) => {
-                      setAutoStartTimerOnFirstNav(checked);
-                      void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
-                    }}
-                    onToggleChime={() => {
-                      setChimeEnabled((prev) => {
-                        const next = !prev;
-                        void storageService.savePrefs({ chimeEnabled: next });
-                        return next;
-                      });
-                    }}
+                    onChangeAutoStart={handleChangeAutoStart}
+                    onToggleChime={handleToggleChime}
                     onRingManual={(count) => ringManual(count)}
-                    onChangeChimeVolume={(next) => {
-                      setChimeVolume(next);
-                      void storageService.savePrefs({ chimeVolume: next });
-                    }}
+                    onChangeChimeVolume={handleChangeChimeVolume}
                     onToggleTimerRunning={timerRunning ? pauseTimer : startTimer}
                     onResetTimer={resetTimer}
                   />
@@ -2594,24 +2197,8 @@ export function PresenterConsole() {
         onDropNotesFile={(file) => void handleSidecarFile(file)}
         onImportEmbeddedNotes={() => void handleImportEmbeddedNotes()}
         onDownloadText={triggerTextDownload}
-        onChangeQrUrl={(nextUrl) => {
-          setQrOverlay((prev) => {
-            const next: QrOverlayState = { ...prev, url: nextUrl };
-            if (next.visible) {
-              syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
-            }
-            return next;
-          });
-        }}
-        onChangeQrLabel={(nextLabel) => {
-          setQrOverlay((prev) => {
-            const next: QrOverlayState = { ...prev, label: nextLabel };
-            if (next.visible) {
-              syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
-            }
-            return next;
-          });
-        }}
+        onChangeQrUrl={handleChangeQrUrl}
+        onChangeQrLabel={handleChangeQrLabel}
         onToggleQrOnAudience={handleToggleQrOnAudience}
         onApplyActualAsTargets={(targets) => void handleApplyActualAsTargets(targets)}
         onCloseGuardKeepPresenting={() => setCloseGuardModalOpen(false)}

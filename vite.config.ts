@@ -62,6 +62,48 @@ export default defineConfig({
   ],
   build: {
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/pdfjs-dist/') || id.includes('\\pdfjs-dist\\')) {
+            return 'vendor-pdfjs';
+          }
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('/scheduler/') ||
+            id.includes('\\react\\') ||
+            id.includes('\\react-dom\\') ||
+            id.includes('\\scheduler\\')
+          ) {
+            return 'vendor-react';
+          }
+          if (id.includes('/lucide-react/') || id.includes('\\lucide-react\\')) {
+            return 'vendor-icons';
+          }
+          if (
+            id.includes('react-markdown') ||
+            id.includes('remark-') ||
+            id.includes('rehype-') ||
+            id.includes('unified') ||
+            id.includes('micromark') ||
+            id.includes('mdast-') ||
+            id.includes('hast-') ||
+            id.includes('unist-') ||
+            id.includes('vfile') ||
+            id.includes('property-information') ||
+            id.includes('comma-separated-tokens') ||
+            id.includes('space-separated-tokens') ||
+            id.includes('character-entities') ||
+            id.includes('decode-named-character-reference')
+          ) {
+            return 'vendor-markdown';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   optimizeDeps: {
     esbuildOptions: {

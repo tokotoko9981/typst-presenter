@@ -1,8 +1,15 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { I18nProvider } from './core/i18n/I18nContext.tsx';
 import { ThemeProvider } from './core/theme/ThemeContext.tsx';
-import { AudienceView } from './features/audience/AudienceView.tsx';
-import { PresenterConsole } from './features/presenter/PresenterConsole.tsx';
+
+const AudienceView = lazy(() =>
+  import('./features/audience/AudienceView.tsx').then((m) => ({ default: m.AudienceView })),
+);
+const PresenterConsole = lazy(() =>
+  import('./features/presenter/PresenterConsole.tsx').then((m) => ({
+    default: m.PresenterConsole,
+  })),
+);
 
 type AppRoute = 'presenter' | 'audience';
 
@@ -28,7 +35,9 @@ export function App() {
   return (
     <ThemeProvider>
       <I18nProvider>
-        {route === 'audience' ? <AudienceView /> : <PresenterConsole />}
+        <Suspense fallback={null}>
+          {route === 'audience' ? <AudienceView /> : <PresenterConsole />}
+        </Suspense>
       </I18nProvider>
     </ThemeProvider>
   );

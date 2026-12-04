@@ -22,18 +22,14 @@ export function detectInitialLocale(): Locale {
 
 export interface TranslationDict {
   // Brand & Top Toolbar
-  appTitle: string;
   openPdf: string;
-  sampleShortBtn: string;
   loadSampleDeck: string;
   recentDecksBtn: string;
   recentDecksTooltip: string;
   watchPdf: string;
-  watchPdfTooltip: string;
   stopWatch: string;
   defaultDisplay: string;
   primaryTag: string;
-  displaysBtn: string;
   refreshDisplaysAria: string;
   audienceShortBtn: string;
   launchAudienceWindow: string;
@@ -100,22 +96,11 @@ export interface TranslationDict {
   helpBtn: string;
   uiGuideBtn: string;
   uiGuideHeaderTitle: string;
-  uiGuideRow1: string;
-  uiGuideRow2: string;
-  uiGuideNotes: string;
   uiGuideCloseHint: string;
   uiGuideBlockDeckFiles: string;
   uiGuideBlockAudienceDisplay: string;
   uiGuideBlockAppSettings: string;
   uiGuideBlockSlideNav: string;
-  uiGuideBlockSplitCrop: string;
-  uiGuideBlockStageCurtain: string;
-  uiGuideBlockPointerInk: string;
-  uiGuideBlockInkActions: string;
-  uiGuideBlockViewsGuard: string;
-  uiGuideBlockNotesFont: string;
-  uiGuideBlockNotesTarget: string;
-  uiGuideBlockNotesIo: string;
   quickGuideBtn: string;
   localeToggleTitle: string;
   themeToLight: string;
@@ -140,13 +125,6 @@ export interface TranslationDict {
   recentDecksTitle: string;
   openRecent: string;
   deleteRecent: string;
-  quickStartHeading: string;
-  quickStartStep1Title: string;
-  quickStartStep1Desc: string;
-  quickStartStep2Title: string;
-  quickStartStep2Desc: string;
-  quickStartStep3Title: string;
-  quickStartStep3Desc: string;
 
   // Right Panels: Next Slide & Timer
   nextSlide: string;
@@ -157,14 +135,12 @@ export interface TranslationDict {
   elapsed: string;
   remaining: string;
   warn: string;
-  slidePrefix: string;
   autoStart: string;
   start: string;
   pause: string;
   reset: string;
   durationMin: string;
   warningMin: string;
-  endTimeLabel: string;
 
   // Speaker Notes Panel
   speakerNotesTitle: string;
@@ -181,8 +157,6 @@ export interface TranslationDict {
   exportJsonItem: string;
   exportPdfpcItem: string;
   exportMdBtn: string;
-  exportJsonBtn: string;
-  exportPdfpcBtn: string;
   notesEditorPlaceholder: string;
   noNotesPlaceholder: string;
   quickImportHintBtn: string;
@@ -212,44 +186,6 @@ export interface TranslationDict {
   helpTabQuickStart: string;
   helpTabShortcuts: string;
   helpTabFormats: string;
-  helpQuickStep1Title: string;
-  helpQuickStep1Body: string;
-  helpQuickStep2Title: string;
-  helpQuickStep2Body: string;
-  helpQuickStep3Title: string;
-  helpQuickStep3Body: string;
-  helpQuickStep4Title: string;
-  helpQuickStep4Body: string;
-  shortcutNav: string;
-  shortcutHomeEnd: string;
-  shortcutJump: string;
-  shortcutBlackout: string;
-  shortcutWhiteout: string;
-  shortcutEscClear: string;
-  shortcutFreeze: string;
-  shortcutLaser: string;
-  shortcutZoom: string;
-  shortcutZoomReset: string;
-  shortcutPen: string;
-  shortcutSpotlight: string;
-  shortcutClearInk: string;
-  shortcutToggleInk: string;
-  shortcutStats: string;
-  shortcutGrid: string;
-  shortcutOutline: string;
-  shortcutEditNotes: string;
-  shortcutQr: string;
-  shortcutUiGuide: string;
-  helpFormatMarkdownTitle: string;
-  helpFormatMarkdownBody: string;
-  helpFormatMarpTitle: string;
-  helpFormatMarpBody: string;
-  helpFormatPdfpcTitle: string;
-  helpFormatPdfpcBody: string;
-  helpFormatEmbeddedTitle: string;
-  helpFormatEmbeddedBody: string;
-  helpFormatTypstSingleTitle: string;
-  helpFormatTypstSingleBody: string;
 
   // Grid & Outline Modals
   gridOverviewTitle: string;
@@ -312,7 +248,6 @@ export interface TranslationDict {
   typstOptionsTitle: string;
   typstFontsTitle: string;
   typstLoadFontsBtn: string;
-  typstStatusOk: string;
   typstStatusError: string;
   typstStatusCompiling: string;
   typstBuildIdle: string;
@@ -364,14 +299,9 @@ export interface TranslationDict {
   masterMenuAria: string;
   openFileMenuBtn: string;
   openFileTooltip: string;
-  settingsMenuBtn: string;
-  settingsMenuAria: string;
-  standbyLabel: string;
   onAirLabel: string;
   liveBadgeLabel: string;
   cropModeLabel: string;
-  themeLabel: string;
-  languageLabel: string;
   recentSectionMeta: string;
 
   // Phase 2 & 3: Tally, Timer Instrument, Technical HUD & Reference Help
@@ -406,18 +336,14 @@ export interface TranslationDict {
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   en: {
-    appTitle: 'Typst Presenter',
     openPdf: 'Open PDF',
-    sampleShortBtn: 'Sample',
     loadSampleDeck: 'Load Sample Deck',
     recentDecksBtn: 'Recent',
     recentDecksTooltip: 'Recent Decks & Start Screen',
     watchPdf: 'Watch',
-    watchPdfTooltip: 'Watch PDF file for auto-reload on Chromium',
     stopWatch: 'Watching',
     defaultDisplay: 'Default Display',
     primaryTag: '[Primary]',
-    displaysBtn: 'Displays',
     refreshDisplaysAria: 'Refresh displays',
     audienceShortBtn: 'Audience',
     launchAudienceWindow: 'Launch Audience Window',
@@ -484,22 +410,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpBtn: 'Help & Shortcuts (?)',
     uiGuideBtn: 'Show UI Guide (I)',
     uiGuideHeaderTitle: 'UI Controls Guide (I)',
-    uiGuideRow1: 'Top Bar',
-    uiGuideRow2: 'Stage & Tools',
-    uiGuideNotes: 'Notes Header',
     uiGuideCloseHint: 'Click anywhere or press Esc / I to close',
     uiGuideBlockDeckFiles: 'Deck & Watch (Open / Sample / Recent / Watch)',
     uiGuideBlockAudienceDisplay: 'Audience Window, Monitor, QR & Progress Bar',
     uiGuideBlockAppSettings: 'Theme, Language, UI Guide (I) & Help (?)',
     uiGuideBlockSlideNav: 'Slide Navigation & Direct Jump',
-    uiGuideBlockSplitCrop: 'Split-Note Crop & L|R Swap',
-    uiGuideBlockStageCurtain: 'Blackout (B / .) · Whiteout (W) · Freeze (F)',
-    uiGuideBlockPointerInk: 'Laser (L) · Pen (D) · Spotlight (S) · Zoom (Z)',
-    uiGuideBlockInkActions: 'Undo · Clear (C) · Show/Hide Ink (H)',
-    uiGuideBlockViewsGuard: 'Guard · Stats (R) · Grid (G) · Outline (O)',
-    uiGuideBlockNotesFont: 'Note Font Size (A- / A+)',
-    uiGuideBlockNotesTarget: 'Slide Target Seconds',
-    uiGuideBlockNotesIo: 'Edit (E) · Import · Embedded · Export',
     quickGuideBtn: 'Help (?)',
     localeToggleTitle: 'Switch language (JP / EN)',
     themeToLight: 'Switch to Light Mode',
@@ -525,13 +440,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     recentDecksTitle: 'Recent Decks',
     openRecent: 'Open',
     deleteRecent: 'Delete',
-    quickStartHeading: 'Quick Start',
-    quickStartStep1Title: '1. Load Slides',
-    quickStartStep1Desc: 'Drop a PDF or .typ (Desktop), or try Sample.',
-    quickStartStep2Title: '2. Prepare Notes & Pacing',
-    quickStartStep2Desc: 'Import .md/.pdfpc/embedded notes, press E to edit, or auto-estimate targets.',
-    quickStartStep3Title: '3. Present Dual-Window',
-    quickStartStep3Desc: 'Open Audience for the projector, and use Laser (L), Zoom (Z), or QR (Q).',
 
     nextSlide: 'Next Slide',
     slideLabel: 'Slide',
@@ -541,14 +449,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     elapsed: 'Elapsed',
     remaining: 'Remaining',
     warn: 'Warning',
-    slidePrefix: 'Slide:',
     autoStart: 'Auto-start',
     start: 'Start',
     pause: 'Pause',
     reset: 'Reset',
     durationMin: 'Duration (min)',
     warningMin: 'Warning (min)',
-    endTimeLabel: 'End Time',
 
     speakerNotesTitle: 'Speaker Notes',
     targetLabel: 'Target',
@@ -564,8 +470,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
     exportMdBtn: 'Export .md',
-    exportJsonBtn: 'Export .json',
-    exportPdfpcBtn: 'Export .pdfpc',
     notesEditorPlaceholder: 'Enter Markdown speaker notes for this slide...',
     noNotesPlaceholder: 'No speaker notes for this slide.',
     quickImportHintBtn: 'Import Notes...',
@@ -598,55 +502,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpTabQuickStart: 'Quick Start',
     helpTabShortcuts: 'Shortcuts',
     helpTabFormats: 'Notes Format',
-    helpQuickStep1Title: '1. Load or Live-Compile Slides',
-    helpQuickStep1Body:
-      'Open or drop a PDF (portrait, mixed aspect ratios, and Touying split slides fit cleanly). On Desktop, open a .typ file to live-compile; on Chromium, use Watch to auto-reload.',
-    helpQuickStep2Title: '2. Prepare Notes & Target Times',
-    helpQuickStep2Body:
-      'Import Markdown, Marp/Slidev, .pdfpc, or embedded PDF notes, or press E to edit. Use the Estimate button at the bottom of the notes panel to auto-calculate slide targets.',
-    helpQuickStep3Title: '3. Open Audience Display',
-    helpQuickStep3Body:
-      'Click Audience to open the projector window and press F (or double-click) for fullscreen. Sync runs locally via BroadcastChannel and IndexedDB.',
-    helpQuickStep4Title: '4. Deliver & Review Pacing',
-    helpQuickStep4Body:
-      'Use Laser (L), Pen (D), Spotlight (S), Zoom (Z; wheel to zoom, drag to pan, 0 to reset), curtains (B/W), Freeze (F), Q&A QR (Q), and Stats (R) to review pacing.',
 
-    shortcutNav: 'Next / Previous Slide',
-    shortcutHomeEnd: 'First / Last Slide',
-    shortcutJump: 'Jump to Slide Number',
-    shortcutBlackout: 'Toggle Blackout Curtain',
-    shortcutWhiteout: 'Toggle Whiteout Curtain',
-    shortcutEscClear: 'Close Modal / Clear Curtain & Pointer Tool',
-    shortcutFreeze: 'Freeze / Unfreeze Audience Display',
-    shortcutLaser: 'Toggle Laser Pointer',
-    shortcutZoom: 'Toggle Slide Zoom & Pan (Wheel to zoom, Drag to pan)',
-    shortcutZoomReset: 'Reset Slide Zoom',
-    shortcutPen: 'Toggle Freehand Pen (+ / - width)',
-    shortcutSpotlight: 'Toggle Spotlight (click to pin, wheel or [ / ] radius)',
-    shortcutClearInk: 'Clear Ink on Current Slide',
-    shortcutToggleInk: 'Show / Hide Ink',
-    shortcutStats: 'Open Rehearsal Stats',
-    shortcutGrid: 'Open Slide Grid',
-    shortcutOutline: 'Open PDF Outline',
-    shortcutEditNotes: 'Edit Current Slide Notes',
-    shortcutQr: 'Toggle Q&A QR Code Overlay',
-    shortcutUiGuide: 'Show All UI Tooltips Overlay',
 
-    helpFormatMarkdownTitle: 'Markdown (--- or <!-- slide: N -->)',
-    helpFormatMarkdownBody:
-      'Separate slides with --- or explicit <!-- slide: 2 --> markers. Add <!-- target: 60 --> and YAML frontmatter (duration, lastMinutes, qrUrl) to configure the timer and Q&A QR.',
-    helpFormatMarpTitle: 'Marp / Slidev Source .md',
-    helpFormatMarpBody:
-      'Slide formatting directives (paginate:, layout:, <!--fit-->) are removed and HTML speaker comments are assigned to each slide.',
-    helpFormatPdfpcTitle: '.pdfpc v2 & JSON Backup',
-    helpFormatPdfpcBody:
-      'Loads .pdfpc metadata generated by Touying/Polylux scripts as well as exported Typst Presenter JSON files.',
-    helpFormatEmbeddedTitle: 'Typst #pdf.attach & PDF Annotations',
-    helpFormatEmbeddedBody:
-      'Embedded Presio JSON, pdfpc attachments, and Text/FreeText PDF annotations are imported automatically when the PDF loads.',
-    helpFormatTypstSingleTitle: 'Single .typ File (presenter-notes.typ / <pdfpc>)',
-    helpFormatTypstSingleBody:
-      'In the desktop app, open a .typ file directly to live-compile slides and auto-extract notes written with #speaker-note / #presenter-config or Polylux / Touying <pdfpc> labels.',
 
     gridOverviewTitle: 'Slide Grid Overview (G)',
     outlineTitle: 'Outline / Table of Contents (O)',
@@ -709,7 +566,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstOptionsTitle: 'Compile Options',
     typstFontsTitle: 'Available Typst Fonts',
     typstLoadFontsBtn: 'Load Fonts',
-    typstStatusOk: 'Typst OK',
     typstStatusError: 'Typst Error',
     typstStatusCompiling: 'Compiling…',
     typstBuildIdle: 'Idle',
@@ -763,14 +619,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     masterMenuAria: 'Source & layout menu',
     openFileMenuBtn: 'Open',
     openFileTooltip: 'Open slide file (.pdf / .typ)',
-    settingsMenuBtn: 'Settings',
-    settingsMenuAria: 'System settings',
-    standbyLabel: 'STANDBY',
     onAirLabel: 'ON AIR',
     liveBadgeLabel: 'LIVE',
     cropModeLabel: 'Crop Mode',
-    themeLabel: 'Appearance',
-    languageLabel: 'Language',
     recentSectionMeta: 'Local History',
 
     tallyOffline: 'OFFLINE',
@@ -803,18 +654,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   },
 
   ja: {
-    appTitle: 'Typst Presenter',
     openPdf: 'PDF を開く',
-    sampleShortBtn: 'サンプル',
     loadSampleDeck: 'サンプル読込',
     recentDecksBtn: '履歴',
     recentDecksTooltip: '最近開いた資料一覧へ戻る',
     watchPdf: '自動更新',
-    watchPdfTooltip: 'PDF 更新時に自動再読込（Chromium）',
     stopWatch: '自動更新中',
     defaultDisplay: '既定ディスプレイ',
     primaryTag: '[メイン]',
-    displaysBtn: '画面再検出',
     refreshDisplaysAria: '外部ディスプレイを再検出',
     audienceShortBtn: '聴衆画面',
     launchAudienceWindow: '聴衆ウィンドウを開く',
@@ -881,22 +728,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpBtn: 'ヘルプ・ショートカット (?)',
     uiGuideBtn: '操作ガイドを表示 (I)',
     uiGuideHeaderTitle: 'UI 操作ガイド (I)',
-    uiGuideRow1: '上部バー',
-    uiGuideRow2: '操作・強調',
-    uiGuideNotes: 'ノート欄',
     uiGuideCloseHint: '画面クリックまたは Esc / I で閉じる',
     uiGuideBlockDeckFiles: 'PDF 読込・サンプル・履歴・自動監視',
     uiGuideBlockAudienceDisplay: '投影先・聴衆画面・QR・進捗バー',
     uiGuideBlockAppSettings: 'テーマ・言語・操作ガイド (I)・ヘルプ (?)',
     uiGuideBlockSlideNav: 'スライド前後移動・番号ジャンプ',
-    uiGuideBlockSplitCrop: 'ノート分割クロップ・左右入替',
-    uiGuideBlockStageCurtain: '黒画面 (B / .)・白画面 (W)・画面固定 (F)',
-    uiGuideBlockPointerInk: 'レーザー (L)・ペン (D)・スポット (S)・拡大 (Z)',
-    uiGuideBlockInkActions: '戻す・手書き消去 (C)・表示切替 (H)',
-    uiGuideBlockViewsGuard: '誤操作ガード・分析 (R)・一覧 (G)・目次 (O)',
-    uiGuideBlockNotesFont: 'ノート文字サイズ (A- / A+)',
-    uiGuideBlockNotesTarget: 'スライド目標秒数',
-    uiGuideBlockNotesIo: '編集 (E)・取込・埋込抽出・書出',
     quickGuideBtn: 'ヘルプ (?)',
     localeToggleTitle: '表示言語を切替 (JP / EN)',
     themeToLight: 'ライトモードへ切替',
@@ -922,13 +758,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     recentDecksTitle: '最近開いた資料',
     openRecent: '開く',
     deleteRecent: '削除',
-    quickStartHeading: 'クイックスタート',
-    quickStartStep1Title: '1. 資料を読み込む',
-    quickStartStep1Desc: 'PDF や .typ（デスクトップ版）をドロップするか、「サンプル読込」を押します。',
-    quickStartStep2Title: '2. ノートと目標時間を準備',
-    quickStartStep2Desc: '.md・.pdfpc・PDF 注釈の取込や E キー編集、ノート下部の「自動見積もり」に対応。',
-    quickStartStep3Title: '3. 2画面で発表を開始',
-    quickStartStep3Desc: '「聴衆画面」で投影し、レーザー (L)・拡大 (Z)・QR (Q) などを活用できます。',
 
     nextSlide: '次のスライド',
     slideLabel: 'スライド',
@@ -938,14 +767,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     elapsed: '経過時間',
     remaining: '残り時間',
     warn: '警告',
-    slidePrefix: 'スライド:',
     autoStart: '自動開始',
     start: '開始',
     pause: '一時停止',
     reset: 'リセット',
     durationMin: '発表時間 (分)',
     warningMin: '警告 (残り分)',
-    endTimeLabel: '終了時刻',
 
     speakerNotesTitle: '発表者ノート',
     targetLabel: '目標',
@@ -961,8 +788,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
     exportMdBtn: 'Markdown 書出 (.md)',
-    exportJsonBtn: 'JSON 書出 (.json)',
-    exportPdfpcBtn: 'pdfpc 書出 (.pdfpc)',
     notesEditorPlaceholder: 'このスライドの発表者ノートを Markdown で入力...',
     noNotesPlaceholder: 'このスライドにはまだ発表者ノートがありません。',
     quickImportHintBtn: 'ノートを取り込む...',
@@ -995,55 +820,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpTabQuickStart: '使い方',
     helpTabShortcuts: 'ショートカット',
     helpTabFormats: 'ノート書式',
-    helpQuickStep1Title: '1. スライドを読み込む / ライブコンパイル',
-    helpQuickStep1Body:
-      'PDF を選択またはドロップします（縦型・混在サイズ・Touying 分割に対応）。デスクトップ版では .typ を直接ライブコンパイルでき、Chromium では「自動更新」で typst watch と連動できます。',
-    helpQuickStep2Title: '2. ノートと目標時間を設定',
-    helpQuickStep2Body:
-      '.md・Marp・Slidev・.pdfpc・PDF 注釈を読み込むか、E キーで編集します。ノート欄下部の「自動見積もり」から文字数に応じた目標秒数を一括設定できます。',
-    helpQuickStep3Title: '3. 聴衆ウィンドウを外部画面へ表示',
-    helpQuickStep3Body:
-      '上部の「聴衆画面」で別ウィンドウを開き、投影先へ移動して F キーまたはダブルクリックで全画面化します。状態はローカルで同期・保存されます。',
-    helpQuickStep4Title: '4. 発表中のポインターと分析',
-    helpQuickStep4Body:
-      'レーザー (L)、ペン (D)、スポットライト (S)、拡大・パン (Z：ホイール拡大・ドラッグ移動・0 で解除)、黒/白画面 (B/W)、画面固定 (F)、QR (Q)、分析 (R) が使えます。',
 
-    shortcutNav: '次のスライド / 前のスライド',
-    shortcutHomeEnd: '最初 / 最後のスライドへ移動',
-    shortcutJump: '番号入力でスライドへジャンプ',
-    shortcutBlackout: '黒画面カーテンの切替',
-    shortcutWhiteout: '白画面カーテンの切替',
-    shortcutEscClear: 'モーダルを閉じる / カーテン・ポインター解除',
-    shortcutFreeze: '聴衆画面の一時固定（手元だけ移動）',
-    shortcutLaser: 'レーザーポインターの切替',
-    shortcutZoom: 'スライド部分拡大・パン (ホイール拡大 / ドラッグ移動)',
-    shortcutZoomReset: 'スライド拡大のリセット',
-    shortcutPen: 'フリーハンドペンの切替（+ / - で太さ調整）',
-    shortcutSpotlight: 'スポットライト（クリック固定・ホイール / [ ] でサイズ変更）',
-    shortcutClearInk: '現在のスライドの手書きを消去',
-    shortcutToggleInk: '手書きの表示 / 非表示を切替',
-    shortcutStats: 'リハーサル時間分析を開く',
-    shortcutGrid: 'スライド一覧グリッドを開く',
-    shortcutOutline: 'PDF 見出しアウトラインを開く',
-    shortcutEditNotes: '発表者ノートを編集',
-    shortcutQr: 'Q&A 用 QR コード投影モーダルを開閉',
-    shortcutUiGuide: '全ボタンの説明を一括オーバーレイ表示',
 
-    helpFormatMarkdownTitle: 'Markdown ノート (--- / <!-- slide: N -->)',
-    helpFormatMarkdownBody:
-      '--- でスライドを区切るか、<!-- slide: 2 --> でページを指定します。<!-- target: 60 --> や YAML frontmatter（duration・lastMinutes・qrUrl）も認識します。',
-    helpFormatMarpTitle: 'Marp / Slidev 原稿 Markdown',
-    helpFormatMarpBody:
-      '.md 原稿をそのまま読み込めます。paginate:・layout:・<!--fit--> などの設定行を除き、ノートコメントのみを抽出します。',
-    helpFormatPdfpcTitle: '.pdfpc v2 と JSON バックアップ',
-    helpFormatPdfpcBody:
-      'Touying や Polylux 用の .pdfpc ファイルと、本アプリから書き出した JSON ファイルを読み込めます。',
-    helpFormatEmbeddedTitle: 'Typst #pdf.attach と PDF 注釈',
-    helpFormatEmbeddedBody:
-      'PDF に添付された Presio / pdfpc ノート、およびテキスト注釈・フリーテキスト注釈を読込時に自動で抽出します。',
-    helpFormatTypstSingleTitle: '単一 .typ 原稿（presenter-notes.typ / <pdfpc>）',
-    helpFormatTypstSingleBody:
-      'デスクトップ版では .typ ファイルを直接開いてライブコンパイルでき、#speaker-note・#presenter-config や Polylux / Touying の <pdfpc> ラベルからノートを自動抽出します。',
 
     gridOverviewTitle: 'スライド一覧 (G)',
     outlineTitle: '目次アウトライン (O)',
@@ -1106,7 +884,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstOptionsTitle: 'コンパイルオプション',
     typstFontsTitle: '利用可能な Typst フォント',
     typstLoadFontsBtn: 'フォント一覧を取得',
-    typstStatusOk: 'Typst 正常',
     typstStatusError: 'Typst エラー',
     typstStatusCompiling: 'コンパイル中…',
     typstBuildIdle: '待機中',
@@ -1160,14 +937,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     masterMenuAria: '入力・表示メニュー',
     openFileMenuBtn: '開く',
     openFileTooltip: 'スライドを開く (.pdf / .typ)',
-    settingsMenuBtn: '設定',
-    settingsMenuAria: 'システム設定',
-    standbyLabel: 'STANDBY',
     onAirLabel: 'ON AIR',
     liveBadgeLabel: 'LIVE',
     cropModeLabel: '分割クロップ',
-    themeLabel: '外観テーマ',
-    languageLabel: '表示言語',
     recentSectionMeta: 'ローカル履歴',
 
     tallyOffline: 'OFFLINE',

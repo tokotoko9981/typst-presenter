@@ -36,41 +36,24 @@ import {
   type ReadingSpeedPreset,
 } from '../../core/notes/readingTime.ts';
 import {
-  clampPaneSplitRatio,
-  computeSplitRatioFromPointer,
-  DEFAULT_PANE_SPLIT_RATIO,
-  formatSplitFractions,
-  getEffectiveSplitBounds,
   MAX_PANE_SPLIT_RATIO,
   MIN_PANE_SPLIT_RATIO,
-  PANE_SPLIT_STEP,
-  stepPaneSplitRatio,
 } from '../../core/layout/paneSplit.ts';
 import type { DeckNotesBundle } from '../../core/notes/types.ts';
 import { PdfEngine } from '../../core/pdf/PdfEngine.ts';
 import type { CropMode, LoadedDeckMeta } from '../../core/pdf/types.ts';
 import { resolveSplitCropRegions } from '../../core/pdf/viewportMath.ts';
 import {
-  forceCloseApp,
-  getLaunchFile,
-  isTauriRuntime,
-  launchAudienceDisplay,
-  listAvailableMonitors,
-  onCloseGuardBlocked,
-  onOpenLaunchFile,
   pickNotesFilePath,
   readLocalBinaryFile,
   readLocalTextFile,
-  selectDefaultAudienceMonitor,
-  setCloseGuard,
-  supportsWebScreenDetails,
   writeLocalTextFile,
 } from '../../core/platform/DesktopBridge.ts';
 import {
   mergeEmbeddedWithTypstQuery,
   type TypstPdfpcQueryResult,
 } from '../../core/typst/typstPdfpcParser.ts';
-import type { LaunchFileRequest, MonitorDescriptor } from '../../core/platform/types.ts';
+import type { LaunchFileRequest } from '../../core/platform/types.ts';
 import {
   clampNoteFontSize,
   DEFAULT_PREFS,
@@ -90,7 +73,6 @@ import type {
 import { DEFAULT_ZOOM_STATE, isZoomed } from '../../core/zoom/zoomMath.ts';
 import { RehearsalTracker } from '../../core/timer/RehearsalTracker.ts';
 import { computeTimerSnapshot } from '../../core/timer/TimerEngine.ts';
-import type { HelpModalTab } from './HelpModal.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 
 import { LaserColorPopover } from './components/LaserColorPopover.tsx';
@@ -103,10 +85,10 @@ import { StagePane } from './components/StagePane.tsx';
 import { StandbyView } from './components/StandbyView.tsx';
 import { TimerPacingPanel } from './components/TimerPacingPanel.tsx';
 import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
-import {
-  usePresenterShortcuts,
-  type PresenterModalKind,
-} from './hooks/usePresenterShortcuts.ts';
+import { useDesktopPlatform } from './hooks/useDesktopPlatform.ts';
+import { usePaneSplit } from './hooks/usePaneSplit.ts';
+import { usePresenterShortcuts } from './hooks/usePresenterShortcuts.ts';
+import { usePresenterUiShell } from './hooks/usePresenterUiShell.ts';
 import { useTypstLiveCompile } from './hooks/useTypstLiveCompile.ts';
 
 function getOrCreateSessionId(): string {
@@ -168,17 +150,54 @@ export function PresenterConsole() {
   const rehearsalTrackerRef = useRef(new RehearsalTracker());
   const pdfFileInputRef = useRef<HTMLInputElement | null>(null);
   const sidecarFileInputRef = useRef<HTMLInputElement | null>(null);
-  const exportMenuRef = useRef<HTMLDivElement | null>(null);
-  const masterMenuRef = useRef<HTMLDivElement | null>(null);
-  const openFileMenuRef = useRef<HTMLDivElement | null>(null);
-  const timerSettingsRef = useRef<HTMLDivElement | null>(null);
-  const laserMenuBtnRef = useRef<HTMLButtonElement | null>(null);
-  const laserPopoverRef = useRef<HTMLDivElement | null>(null);
-  const readingTimeBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastStageHoverRef = useRef<NormalizedPoint | null>(null);
-  const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const paneSplitRatioRef = useRef<number>(DEFAULT_PANE_SPLIT_RATIO);
-  const splitDragCleanupRef = useRef<(() => void) | null>(null);
+
+  const {
+    exportMenuRef,
+    masterMenuRef,
+    openFileMenuRef,
+    timerSettingsRef,
+    laserMenuBtnRef,
+    laserPopoverRef,
+    readingTimeBtnRef,
+    activeModal,
+    setActiveModal,
+    helpInitialTab,
+    setHelpInitialTab,
+    exportMenuOpen,
+    setExportMenuOpen,
+    masterMenuOpen,
+    setMasterMenuOpen,
+    openFileMenuOpen,
+    setOpenFileMenuOpen,
+    timerSettingsOpen,
+    setTimerSettingsOpen,
+    laserMenuAnchor,
+    setLaserMenuAnchor,
+    readingTimeAnchor,
+    setReadingTimeAnchor,
+    closeGuardModalOpen,
+    setCloseGuardModalOpen,
+    infoMessage,
+    setInfoMessage,
+    errorMessage,
+    setErrorMessage,
+    popupBlockedUrl,
+    setPopupBlockedUrl,
+  } = usePresenterUiShell();
+
+  const {
+    splitContainerRef,
+    paneSplitRatio,
+    isDraggingSplit,
+    leftFr,
+    rightFr,
+    leftPercent,
+    restorePaneSplitRatio,
+    handleSplitPointerDown,
+    handleSplitDoubleClick,
+    handleSplitKeyDown,
+  } = usePaneSplit();
 
   if (!engineRef.current) {
     engineRef.current = new PdfEngine();
@@ -196,12 +215,7 @@ export function PresenterConsole() {
   const [splitBannerDismissed, setSplitBannerDismissed] = useState<boolean>(false);
   const [recentDecks, setRecentDecks] = useState<StoredDeckRecord[]>([]);
 
-  // Desktop / Multi-monitor & Guard / Watch state
-  const [tauriMode] = useState<boolean>(() => isTauriRuntime());
-  const [webScreenDetailsSupported] = useState<boolean>(() => supportsWebScreenDetails());
-  const [monitors, setMonitors] = useState<MonitorDescriptor[]>([]);
-  const [selectedMonitorIndex, setSelectedMonitorIndex] = useState<number | undefined>(undefined);
-  const [guardEnabled, setGuardEnabled] = useState<boolean>(false);
+  // File Watch state
   const [fsAccessSupported] = useState<boolean>(() => isFileSystemAccessSupported());
   const [pdfWatchStatus, setPdfWatchStatus] = useState<WatchStatus>(() =>
     fileWatchRef.current!.getPdfStatus(),
@@ -209,16 +223,12 @@ export function PresenterConsole() {
 
   // Audience & Curtain / Freeze state
   const [audienceConnected, setAudienceConnected] = useState<boolean>(false);
-  const [popupBlockedUrl, setPopupBlockedUrl] = useState<string | null>(null);
   const [curtainMode, setCurtainMode] = useState<CurtainMode>('none');
   const [frozen, setFrozen] = useState<boolean>(false);
 
   // Pointer & Ink annotations state
   const [pointerTool, setPointerTool] = useState<PointerTool>('none');
   const [laserColor, setLaserColor] = useState<string>(DEFAULT_PREFS.laserColor);
-  const [laserMenuAnchor, setLaserMenuAnchor] = useState<{ top: number; left: number } | null>(
-    null,
-  );
   const [penColor, setPenColor] = useState<string>(DEFAULT_PREFS.penColor);
   const [penWidth, setPenWidth] = useState<number>(DEFAULT_PREFS.penWidth);
   const [laserPoint, setLaserPoint] = useState<NormalizedPoint | null>(null);
@@ -247,9 +257,6 @@ export function PresenterConsole() {
   const [draftNoteText, setDraftNoteText] = useState<string>('');
   const [shareNotesByPageLabel, setShareNotesByPageLabel] = useState<boolean>(true);
   const [linkedNotesSource, setLinkedNotesSource] = useState<LinkedNotesSource | null>(null);
-  const [closeGuardModalOpen, setCloseGuardModalOpen] = useState<boolean>(false);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const typstCompiledHandlerRef = useRef<
     ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
@@ -283,116 +290,11 @@ export function PresenterConsole() {
   const [autoStartTimerOnFirstNav, setAutoStartTimerOnFirstNav] = useState<boolean>(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
-  // Modals / Drawers state
-  const [activeModal, setActiveModal] = useState<PresenterModalKind>('none');
-  const [helpInitialTab, setHelpInitialTab] = useState<HelpModalTab>('shortcuts');
-  const [exportMenuOpen, setExportMenuOpen] = useState<boolean>(false);
-  const [masterMenuOpen, setMasterMenuOpen] = useState<boolean>(false);
-  const [openFileMenuOpen, setOpenFileMenuOpen] = useState<boolean>(false);
-  const [timerSettingsOpen, setTimerSettingsOpen] = useState<boolean>(false);
+  // Timer display & reading speed preferences
   const [primaryTimerView, setPrimaryTimerView] = useState<'remaining' | 'elapsed'>('remaining');
-  const [paneSplitRatio, setPaneSplitRatio] = useState<number>(DEFAULT_PANE_SPLIT_RATIO);
-  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
-  const [readingTimeAnchor, setReadingTimeAnchor] = useState<{
-    top: number;
-    left: number;
-    triggerTop?: number;
-    triggerRight?: number;
-  } | null>(null);
   const [readingSpeedPreset, setReadingSpeedPreset] = useState<ReadingSpeedPreset>(
     DEFAULT_READING_SPEED_PRESET,
   );
-  paneSplitRatioRef.current = paneSplitRatio;
-
-  useEffect(() => {
-    if (!exportMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
-        setExportMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setExportMenuOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [exportMenuOpen]);
-
-  useEffect(() => {
-    if (!masterMenuOpen && !openFileMenuOpen && !timerSettingsOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (masterMenuOpen && masterMenuRef.current && !masterMenuRef.current.contains(target)) {
-        setMasterMenuOpen(false);
-      }
-      if (
-        openFileMenuOpen &&
-        openFileMenuRef.current &&
-        !openFileMenuRef.current.contains(target)
-      ) {
-        setOpenFileMenuOpen(false);
-      }
-      if (
-        timerSettingsOpen &&
-        timerSettingsRef.current &&
-        !timerSettingsRef.current.contains(target)
-      ) {
-        setTimerSettingsOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setMasterMenuOpen(false);
-        setOpenFileMenuOpen(false);
-        setTimerSettingsOpen(false);
-      }
-    };
-    window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [masterMenuOpen, openFileMenuOpen, timerSettingsOpen]);
-
-  useEffect(() => {
-    if (!infoMessage) return;
-    const timer = window.setTimeout(() => {
-      setInfoMessage(null);
-    }, 4500);
-    return () => window.clearTimeout(timer);
-  }, [infoMessage]);
-
-  useEffect(() => {
-    if (!laserMenuAnchor) return;
-    const handleOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        laserPopoverRef.current?.contains(target) ||
-        laserMenuBtnRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setLaserMenuAnchor(null);
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setLaserMenuAnchor(null);
-      }
-    };
-    window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
-    return () => {
-      window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
-    };
-  }, [laserMenuAnchor]);
 
   // Keep latest state in refs for async / SyncBridge / FileWatch callbacks
   const notesBundleRef = useRef<DeckNotesBundle | null>(notesBundle);
@@ -563,16 +465,30 @@ export function PresenterConsole() {
     broadcastStateSnapshot,
   ]);
 
-  const refreshMonitors = useCallback(async () => {
-    const found = await listAvailableMonitors();
-    setMonitors(found);
-    setSelectedMonitorIndex((prev) => {
-      if (prev !== undefined && found.some((m) => m.index === prev)) {
-        return prev;
-      }
-      return selectDefaultAudienceMonitor(found)?.index;
-    });
-  }, []);
+  const launchFileHandlerRef = useRef<(req: LaunchFileRequest) => Promise<void>>(async () => {});
+
+  const {
+    tauriMode,
+    webScreenDetailsSupported,
+    monitors,
+    selectedMonitorIndex,
+    setSelectedMonitorIndex,
+    guardEnabled,
+    setGuardEnabled,
+    refreshMonitors,
+    handleLaunchAudienceWindow,
+    handleForceCloseApp,
+  } = useDesktopPlatform({
+    sessionId,
+    audienceOpenFailedMessage: t.msgAudienceOpenFailed,
+    onBroadcastSnapshot: broadcastStateSnapshot,
+    onCloseGuardBlockedModal: () => setCloseGuardModalOpen(true),
+    onPopupBlockedUrl: setPopupBlockedUrl,
+    onErrorMessage: setErrorMessage,
+    onLaunchFile: async (req) => {
+      await launchFileHandlerRef.current(req);
+    },
+  });
 
   const refreshRecentDecks = useCallback(async () => {
     const list = await storageService.listDecks();
@@ -580,50 +496,10 @@ export function PresenterConsole() {
   }, []);
 
   useEffect(() => {
-    void refreshMonitors();
-  }, [refreshMonitors]);
-
-  useEffect(() => {
     return () => {
       fileWatchRef.current?.stopAll();
     };
   }, []);
-
-  useEffect(() => {
-    if (tauriMode) {
-      void setCloseGuard(guardEnabled);
-    }
-    if (!guardEnabled) return;
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [guardEnabled, tauriMode]);
-
-  useEffect(() => {
-    if (!tauriMode) return;
-    let active = true;
-    let unlisten: (() => void) | null = null;
-    void onCloseGuardBlocked(() => {
-      if (active) {
-        setCloseGuardModalOpen(true);
-      }
-    }).then((fn) => {
-      if (active) {
-        unlisten = fn;
-      } else {
-        fn();
-      }
-    });
-    return () => {
-      active = false;
-      unlisten?.();
-    };
-  }, [tauriMode]);
 
   // Restore preferences & most recent deck from IndexedDB on initial mount
   useEffect(() => {
@@ -645,11 +521,7 @@ export function PresenterConsole() {
       setChimeVolume(clampChimeVolume(prefs.chimeVolume ?? DEFAULT_PREFS.chimeVolume ?? 0.7));
       setAudienceProgressBar(Boolean(prefs.audienceProgressBar));
       setShareNotesByPageLabel(prefs.shareNotesByPageLabel ?? true);
-      const restoredSplitRatio = clampPaneSplitRatio(
-        prefs.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
-      );
-      setPaneSplitRatio(restoredSplitRatio);
-      paneSplitRatioRef.current = restoredSplitRatio;
+      restorePaneSplitRatio(prefs.paneSplitRatio);
       setReadingSpeedPreset(normalizeReadingSpeedPreset(prefs.readingSpeedPreset));
 
       const decks = await storageService.listDecks();
@@ -1208,8 +1080,6 @@ export function PresenterConsole() {
     }
   };
 
-  const launchFileHandlerRef = useRef<(req: LaunchFileRequest) => Promise<void>>(async () => {});
-
   launchFileHandlerRef.current = async (req: LaunchFileRequest) => {
     if (req.kind === 'typ') {
       await typstLive.startWatchPath(req.path);
@@ -1227,30 +1097,6 @@ export function PresenterConsole() {
       }
     }
   };
-
-  useEffect(() => {
-    if (!tauriMode) return;
-    let active = true;
-    let unlisten: (() => void) | null = null;
-    void (async () => {
-      unlisten = await onOpenLaunchFile((req) => {
-        if (active) {
-          void launchFileHandlerRef.current(req);
-        }
-      });
-      if (!active) {
-        unlisten();
-        return;
-      }
-      const req = await getLaunchFile();
-      if (!active || !req) return;
-      await launchFileHandlerRef.current(req);
-    })();
-    return () => {
-      active = false;
-      unlisten?.();
-    };
-  }, [tauriMode]);
 
   const handleToggleWatchPdf = useCallback(async () => {
     const watcher = fileWatchRef.current;
@@ -1603,25 +1449,6 @@ export function PresenterConsole() {
     }
   };
 
-  const handleLaunchAudienceWindow = async () => {
-    const base = window.location.href.split('#')[0] ?? window.location.origin + '/';
-    const url = `${base}#/audience?session=${encodeURIComponent(sessionId)}`;
-    const result = await launchAudienceDisplay({
-      sessionId,
-      audienceUrl: url,
-      monitorIndex: selectedMonitorIndex,
-      fullscreen: isTauriRuntime() && monitors.length > 1,
-    });
-    if (!result.opened && result.popupBlockedUrl) {
-      setPopupBlockedUrl(result.popupBlockedUrl);
-    } else if (result.opened) {
-      setPopupBlockedUrl(null);
-      setTimeout(() => broadcastStateSnapshot(), 150);
-    } else {
-      setErrorMessage(t.msgAudienceOpenFailed);
-    }
-  };
-
   const handleSelectCropMode = (nextMode: CropMode) => {
     setCropMode(nextMode);
     if (meta) {
@@ -1775,117 +1602,6 @@ export function PresenterConsole() {
       return next;
     });
   }, []);
-
-  useEffect(() => {
-    return () => {
-      splitDragCleanupRef.current?.();
-      splitDragCleanupRef.current = null;
-    };
-  }, []);
-
-  const commitPaneSplitRatio = useCallback((nextRatio: number) => {
-    const clamped = clampPaneSplitRatio(nextRatio);
-    paneSplitRatioRef.current = clamped;
-    setPaneSplitRatio(clamped);
-    void storageService.savePrefs({ paneSplitRatio: clamped });
-  }, []);
-
-  const handleSplitPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    splitDragCleanupRef.current?.();
-
-    setIsDraggingSplit(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore pointer capture errors in synthetic test environments
-    }
-
-    const prevUserSelect = document.body.style.userSelect;
-    const prevCursor = document.body.style.cursor;
-    document.body.style.userSelect = 'none';
-    document.body.style.cursor = 'col-resize';
-
-    const updateFromClientX = (clientX: number) => {
-      const container = splitContainerRef.current;
-      if (!container) return;
-      const rect = container.getBoundingClientRect();
-      const next = computeSplitRatioFromPointer(clientX, rect.left, rect.width);
-      paneSplitRatioRef.current = next;
-      setPaneSplitRatio(next);
-    };
-
-    const onPointerMove = (ev: PointerEvent) => {
-      updateFromClientX(ev.clientX);
-    };
-
-    const cleanup = () => {
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerUp);
-      document.body.style.userSelect = prevUserSelect;
-      document.body.style.cursor = prevCursor;
-      setIsDraggingSplit(false);
-      splitDragCleanupRef.current = null;
-    };
-
-    const onPointerUp = (ev: PointerEvent) => {
-      updateFromClientX(ev.clientX);
-      cleanup();
-      void storageService.savePrefs({ paneSplitRatio: paneSplitRatioRef.current });
-    };
-
-    splitDragCleanupRef.current = cleanup;
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
-  }, []);
-
-  const handleSplitDoubleClick = useCallback(() => {
-    commitPaneSplitRatio(DEFAULT_PANE_SPLIT_RATIO);
-  }, [commitPaneSplitRatio]);
-
-  const handleSplitKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const containerWidth = splitContainerRef.current?.getBoundingClientRect().width;
-      switch (e.key) {
-        case 'ArrowLeft':
-          e.preventDefault();
-          e.stopPropagation();
-          commitPaneSplitRatio(
-            stepPaneSplitRatio(paneSplitRatioRef.current, -PANE_SPLIT_STEP, containerWidth),
-          );
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          e.stopPropagation();
-          commitPaneSplitRatio(
-            stepPaneSplitRatio(paneSplitRatioRef.current, PANE_SPLIT_STEP, containerWidth),
-          );
-          break;
-        case 'Home':
-          e.preventDefault();
-          e.stopPropagation();
-          commitPaneSplitRatio(getEffectiveSplitBounds(containerWidth).min);
-          break;
-        case 'End':
-          e.preventDefault();
-          e.stopPropagation();
-          commitPaneSplitRatio(getEffectiveSplitBounds(containerWidth).max);
-          break;
-        case '0':
-        case 'Enter':
-          e.preventDefault();
-          e.stopPropagation();
-          commitPaneSplitRatio(DEFAULT_PANE_SPLIT_RATIO);
-          break;
-        default:
-          break;
-      }
-    },
-    [commitPaneSplitRatio],
-  );
 
   const handleAdjustPenSize = useCallback((delta: number) => {
     setPenWidth((prev) => {
@@ -2608,9 +2324,6 @@ export function PresenterConsole() {
           onDeleteRecentDeck={(deckId) => void handleDeleteRecentDeck(deckId)}
         />
       ) : (
-        (() => {
-          const { leftFr, rightFr, leftPercent } = formatSplitFractions(paneSplitRatio);
-          return (
             <div
               ref={splitContainerRef}
               data-testid="pane-split-container"
@@ -2860,8 +2573,6 @@ export function PresenterConsole() {
                 />
               </div>
             </div>
-          );
-        })()
       )}
 
       {/* Slide Grid, Outline, Lazy Modals & Close Guard Modal */}
@@ -2907,7 +2618,7 @@ export function PresenterConsole() {
         onCloseGuardForceExit={() => {
           setCloseGuardModalOpen(false);
           setGuardEnabled(false);
-          void forceCloseApp();
+          handleForceCloseApp();
         }}
       />
     </main>

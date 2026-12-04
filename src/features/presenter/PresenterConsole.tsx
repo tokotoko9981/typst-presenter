@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -145,14 +145,28 @@ import {
   formatCountdownMMSS,
   formatDurationMMSS,
 } from '../../core/timer/TimerEngine.ts';
-import { HelpModal, type HelpModalTab } from './HelpModal.tsx';
-import { NotesImportModal } from './NotesImportModal.tsx';
-import { RehearsalStatsModal } from './RehearsalStatsModal.tsx';
-import { UiGuideOverlay } from './UiGuideOverlay.tsx';
+import type { HelpModalTab } from './HelpModal.tsx';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './components/CurtainIcons.tsx';
-import { QrOverlayModal } from './components/QrOverlayModal.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
-import { TypstCompileDrawer } from './components/TypstCompileDrawer.tsx';
+
+const HelpModal = lazy(() =>
+  import('./HelpModal.tsx').then((m) => ({ default: m.HelpModal })),
+);
+const NotesImportModal = lazy(() =>
+  import('./NotesImportModal.tsx').then((m) => ({ default: m.NotesImportModal })),
+);
+const RehearsalStatsModal = lazy(() =>
+  import('./RehearsalStatsModal.tsx').then((m) => ({ default: m.RehearsalStatsModal })),
+);
+const UiGuideOverlay = lazy(() =>
+  import('./UiGuideOverlay.tsx').then((m) => ({ default: m.UiGuideOverlay })),
+);
+const QrOverlayModal = lazy(() =>
+  import('./components/QrOverlayModal.tsx').then((m) => ({ default: m.QrOverlayModal })),
+);
+const TypstCompileDrawer = lazy(() =>
+  import('./components/TypstCompileDrawer.tsx').then((m) => ({ default: m.TypstCompileDrawer })),
+);
 import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
 import {
   usePresenterShortcuts,
@@ -4880,6 +4894,7 @@ export function PresenterConsole() {
       )}
 
       {/* Notes Import Modal */}
+      <Suspense fallback={null}>
       {activeModal === 'notes-import' && (
         <NotesImportModal
           hasDeck={Boolean(meta)}
@@ -4990,6 +5005,7 @@ export function PresenterConsole() {
           onClose={() => typstLive.setDrawerOpen(false)}
         />
       )}
+      </Suspense>
 
       {/* Tauri Close Guard Confirmation Modal */}
       {closeGuardModalOpen && (

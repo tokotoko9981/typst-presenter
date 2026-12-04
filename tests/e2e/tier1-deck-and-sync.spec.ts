@@ -311,6 +311,7 @@ test.describe('Tier 1 — Area B: Dual-Window Audience Launch, Sync & Recovery',
     page,
   }) => {
     const presenterErrors = attachErrorCollector(page);
+    await page.getByTestId('presenter-shell').waitFor({ state: 'visible', timeout: 10_000 });
 
     const launchBtn = page
       .getByRole('button', { name: /launch audience|audience window|open audience/i })

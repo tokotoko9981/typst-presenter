@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { LASER_COLOR_SWATCHES, SlideStage } from '../../components/SlideStage.tsx';
-import { ThumbnailCanvas } from '../../components/ThumbnailCanvas.tsx';
 import { clampChimeVolume } from '../../core/audio/ChimeEngine.ts';
 import {
   FileWatchService,
@@ -95,7 +94,7 @@ import {
 } from '../../core/layout/paneSplit.ts';
 import type { DeckNotesBundle } from '../../core/notes/types.ts';
 import { PdfEngine } from '../../core/pdf/PdfEngine.ts';
-import type { CropMode, LoadedDeckMeta, OutlineNode } from '../../core/pdf/types.ts';
+import type { CropMode, LoadedDeckMeta } from '../../core/pdf/types.ts';
 import { resolveSplitCropRegions } from '../../core/pdf/viewportMath.ts';
 import {
   forceCloseApp,
@@ -135,11 +134,7 @@ import type {
   ZoomState,
 } from '../../core/sync/types.ts';
 import { DEFAULT_ZOOM_STATE, isZoomed, zoomAtPoint } from '../../core/zoom/zoomMath.ts';
-import {
-  exportRehearsalReportCsv,
-  exportRehearsalReportMarkdown,
-  RehearsalTracker,
-} from '../../core/timer/RehearsalTracker.ts';
+import { RehearsalTracker } from '../../core/timer/RehearsalTracker.ts';
 import {
   computeTimerSnapshot,
   formatCountdownMMSS,
@@ -149,24 +144,10 @@ import type { HelpModalTab } from './HelpModal.tsx';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './components/CurtainIcons.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 
-const HelpModal = lazy(() =>
-  import('./HelpModal.tsx').then((m) => ({ default: m.HelpModal })),
-);
-const NotesImportModal = lazy(() =>
-  import('./NotesImportModal.tsx').then((m) => ({ default: m.NotesImportModal })),
-);
-const RehearsalStatsModal = lazy(() =>
-  import('./RehearsalStatsModal.tsx').then((m) => ({ default: m.RehearsalStatsModal })),
-);
-const UiGuideOverlay = lazy(() =>
-  import('./UiGuideOverlay.tsx').then((m) => ({ default: m.UiGuideOverlay })),
-);
-const QrOverlayModal = lazy(() =>
-  import('./components/QrOverlayModal.tsx').then((m) => ({ default: m.QrOverlayModal })),
-);
-const TypstCompileDrawer = lazy(() =>
-  import('./components/TypstCompileDrawer.tsx').then((m) => ({ default: m.TypstCompileDrawer })),
-);
+import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
+import { PresenterModals } from './components/PresenterModals.tsx';
+import { PresenterNotifications } from './components/PresenterNotifications.tsx';
+import { StandbyView } from './components/StandbyView.tsx';
 import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
 import {
   usePresenterShortcuts,
@@ -2527,32 +2508,6 @@ export function PresenterConsole() {
   const neutralBtnClass =
     'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
-  const renderOutlineNodes = (nodes: OutlineNode[], depth = 0) => {
-    return nodes.map((node, idx) => (
-      <div key={`${depth}-${idx}-${node.title}`} className="flex flex-col">
-        <button
-          type="button"
-          onClick={() => {
-            if (node.pageNumber && node.pageNumber >= 1) {
-              navigateToSlide(node.pageNumber);
-              setActiveModal('none');
-            }
-          }}
-          style={{ paddingLeft: `${12 + depth * 16}px` }}
-          className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-        >
-          <span className="truncate">{node.title || t.untitledSection}</span>
-          {node.pageNumber && (
-            <span className="ml-2 shrink-0 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
-              p.{node.pageNumber}
-            </span>
-          )}
-        </button>
-        {node.items && node.items.length > 0 && renderOutlineNodes(node.items, depth + 1)}
-      </div>
-    ));
-  };
-
   return (
     <main
       data-testid="presenter-shell"
@@ -3185,253 +3140,45 @@ export function PresenterConsole() {
       )}
 
       {/* Non-intrusive Floating Notifications (Zero Layout Push) */}
-      {(errorMessage || infoMessage || popupBlockedUrl || showSplitSuggestionBanner) && (
-        <div className="pointer-events-none fixed right-3 bottom-3 z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5">
-          {errorMessage && (
-            <div
-              role="alert"
-              data-testid="error-banner"
-              className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-red-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
-            >
-              <span className="min-w-0 break-words text-red-600 dark:text-red-400">{errorMessage}</span>
-              <button
-                type="button"
-                aria-label={t.dismiss}
-                onClick={() => setErrorMessage(null)}
-                className="inline-flex h-5 shrink-0 items-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-              >
-                {t.dismiss}
-              </button>
-            </div>
-          )}
-
-          {infoMessage && (
-            <div
-              role="status"
-              data-testid="info-banner"
-              className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-emerald-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
-            >
-              <span className="min-w-0 break-words">{infoMessage}</span>
-              <button
-                type="button"
-                aria-label={t.dismiss}
-                onClick={() => setInfoMessage(null)}
-                className="inline-flex h-5 shrink-0 items-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-              >
-                {t.dismiss}
-              </button>
-            </div>
-          )}
-
-          {popupBlockedUrl && (
-            <div
-              role="alert"
-              data-testid="popup-blocked-banner"
-              className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
-            >
-              <div className="break-all">
-                {t.popupBlockedPrefix}{' '}
-                <code className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 font-mono text-[11px]">
-                  {popupBlockedUrl}
-                </code>
-              </div>
-              <div className="flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(popupBlockedUrl).catch(() => {});
-                  }}
-                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                >
-                  {t.copyUrl}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPopupBlockedUrl(null)}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-                >
-                  {t.dismiss}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {showSplitSuggestionBanner && (
-            <div
-              role="alert"
-              data-testid="split-banner"
-              className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
-            >
-              <span>{t.splitDetectedMessage}</span>
-              <div className="flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSelectCropMode('split-horizontal')}
-                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                >
-                  {t.applySplitLR}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSplitBannerDismissed(true);
-                    if (meta) {
-                      void storageService.updateDeckState(meta.deckId, {
-                        splitBannerDismissed: true,
-                      });
-                    }
-                  }}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-                >
-                  {t.dismiss}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <PresenterNotifications
+        t={t}
+        errorMessage={errorMessage}
+        infoMessage={infoMessage}
+        popupBlockedUrl={popupBlockedUrl}
+        showSplitSuggestionBanner={showSplitSuggestionBanner}
+        onDismissError={() => setErrorMessage(null)}
+        onDismissInfo={() => setInfoMessage(null)}
+        onDismissPopupBlocked={() => setPopupBlockedUrl(null)}
+        onApplySplitHorizontal={() => handleSelectCropMode('split-horizontal')}
+        onDismissSplitSuggestion={() => {
+          setSplitBannerDismissed(true);
+          if (meta) {
+            void storageService.updateDeckState(meta.deckId, {
+              splitBannerDismissed: true,
+            });
+          }
+        }}
+      />
 
       {/* Main Content Area: Standby vs Active 1px-Tiled Workspace */}
       {!meta ? (
-        <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--tp-bg-canvas)] p-4">
-          <div className="w-full max-w-2xl border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]">
-            {/* Section 1: File Drop & Source Selection */}
-            <div
-              data-testid="pdf-dropzone"
-              aria-label="Drop PDF file here"
-              onClick={() => pdfFileInputRef.current?.click()}
-              className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)]/40"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h1 className="text-lg font-semibold tracking-tight text-[var(--tp-text-primary)]">
-                  {t.onboardingDropTitle}
-                </h1>
-              </div>
-              <p className="mt-1.5 text-xs text-[var(--tp-text-muted)]">
-                {t.onboardingDropDesc}
-              </p>
-              <p className="mt-1 font-mono text-[11px] text-[var(--tp-text-muted)]">
-                {t.onboardingSupports}
-              </p>
-
-              <div
-                className="mt-5 flex flex-wrap items-center gap-2"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  onClick={() => pdfFileInputRef.current?.click()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] px-3.5 text-xs font-semibold text-[var(--tp-bg-canvas)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--tp-bg-panel)]"
-                >
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.choosePdfFile}</span>
-                </button>
-
-                {tauriMode && (
-                  <button
-                    type="button"
-                    data-testid="standby-open-typst-button"
-                    onClick={() => void typstLive.pickAndStartWatch()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{t.openTypstBtn}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleLoadSampleDeck}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.loadSampleDeck}</span>
-                </button>
-
-                {fsAccessSupported && (
-                  <button
-                    type="button"
-                    data-testid="watch-pdf-button"
-                    aria-pressed={pdfWatchStatus.active}
-                    onClick={() => void handleToggleWatchPdf()}
-                    className={`inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-3 text-xs font-medium transition ${
-                      pdfWatchStatus.active
-                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                    }`}
-                  >
-                    <Radio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="onboarding-quick-guide-button"
-                  title={t.helpModalTitle}
-                  aria-label={t.helpBtn}
-                  onClick={() => {
-                    setHelpInitialTab('quickstart');
-                    setActiveModal('help');
-                  }}
-                  className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 text-xs text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
-                >
-                  <CircleHelp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{t.quickGuideBtn}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Section 2: Dense Recent Decks Table */}
-            {recentDecks.length > 0 && (
-              <section
-                data-testid="recent-decks-section"
-                aria-label="Recent decks"
-                className="border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
-              >
-                <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-4 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--tp-text-muted)] uppercase">
-                  <span>{t.recentDecksTitle}</span>
-                  <span className="font-mono">{t.recentSectionMeta}</span>
-                </div>
-                <ul className="divide-y divide-[var(--tp-border-hairline)]">
-                  {recentDecks.map((deck) => (
-                    <li
-                      key={deck.deckId}
-                      className="flex items-center justify-between gap-3 px-4 py-2 text-xs transition hover:bg-[var(--tp-bg-hover)]/50"
-                    >
-                      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
-                        <span className="truncate font-medium text-[var(--tp-text-primary)]">
-                          {deck.fileName}
-                        </span>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
-                          {new Date(deck.lastOpenedAt).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          data-testid={`open-recent-${deck.deckId}`}
-                          onClick={() => void handleOpenRecentDeck(deck.deckId)}
-                          className="h-6 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          {t.openRecent}
-                        </button>
-                        <button
-                          type="button"
-                          data-testid={`delete-recent-${deck.deckId}`}
-                          onClick={() => void handleDeleteRecentDeck(deck.deckId)}
-                          className="h-6 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-500"
-                        >
-                          {t.deleteRecent}
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        </div>
+        <StandbyView
+          t={t}
+          tauriMode={tauriMode}
+          fsAccessSupported={fsAccessSupported}
+          pdfWatchActive={pdfWatchStatus.active}
+          recentDecks={recentDecks}
+          onTriggerPdfPicker={() => pdfFileInputRef.current?.click()}
+          onPickTypstFile={() => void typstLive.pickAndStartWatch()}
+          onLoadSampleDeck={handleLoadSampleDeck}
+          onToggleWatchPdf={() => void handleToggleWatchPdf()}
+          onOpenQuickGuide={() => {
+            setHelpInitialTab('quickstart');
+            setActiveModal('help');
+          }}
+          onOpenRecentDeck={(deckId) => void handleOpenRecentDeck(deckId)}
+          onDeleteRecentDeck={(deckId) => void handleDeleteRecentDeck(deckId)}
+        />
       ) : (
         (() => {
           const { leftFr, rightFr, leftPercent } = formatSplitFractions(paneSplitRatio);
@@ -4056,43 +3803,15 @@ export function PresenterConsole() {
                 {/* Top row of right column: Next Slide Preview & Timer Instrument Panel */}
                 <div className="grid grid-cols-12 items-stretch border-b border-[var(--tp-border-hairline)]">
                   {/* Next Slide Preview (Tightly fitted, zero dead whitespace) */}
-                  <section
-                    aria-label="Next slide panel"
-                    className="col-span-5 flex flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-2"
-                  >
-                    <div className="mb-1 flex shrink-0 items-center justify-between text-[10px] text-[var(--tp-text-muted)]">
-                      <span className="font-mono font-semibold uppercase tracking-wider">
-                        {t.nextSlide}
-                      </span>
-                      <span className="font-mono tabular-nums">
-                        {currentPage < meta.numPages
-                          ? `${String(currentPage + 1).padStart(2, '0')} / ${String(meta.numPages).padStart(2, '0')}`
-                          : t.finalSlide}
-                      </span>
-                    </div>
-                    <div className="flex min-h-[116px] flex-1 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
-                      {currentPage < meta.numPages ? (
-                        <ThumbnailCanvas
-                          engine={engineRef.current}
-                          deckId={meta.deckId}
-                          pageNumber={currentPage + 1}
-                          cropRegion={slideRegion}
-                          targetWidth={260}
-                          targetHeight={132}
-                          testId="next-slide-canvas"
-                          ariaLabel="Next slide preview"
-                          onClick={() => navigateToSlide(currentPage + 1)}
-                        />
-                      ) : (
-                        <div
-                          data-testid="end-of-presentation"
-                          className="text-center text-xs font-medium text-[var(--tp-text-muted)]"
-                        >
-                          {t.endOfPresentation}
-                        </div>
-                      )}
-                    </div>
-                  </section>
+                  <NextSlidePreviewPanel
+                    t={t}
+                    engine={engineRef.current}
+                    deckId={meta.deckId}
+                    currentPage={currentPage}
+                    numPages={meta.numPages}
+                    slideRegion={slideRegion}
+                    onNavigateToSlide={navigateToSlide}
+                  />
 
                   {/* Timer & Pacing Instrument Panel */}
                   <section
@@ -4800,256 +4519,52 @@ export function PresenterConsole() {
         })()
       )}
 
-      {/* Slide Grid Modal (G) */}
-      {activeModal === 'grid' && meta && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Slide grid overview"
-          data-testid="slide-grid-dialog"
-          className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)]/95 p-6 text-[var(--tp-text-primary)] backdrop-blur-sm"
-        >
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
-            <h2 className="text-base font-semibold tracking-tight text-[var(--tp-text-primary)]">
-              {t.gridOverviewTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setActiveModal('none')}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-            >
-              {t.closeEsc}
-            </button>
-          </div>
-          <div className="grid flex-1 content-start grid-cols-3 gap-3 overflow-y-auto p-1 md:grid-cols-4">
-            {Array.from({ length: meta.numPages }, (_, i) => i + 1).map((pageNum) => (
-              <div
-                key={pageNum}
-                onClick={() => {
-                  navigateToSlide(pageNum);
-                  setActiveModal('none');
-                }}
-                className={`flex cursor-pointer flex-col items-center border p-2 transition ${
-                  pageNum === currentPage
-                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-elevated)]'
-                    : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] hover:border-[var(--tp-border-strong)]'
-                }`}
-              >
-                <div className="flex h-36 w-full items-center justify-center overflow-hidden bg-[var(--tp-bg-canvas)]">
-                  <ThumbnailCanvas
-                    engine={engineRef.current}
-                    deckId={meta.deckId}
-                    pageNumber={pageNum}
-                    cropRegion={slideRegion}
-                    targetWidth={280}
-                    targetHeight={136}
-                    testId={`thumb-canvas-${pageNum}`}
-                    ariaLabel={`Slide ${pageNum} thumbnail`}
-                    onClick={() => {
-                      navigateToSlide(pageNum);
-                      setActiveModal('none');
-                    }}
-                  />
-                </div>
-                <span className="mt-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
-                  {t.slideLabel} {pageNum}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Outline Drawer (O) */}
-      {activeModal === 'outline' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Document outline"
-          data-testid="outline-drawer"
-          className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-4 text-[var(--tp-text-primary)]"
-        >
-          <div className="mb-3 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-2">
-            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
-              {t.outlineTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setActiveModal('none')}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-            >
-              {t.close}
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {meta && meta.outline.length > 0 ? (
-              renderOutlineNodes(meta.outline)
-            ) : (
-              <p className="py-6 text-center text-sm text-[var(--tp-text-muted)]">
-                {t.noOutlineAvailable}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Notes Import Modal */}
-      <Suspense fallback={null}>
-      {activeModal === 'notes-import' && (
-        <NotesImportModal
-          hasDeck={Boolean(meta)}
-          embeddedNotesCount={Object.keys(meta?.extractedNotes ?? {}).length}
-          onClose={() => setActiveModal('none')}
-          onChooseNotesFile={() => {
-            void handleChooseNotesFile();
-          }}
-          onDropNotesFile={(file) => {
-            void handleSidecarFile(file);
-          }}
-          onImportEmbeddedNotes={() => {
-            void handleImportEmbeddedNotes();
-          }}
-          onDownloadTemplate={(content) => {
-            triggerTextDownload('notes-template.md', content, 'text/markdown;charset=utf-8');
-          }}
-        />
-      )}
-
-      {/* Help & Quick Start Modal (?) */}
-      {activeModal === 'help' && (
-        <HelpModal initialTab={helpInitialTab} onClose={() => setActiveModal('none')} />
-      )}
-
-      {/* Simultaneous UI Tooltips Overlay (I) */}
-      {activeModal === 'ui-guide' && (
-        <UiGuideOverlay onClose={() => setActiveModal('none')} />
-      )}
-
-      {/* Q&A QR Code Instant Overlay Modal */}
-      {activeModal === 'qr' && (
-        <QrOverlayModal
-          url={qrOverlay.url}
-          label={qrOverlay.label ?? ''}
-          visibleOnAudience={qrOverlay.visible}
-          onChangeUrl={(nextUrl) => {
-            setQrOverlay((prev) => {
-              const next: QrOverlayState = { ...prev, url: nextUrl };
-              if (next.visible) {
-                syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
-              }
-              return next;
-            });
-          }}
-          onChangeLabel={(nextLabel) => {
-            setQrOverlay((prev) => {
-              const next: QrOverlayState = { ...prev, label: nextLabel };
-              if (next.visible) {
-                syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
-              }
-              return next;
-            });
-          }}
-          onToggleAudience={handleToggleQrOnAudience}
-          onClose={() => setActiveModal('none')}
-        />
-      )}
-
-      {/* Rehearsal Stats Modal (R) */}
-      {activeModal === 'stats' && meta && rehearsalReport && (
-        <RehearsalStatsModal
-          report={rehearsalReport}
-          deckFileName={meta.fileName}
-          pageLabels={meta.pageLabels}
-          onClose={() => setActiveModal('none')}
-          onJumpToSlide={(page) => {
-            navigateToSlide(page);
-            setActiveModal('none');
-          }}
-          onApplyActualAsTargets={(targets) => {
-            void handleApplyActualAsTargets(targets);
-          }}
-          onExportMarkdown={() => {
-            const baseName = (meta.fileName ?? 'deck').replace(/\.pdf$/i, '');
-            const md = exportRehearsalReportMarkdown(rehearsalReport, meta.fileName);
-            triggerTextDownload(`${baseName}-rehearsal-report.md`, md, 'text/markdown;charset=utf-8');
-          }}
-          onExportCsv={() => {
-            const baseName = (meta.fileName ?? 'deck').replace(/\.pdf$/i, '');
-            const csv = exportRehearsalReportCsv(rehearsalReport);
-            triggerTextDownload(`${baseName}-rehearsal-report.csv`, csv, 'text/csv;charset=utf-8');
-          }}
-        />
-      )}
-
-      {/* Typst Live Compile Drawer */}
-      {typstLive.drawerOpen && (
-        <TypstCompileDrawer
-          cliStatus={typstLive.cliStatus}
-          watchedPath={typstLive.watchedPath}
-          buildStatus={typstLive.buildStatus}
-          lastDurationMs={typstLive.lastDurationMs}
-          diagnostics={typstLive.diagnostics}
-          rootDir={typstLive.rootDir}
-          inputsText={typstLive.inputsText}
-          fontPathsText={typstLive.fontPathsText}
-          fonts={typstLive.fonts}
-          loadingFonts={typstLive.loadingFonts}
-          onChangeRootDir={typstLive.setRootDir}
-          onChangeInputsText={typstLive.setInputsText}
-          onChangeFontPathsText={typstLive.setFontPathsText}
-          onRefreshCli={() => void typstLive.refreshCliStatus()}
-          onPickTypstFile={() => void typstLive.pickAndStartWatch()}
-          onRecompile={() => void typstLive.recompileNow()}
-          onStopWatch={() => void typstLive.stopWatch()}
-          onRefreshFonts={() => void typstLive.refreshFonts()}
-          onClose={() => typstLive.setDrawerOpen(false)}
-        />
-      )}
-      </Suspense>
-
-      {/* Tauri Close Guard Confirmation Modal */}
-      {closeGuardModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.closeGuardModalTitle}
-          data-testid="close-guard-modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setCloseGuardModalOpen(false);
+      {/* Slide Grid, Outline, Lazy Modals & Close Guard Modal */}
+      <PresenterModals
+        t={t}
+        activeModal={activeModal}
+        helpInitialTab={helpInitialTab}
+        meta={meta}
+        engine={engineRef.current}
+        currentPage={currentPage}
+        slideRegion={slideRegion}
+        qrOverlay={qrOverlay}
+        rehearsalReport={rehearsalReport}
+        typstLive={typstLive}
+        closeGuardModalOpen={closeGuardModalOpen}
+        onCloseModal={() => setActiveModal('none')}
+        onNavigateToSlide={navigateToSlide}
+        onChooseNotesFile={() => void handleChooseNotesFile()}
+        onDropNotesFile={(file) => void handleSidecarFile(file)}
+        onImportEmbeddedNotes={() => void handleImportEmbeddedNotes()}
+        onDownloadText={triggerTextDownload}
+        onChangeQrUrl={(nextUrl) => {
+          setQrOverlay((prev) => {
+            const next: QrOverlayState = { ...prev, url: nextUrl };
+            if (next.visible) {
+              syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
             }
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-        >
-          <div className="w-full max-w-md rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] p-5 text-[var(--tp-text-primary)]">
-            <h2 className="text-sm font-semibold">{t.closeGuardModalTitle}</h2>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--tp-text-muted)]">
-              {t.closeGuardModalDesc}
-            </p>
-            <div className="mt-4 flex justify-end gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setCloseGuardModalOpen(false)}
-                className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-              >
-                {t.closeGuardKeepPresenting}
-              </button>
-              <button
-                type="button"
-                data-testid="close-guard-force-exit"
-                onClick={() => {
-                  setCloseGuardModalOpen(false);
-                  setGuardEnabled(false);
-                  void forceCloseApp();
-                }}
-                className="rounded-[3px] border border-red-500/80 bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
-              >
-                {t.closeGuardForceExit}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            return next;
+          });
+        }}
+        onChangeQrLabel={(nextLabel) => {
+          setQrOverlay((prev) => {
+            const next: QrOverlayState = { ...prev, label: nextLabel };
+            if (next.visible) {
+              syncBridgeRef.current?.post({ type: 'QR_OVERLAY', overlay: next });
+            }
+            return next;
+          });
+        }}
+        onToggleQrOnAudience={handleToggleQrOnAudience}
+        onApplyActualAsTargets={(targets) => void handleApplyActualAsTargets(targets)}
+        onCloseGuardKeepPresenting={() => setCloseGuardModalOpen(false)}
+        onCloseGuardForceExit={() => {
+          setCloseGuardModalOpen(false);
+          setGuardEnabled(false);
+          void forceCloseApp();
+        }}
+      />
     </main>
   );
 }

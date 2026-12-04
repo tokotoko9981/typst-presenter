@@ -2,17 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
-  Bell,
-  BellOff,
   BookOpen,
-  Calculator,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Crosshair,
-  Download,
   Eye,
   EyeOff,
   FileCode2,
@@ -24,15 +19,11 @@ import {
   Menu,
   Minus,
   Moon,
-  Paperclip,
-  Pencil,
   PenTool,
   Plus,
   QrCode,
   Radio,
   RefreshCw,
-  Save,
-  Settings,
   Shield,
   ShieldCheck,
   Snowflake,
@@ -40,10 +31,8 @@ import {
   Tag,
   Trash2,
   Undo2,
-  Upload,
   ZoomIn,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
 import { LASER_COLOR_SWATCHES, SlideStage } from '../../components/SlideStage.tsx';
 import { clampChimeVolume } from '../../core/audio/ChimeEngine.ts';
 import {
@@ -135,11 +124,7 @@ import type {
 } from '../../core/sync/types.ts';
 import { DEFAULT_ZOOM_STATE, isZoomed, zoomAtPoint } from '../../core/zoom/zoomMath.ts';
 import { RehearsalTracker } from '../../core/timer/RehearsalTracker.ts';
-import {
-  computeTimerSnapshot,
-  formatCountdownMMSS,
-  formatDurationMMSS,
-} from '../../core/timer/TimerEngine.ts';
+import { computeTimerSnapshot } from '../../core/timer/TimerEngine.ts';
 import type { HelpModalTab } from './HelpModal.tsx';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './components/CurtainIcons.tsx';
 import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
@@ -147,7 +132,9 @@ import { ReadingTimePopover } from './components/ReadingTimePopover.tsx';
 import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
 import { PresenterModals } from './components/PresenterModals.tsx';
 import { PresenterNotifications } from './components/PresenterNotifications.tsx';
+import { SpeakerNotesPanel } from './components/SpeakerNotesPanel.tsx';
 import { StandbyView } from './components/StandbyView.tsx';
+import { TimerPacingPanel } from './components/TimerPacingPanel.tsx';
 import { useChimeAlerts } from './hooks/useChimeAlerts.ts';
 import {
   usePresenterShortcuts,
@@ -210,13 +197,6 @@ function deriveDurationMinutesFromSlides(
     }
   }
   return totalSec > 0 ? Math.max(1, Math.round(totalSec / 60)) : undefined;
-}
-
-function formatWallClock(nowMs: number): string {
-  const d = new Date(nowMs);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
 }
 
 export function PresenterConsole() {
@@ -3814,705 +3794,109 @@ export function PresenterConsole() {
                   />
 
                   {/* Timer & Pacing Instrument Panel */}
-                  <section
-                    data-testid="timer-panel"
-                    data-coachmark-group="timer"
-                    data-coachmark-block="timer-instrument"
-                    aria-label="Timer panel"
-                    className="relative col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
-                  >
-                    {/* Header Row: Mode Label + Quiet Bell Indicator + Gear Popover */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPrimaryTimerView((prev) =>
-                              prev === 'remaining' ? 'elapsed' : 'remaining',
-                            )
-                          }
-                          title={t.timerPrimarySwapTitle}
-                          className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-                        >
-                          {primaryTimerView === 'remaining' ? t.remaining : t.elapsed}
-                        </button>
-                        {timerSnapshot.lastMinutesWarning && (
-                          <span
-                            data-status="warning"
-                            data-warning="true"
-                            data-testid="timer-warning-badge"
-                            className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-amber-600 dark:text-amber-400"
-                          >
-                            {t.warn}
-                          </span>
-                        )}
-                      </div>
-
-                      <div ref={timerSettingsRef} className="relative flex items-center gap-1.5">
-                        {chimeEnabled && (
-                          <span
-                            data-testid="chime-active-indicator"
-                            title={t.chimeToggleTooltip}
-                            className="inline-flex items-center text-amber-600 dark:text-amber-400"
-                          >
-                            <Bell className="h-3 w-3" aria-hidden="true" />
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          data-testid="timer-settings-button"
-                          aria-haspopup="dialog"
-                          aria-expanded={timerSettingsOpen}
-                          aria-label={t.timerSettingsAria}
-                          title={t.timerSettingsAria}
-                          onClick={() => setTimerSettingsOpen((prev) => !prev)}
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition ${
-                            timerSettingsOpen
-                              ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                              : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
-                          }`}
-                        >
-                          <Settings className="h-3 w-3" aria-hidden="true" />
-                        </button>
-
-                        {/* Timer & Chime Settings Popover */}
-                        {timerSettingsOpen && (
-                          <div
-                            role="dialog"
-                            data-testid="timer-settings-popover"
-                            aria-label={t.timerSettingsTitle}
-                            className="absolute top-full right-0 z-40 mt-1 w-64 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
-                          >
-                            <div className="mb-2 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-1.5">
-                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
-                                {t.timerSettingsTitle}
-                              </span>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2 text-[10px]">
-                              <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
-                                <span className="truncate">{t.durationMin}</span>
-                                <input
-                                  type="number"
-                                  aria-label="Countdown duration (min)"
-                                  value={countdownInputText}
-                                  onChange={(e) => setCountdownInputText(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      commitDurationInput(countdownInputText);
-                                    }
-                                  }}
-                                  onBlur={() => commitDurationInput(countdownInputText)}
-                                  className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
-                                />
-                              </label>
-
-                              <label className="flex min-w-0 flex-col text-[var(--tp-text-muted)]">
-                                <span className="truncate">{t.warningMin}</span>
-                                <input
-                                  type="number"
-                                  aria-label="Last minutes warning"
-                                  value={lastMinutesInputText}
-                                  onChange={(e) => setLastMinutesInputText(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      commitWarningInput(lastMinutesInputText);
-                                    }
-                                  }}
-                                  onBlur={() => commitWarningInput(lastMinutesInputText)}
-                                  className="mt-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
-                                />
-                              </label>
-                            </div>
-
-                            <label className="mt-2.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]">
-                              <input
-                                type="checkbox"
-                                aria-label="Auto-start timer"
-                                checked={autoStartTimerOnFirstNav}
-                                onChange={(e) => {
-                                  const checked = e.target.checked;
-                                  setAutoStartTimerOnFirstNav(checked);
-                                  void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
-                                }}
-                              />
-                              <span>{t.autoStart}</span>
-                            </label>
-
-                            {/* Conference Chime Controls */}
-                            <div
-                              data-testid="chime-controls"
-                              data-last-bell={lastBell ? String(lastBell.count) : ''}
-                              className="mt-2.5 space-y-2 border-t border-[var(--tp-border-hairline)] pt-2 text-[10px]"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <button
-                                  type="button"
-                                  data-testid="chime-toggle"
-                                  aria-pressed={chimeEnabled}
-                                  title={t.chimeToggleTooltip}
-                                  onClick={() => {
-                                    setChimeEnabled((prev) => {
-                                      const next = !prev;
-                                      void storageService.savePrefs({ chimeEnabled: next });
-                                      return next;
-                                    });
-                                  }}
-                                  className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-1 font-medium transition ${
-                                    chimeEnabled
-                                      ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                                      : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
-                                  }`}
-                                >
-                                  {chimeEnabled ? (
-                                    <Bell className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  ) : (
-                                    <BellOff className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  )}
-                                  <span>{t.chimeLabel}</span>
-                                </button>
-
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    data-testid="chime-test-1"
-                                    title={t.chimeTest1Label}
-                                    aria-label={t.chimeTest1Label}
-                                    onClick={() => ringManual(1)}
-                                    className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                                  >
-                                    <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                                    <span>1</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    data-testid="chime-ring-3"
-                                    title={t.chimeRing3Label}
-                                    aria-label={t.chimeRing3Label}
-                                    onClick={() => ringManual(3)}
-                                    className="inline-flex items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-1 font-mono text-[10px] font-semibold text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                                  >
-                                    <Bell className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                                    <span>3</span>
-                                  </button>
-                                </div>
-                              </div>
-
-                              <input
-                                type="range"
-                                data-testid="chime-volume"
-                                aria-label={t.chimeVolumeLabel}
-                                title={t.chimeVolumeLabel}
-                                min={0}
-                                max={1}
-                                step={0.1}
-                                value={chimeVolume}
-                                onChange={(e) => {
-                                  const next = clampChimeVolume(Number.parseFloat(e.target.value));
-                                  setChimeVolume(next);
-                                  void storageService.savePrefs({ chimeVolume: next });
-                                }}
-                                className="h-1.5 w-full cursor-pointer accent-amber-500"
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Primary Large Instrument Readout (40-44px tabular-nums, click to swap) */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPrimaryTimerView((prev) =>
-                          prev === 'remaining' ? 'elapsed' : 'remaining',
-                        )
-                      }
-                      title={t.timerPrimarySwapTitle}
-                      className="my-1 text-left focus:outline-none"
-                    >
-                      {primaryTimerView === 'remaining' ? (
-                        <div
-                          data-testid="countdown-timer"
-                          className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
-                            timerSnapshot.remainingMs < 0
-                              ? 'text-red-600 dark:text-red-400 overtime'
-                              : timerSnapshot.lastMinutesWarning
-                                ? 'text-amber-600 dark:text-amber-400 warning'
-                                : 'text-[var(--tp-text-primary)]'
-                          }`}
-                        >
-                          {formatCountdownMMSS(timerSnapshot.remainingMs)}
-                        </div>
-                      ) : (
-                        <div
-                          data-testid="elapsed-timer"
-                          aria-label="Elapsed time"
-                          className="font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums text-[var(--tp-text-primary)] xl:text-[44px]"
-                        >
-                          {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
-                        </div>
-                      )}
-                    </button>
-
-                    {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
-                      <span className="whitespace-nowrap">
-                        {t.timerShortClock}{' '}
-                        <strong
-                          data-testid="wall-clock"
-                          className="font-semibold text-[var(--tp-text-primary)]"
-                        >
-                          {formatWallClock(nowTick)}
-                        </strong>
-                      </span>{' '}
-                      {primaryTimerView === 'remaining' ? (
-                        <span className="whitespace-nowrap">
-                          {t.timerShortElapsed}{' '}
-                          <strong
-                            data-testid="elapsed-timer"
-                            aria-label="Elapsed time"
-                            className="font-semibold text-[var(--tp-text-primary)]"
-                          >
-                            {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
-                          </strong>
-                        </span>
-                      ) : (
-                        <span className="whitespace-nowrap">
-                          {t.timerShortRemaining}{' '}
-                          <strong
-                            data-testid="countdown-timer"
-                            className={`font-semibold ${
-                              timerSnapshot.remainingMs < 0
-                                ? 'text-red-600 dark:text-red-400 overtime'
-                                : timerSnapshot.lastMinutesWarning
-                                  ? 'text-amber-600 dark:text-amber-400 warning'
-                                  : 'text-[var(--tp-text-primary)]'
-                            }`}
-                          >
-                            {formatCountdownMMSS(timerSnapshot.remainingMs)}
-                          </strong>
-                        </span>
-                      )}{' '}
-                      <span className="whitespace-nowrap">
-                        {t.timerShortSlide}{' '}
-                        <strong
-                          data-testid="slide-elapsed"
-                          className="font-semibold text-[var(--tp-text-primary)]"
-                        >
-                          {formatDurationMMSS(timerSnapshot.slideElapsedMs)}
-                        </strong>
-                        {currentSlideEntry?.targetSeconds
-                          ? ` / ${formatDurationMMSS(currentSlideEntry.targetSeconds * 1000)}`
-                          : ''}
-                      </span>
-                    </div>
-
-                    {/* Horizontal Timeline Pacing Bar */}
-                    {(() => {
-                      const targetMs = Math.max(1, timerSnapshot.countdownTargetMs);
-                      const progressPct = Math.min(
-                        100,
-                        Math.max(0, (timerSnapshot.totalElapsedMs / targetMs) * 100),
-                      );
-                      const warnPct =
-                        lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes
-                          ? Math.max(
-                              0,
-                              Math.min(100, ((countdownMinutes - lastMinutesWarning) / countdownMinutes) * 100),
-                            )
-                          : null;
-                      const barFillClass =
-                        timerSnapshot.pacingStatus === 'overtime'
-                          ? 'bg-red-500'
-                          : timerSnapshot.pacingStatus === 'warning'
-                            ? 'bg-amber-500'
-                            : timerSnapshot.pacingStatus === 'ahead'
-                              ? 'bg-emerald-500'
-                              : 'bg-[var(--tp-text-primary)]';
-                      const compatLabel =
-                        timerSnapshot.pacingStatus === 'overtime'
-                          ? t.pacingOvertime
-                          : timerSnapshot.pacingStatus === 'warning'
-                            ? t.pacingWarning
-                            : timerSnapshot.pacingStatus === 'ahead'
-                              ? t.pacingAhead
-                              : t.pacingOnTrack;
-                      const compatEnglish =
-                        timerSnapshot.pacingStatus === 'overtime'
-                          ? 'Overtime'
-                          : timerSnapshot.pacingStatus === 'warning'
-                            ? 'Warning'
-                            : timerSnapshot.pacingStatus === 'ahead'
-                              ? 'Ahead'
-                              : 'On track';
-
-                      return (
-                        <div
-                          data-testid="pacing-badge"
-                          data-pacing={timerSnapshot.pacingStatus}
-                          title={compatLabel}
-                          className="my-2 flex items-center"
-                        >
-                          <div className="relative h-1.5 flex-1 overflow-hidden bg-[var(--tp-border-hairline)]">
-                            <div
-                              className={`h-full transition-all duration-200 ${barFillClass}`}
-                              style={{ width: `${progressPct}%` }}
-                            />
-                            {warnPct !== null && (
-                              <span
-                                aria-hidden="true"
-                                style={{ left: `${warnPct}%` }}
-                                className="absolute top-0 bottom-0 w-px bg-[var(--tp-bg-canvas)] opacity-90"
-                              />
-                            )}
-                          </div>
-                          <span className="sr-only">{compatEnglish}</span>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Controls: Single Start/Pause Toggle + Reset (Neutral, Never Lit Orange When Stopped) */}
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        data-testid="timer-toggle-button"
-                        onClick={timerRunning ? pauseTimer : startTimer}
-                        className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-2 text-xs font-medium transition ${
-                          timerRunning
-                            ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
-                            : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-                        }`}
-                      >
-                        {timerRunning && (
-                          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        )}
-                        <span>{timerRunning ? t.pause : t.start}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={resetTimer}
-                        className="inline-flex h-7 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
-                      >
-                        {t.reset}
-                      </button>
-                    </div>
-                  </section>
+                  <TimerPacingPanel
+                    t={t}
+                    timerSettingsRef={timerSettingsRef}
+                    primaryTimerView={primaryTimerView}
+                    timerSnapshot={timerSnapshot}
+                    nowTick={nowTick}
+                    timerRunning={timerRunning}
+                    countdownMinutes={countdownMinutes}
+                    countdownInputText={countdownInputText}
+                    lastMinutesWarning={lastMinutesWarning}
+                    lastMinutesInputText={lastMinutesInputText}
+                    autoStartTimerOnFirstNav={autoStartTimerOnFirstNav}
+                    chimeEnabled={chimeEnabled}
+                    chimeVolume={chimeVolume}
+                    lastBellCount={lastBell ? lastBell.count : null}
+                    timerSettingsOpen={timerSettingsOpen}
+                    currentSlideTargetSeconds={currentSlideEntry?.targetSeconds}
+                    onTogglePrimaryTimerView={() =>
+                      setPrimaryTimerView((prev) =>
+                        prev === 'remaining' ? 'elapsed' : 'remaining',
+                      )
+                    }
+                    onToggleTimerSettings={() => setTimerSettingsOpen((prev) => !prev)}
+                    onChangeCountdownInput={setCountdownInputText}
+                    onCommitDurationInput={commitDurationInput}
+                    onChangeLastMinutesInput={setLastMinutesInputText}
+                    onCommitWarningInput={commitWarningInput}
+                    onChangeAutoStart={(checked) => {
+                      setAutoStartTimerOnFirstNav(checked);
+                      void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
+                    }}
+                    onToggleChime={() => {
+                      setChimeEnabled((prev) => {
+                        const next = !prev;
+                        void storageService.savePrefs({ chimeEnabled: next });
+                        return next;
+                      });
+                    }}
+                    onRingManual={(count) => ringManual(count)}
+                    onChangeChimeVolume={(next) => {
+                      setChimeVolume(next);
+                      void storageService.savePrefs({ chimeVolume: next });
+                    }}
+                    onToggleTimerRunning={timerRunning ? pauseTimer : startTimer}
+                    onResetTimer={resetTimer}
+                  />
                 </div>
 
                 {/* Speaker Notes Panel (Slimmed Header & Footer) */}
-                <section
-                  data-testid="notes-panel"
-                  aria-label="Speaker notes"
-                  className="flex min-h-[220px] flex-1 flex-col overflow-hidden bg-[var(--tp-bg-panel)] px-3 py-2 lg:min-h-0"
-                >
-                  <div
-                    data-coachmark-group="note"
-                    data-coachmark-block="note-controls"
-                    aria-label={t.uiGuideNoteControls}
-                    className="mb-1.5 flex h-7 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] pb-1 text-xs"
-                  >
-                    <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-                      <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]">
-                        {t.speakerNotesTitle}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={t.fontDecreaseTooltip}
-                        title={t.fontDecreaseTooltip}
-                        onClick={() => void handleAdjustFontSize(-2)}
-                        className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        A-
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={t.fontIncreaseTooltip}
-                        title={t.fontIncreaseTooltip}
-                        onClick={() => void handleAdjustFontSize(2)}
-                        className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        A+
-                      </button>
-                      <label
-                        title={t.slideTargetTooltip}
-                        className="flex items-center gap-1 text-[11px] text-[var(--tp-text-muted)]"
-                      >
-                        <span>{t.targetLabel}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          max={3600}
-                          placeholder="--"
-                          aria-label="Slide target seconds"
-                          data-testid="slide-target-seconds-input"
-                          value={slideTargetInputText}
-                          onChange={(e) => setSlideTargetInputText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void commitSlideTargetInput(slideTargetInputText);
-                              (e.currentTarget as HTMLInputElement).blur();
-                            }
-                          }}
-                          onBlur={() => void commitSlideTargetInput(slideTargetInputText)}
-                          className="h-6 w-9 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                        />
-                        <span>{t.secondsUnit}</span>
-                      </label>
-                    </div>
-
-                    <div className="flex shrink-0 flex-nowrap items-center gap-1">
-                      {!isEditingNotes ? (
-                        <button
-                          type="button"
-                          aria-label={t.editNotesBtn}
-                          title={t.editNotesBtn}
-                          onClick={openNotesEditor}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={t.saveNotesBtn}
-                          title={t.saveNotesBtn}
-                          onClick={() => void saveNotesEditor()}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition"
-                        >
-                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        data-testid="open-notes-import-button"
-                        aria-label={t.importNotesBtn}
-                        title={t.importNotesBtn}
-                        onClick={() => setActiveModal('notes-import')}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-label={t.importEmbeddedBtn}
-                        title={t.importEmbeddedBtn}
-                        onClick={() => void handleImportEmbeddedNotes()}
-                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                      >
-                        <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-
-                      <div ref={exportMenuRef} className="relative">
-                        <button
-                          type="button"
-                          aria-haspopup="menu"
-                          aria-expanded={exportMenuOpen}
-                          aria-label={t.exportNotesBtn}
-                          title={t.exportNotesBtn}
-                          onClick={() => setExportMenuOpen((prev) => !prev)}
-                          className="inline-flex h-6 items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <ChevronDown className="h-3 w-3 opacity-75" aria-hidden="true" />
-                        </button>
-
-                        {exportMenuOpen && (
-                          <div
-                            role="menu"
-                            aria-label={t.exportNotesBtn}
-                            className="absolute right-0 z-30 mt-1 w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1"
-                          >
-                            {linkedNotesSource && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                data-testid="overwrite-notes-md-button"
-                                onClick={() => {
-                                  setExportMenuOpen(false);
-                                  void handleOverwriteLinkedMarkdown();
-                                }}
-                                className="flex w-full items-center gap-1.5 border-b border-[var(--tp-border-hairline)] px-3 py-1.5 text-left text-xs font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                              >
-                                <Save className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                <span className="truncate">{t.overwriteNotesMdItem}</span>
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setExportMenuOpen(false);
-                                handleExportNotes('md');
-                              }}
-                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              {t.exportMdItem}
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setExportMenuOpen(false);
-                                handleExportNotes('json');
-                              }}
-                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              {t.exportJsonItem}
-                            </button>
-                            <button
-                              type="button"
-                              role="menuitem"
-                              onClick={() => {
-                                setExportMenuOpen(false);
-                                handleExportNotes('pdfpc');
-                              }}
-                              className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              {t.exportPdfpcItem}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {hasRepeatedLabels && (
-                    <div className="mb-1.5 flex shrink-0 items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px]">
-                      <label className="flex cursor-pointer items-center gap-1.5 text-[var(--tp-text-primary)]">
-                        <input
-                          type="checkbox"
-                          data-testid="logical-slide-toggle"
-                          checked={shareNotesByPageLabel}
-                          onChange={(e) => {
-                            const next = e.target.checked;
-                            setShareNotesByPageLabel(next);
-                            void storageService.savePrefs({ shareNotesByPageLabel: next });
-                          }}
-                        />
-                        <span>{t.logicalShareLabel}</span>
-                      </label>
-                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--tp-text-muted)]">
-                        <span>
-                          #{resolvedNote.group.label} ({resolvedNote.group.subIndex}/
-                          {resolvedNote.group.subCount})
-                        </span>
-                        {resolvedNote.inheritedFromPage !== null && (
-                          <span
-                            data-testid="logical-inherited-badge"
-                            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[var(--tp-text-primary)]"
-                          >
-                            {t.logicalInheritedFrom}
-                            {resolvedNote.inheritedFromPage}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {isEditingNotes ? (
-                    <div className="flex flex-1 flex-col gap-2">
-                      <textarea
-                        aria-label="Speaker notes editor"
-                        value={draftNoteText}
-                        onChange={(e) => setDraftNoteText(e.target.value)}
-                        placeholder={t.notesEditorPlaceholder}
-                        className="flex-1 resize-none border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-2.5 font-mono text-sm text-[var(--tp-text-primary)] focus:outline-none"
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      data-testid="notes-content"
-                      style={{ fontSize: `${noteFontSizePx}px` }}
-                      className="prose prose-sm max-w-none flex-1 overflow-y-auto leading-relaxed text-[var(--tp-text-primary)] [overflow-wrap:anywhere] dark:prose-invert"
-                    >
-                      {currentSlideMarkdown.trim().length > 0 ? (
-                        <ReactMarkdown>{currentSlideMarkdown}</ReactMarkdown>
-                      ) : (
-                        <div className="flex flex-col items-start gap-2.5 py-2">
-                          <p
-                            style={{ fontSize: `${noteFontSizePx}px` }}
-                            className="m-0 italic text-[var(--tp-text-muted)]"
-                          >
-                            {t.noNotesPlaceholder}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <button
-                              type="button"
-                              onClick={openNotesEditor}
-                              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                            >
-                              {t.quickEditHintBtn}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveModal('notes-import')}
-                              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
-                            >
-                              {t.quickImportHintBtn}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Pinned Notes Script Count & Auto-Estimate Bar */}
-                  <div className="mt-1.5 flex shrink-0 items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] pt-1.5 text-[11px]">
-                    <span
-                      data-testid="notes-reading-stats"
-                      className="min-w-0 truncate font-mono tabular-nums text-[var(--tp-text-muted)]"
-                    >
-                      {currentReadingEstimate.cjkChars > 0 || currentReadingEstimate.latinWords > 0
-                        ? locale === 'ja'
-                          ? `${currentReadingEstimate.cjkChars} 字・${currentReadingEstimate.latinWords} 語`
-                          : `${currentReadingEstimate.cjkChars} chars · ${currentReadingEstimate.latinWords} words`
-                        : t.readingTimeEmptyCount}
-                    </span>
-
-                    <button
-                      ref={readingTimeBtnRef}
-                      type="button"
-                      data-testid="reading-time-button"
-                      aria-haspopup="dialog"
-                      aria-expanded={readingTimeAnchor !== null}
-                      aria-label={t.readingTimeBtnTooltip}
-                      title={t.readingTimeBtnTooltip}
-                      onClick={() => {
-                        if (readingTimeAnchor) {
-                          setReadingTimeAnchor(null);
-                          return;
-                        }
-                        const rect = readingTimeBtnRef.current?.getBoundingClientRect();
-                        if (rect) {
-                          setReadingTimeAnchor({
-                            top: Math.round(rect.bottom + 6),
-                            left: Math.round(rect.left),
-                            triggerTop: Math.round(rect.top),
-                            triggerRight: Math.round(rect.right),
-                          });
-                        }
-                      }}
-                      className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 text-[11px] font-medium transition ${
-                        readingTimeAnchor
-                          ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                          : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                      }`}
-                    >
-                      <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="tabular-nums">
-                        {currentReadingEstimate.estimatedSeconds > 0
-                          ? `${t.readingTimeEstimatePrefix} ${currentReadingEstimate.estimatedSeconds}${t.secondsUnit} · ${t.readingTimeBtnLabel}`
-                          : t.readingTimeBtnLabel}
-                      </span>
-                    </button>
-                  </div>
-                </section>
+                <SpeakerNotesPanel
+                  locale={locale}
+                  t={t}
+                  exportMenuRef={exportMenuRef}
+                  readingTimeBtnRef={readingTimeBtnRef}
+                  slideTargetInputText={slideTargetInputText}
+                  isEditingNotes={isEditingNotes}
+                  draftNoteText={draftNoteText}
+                  currentSlideMarkdown={currentSlideMarkdown}
+                  noteFontSizePx={noteFontSizePx}
+                  exportMenuOpen={exportMenuOpen}
+                  hasLinkedNotesSource={Boolean(linkedNotesSource)}
+                  hasRepeatedLabels={hasRepeatedLabels}
+                  shareNotesByPageLabel={shareNotesByPageLabel}
+                  resolvedNoteGroupLabel={resolvedNote.group.label}
+                  resolvedNoteSubIndex={resolvedNote.group.subIndex}
+                  resolvedNoteSubCount={resolvedNote.group.subCount}
+                  resolvedNoteInheritedFromPage={resolvedNote.inheritedFromPage}
+                  currentReadingCjkChars={currentReadingEstimate.cjkChars}
+                  currentReadingLatinWords={currentReadingEstimate.latinWords}
+                  currentReadingEstimatedSeconds={currentReadingEstimate.estimatedSeconds}
+                  readingTimePopoverOpen={readingTimeAnchor !== null}
+                  onAdjustFontSize={(delta) => void handleAdjustFontSize(delta)}
+                  onChangeSlideTargetInput={setSlideTargetInputText}
+                  onCommitSlideTargetInput={(raw) => void commitSlideTargetInput(raw)}
+                  onOpenNotesEditor={openNotesEditor}
+                  onSaveNotesEditor={() => void saveNotesEditor()}
+                  onChangeDraftNoteText={setDraftNoteText}
+                  onOpenNotesImport={() => setActiveModal('notes-import')}
+                  onImportEmbeddedNotes={() => void handleImportEmbeddedNotes()}
+                  onToggleExportMenu={() => setExportMenuOpen((prev) => !prev)}
+                  onCloseExportMenu={() => setExportMenuOpen(false)}
+                  onOverwriteLinkedMarkdown={() => void handleOverwriteLinkedMarkdown()}
+                  onExportNotes={handleExportNotes}
+                  onChangeShareNotesByPageLabel={(next) => {
+                    setShareNotesByPageLabel(next);
+                    void storageService.savePrefs({ shareNotesByPageLabel: next });
+                  }}
+                  onToggleReadingTimePopover={() => {
+                    if (readingTimeAnchor) {
+                      setReadingTimeAnchor(null);
+                      return;
+                    }
+                    const rect = readingTimeBtnRef.current?.getBoundingClientRect();
+                    if (rect) {
+                      setReadingTimeAnchor({
+                        top: Math.round(rect.bottom + 6),
+                        left: Math.round(rect.left),
+                        triggerTop: Math.round(rect.top),
+                        triggerRight: Math.round(rect.right),
+                      });
+                    }
+                  }}
+                />
               </div>
             </div>
           );

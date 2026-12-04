@@ -26,6 +26,9 @@ jobs:
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
+      - name: Setup Typst CLI
+        uses: typst-community/setup-typst@v5
+
       - name: Install dependencies
         run: npm ci
 
@@ -85,6 +88,9 @@ jobs:
           node-version: 22
           cache: 'npm'
           cache-dependency-path: package-lock.json
+
+      - name: Setup Typst CLI
+        uses: typst-community/setup-typst@v5
 
       - name: Install dependencies
         run: npm ci

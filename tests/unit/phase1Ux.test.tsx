@@ -19,6 +19,8 @@ function ShortcutHarness(props: {
   currentPage?: number;
   isEditingNotes?: boolean;
   activeModal?: PresenterModalKind;
+  closeGuardModalOpen?: boolean;
+  onCloseCloseGuardModal?: () => void;
   curtainMode?: CurtainMode;
   pointerTool?: PointerTool;
   onNavigateToSlide?: (page: number) => void;
@@ -26,12 +28,15 @@ function ShortcutHarness(props: {
   onSetActiveModal?: (val: unknown) => void;
   onToggleCurtain?: (target: 'black' | 'white') => void;
   onClearStageOverlay?: () => void;
+  onClearInk?: () => void;
 }) {
   usePresenterShortcuts({
     numPages: props.numPages ?? 5,
     currentPage: props.currentPage ?? 3,
     isEditingNotes: props.isEditingNotes ?? false,
     activeModal: props.activeModal ?? 'none',
+    closeGuardModalOpen: props.closeGuardModalOpen ?? false,
+    onCloseCloseGuardModal: props.onCloseCloseGuardModal,
     curtainMode: props.curtainMode ?? 'none',
     pointerTool: props.pointerTool ?? 'none',
     onNavigateToSlide: props.onNavigateToSlide ?? vi.fn(),
@@ -46,7 +51,7 @@ function ShortcutHarness(props: {
     onToggleFreeze: vi.fn(),
     onToggleTool: vi.fn(),
     onClearStageOverlay: props.onClearStageOverlay ?? vi.fn(),
-    onClearInk: vi.fn(),
+    onClearInk: props.onClearInk ?? vi.fn(),
     onToggleInkVisibility: vi.fn(),
     onAdjustSpotlightRadius: vi.fn(),
     onAdjustPenSize: vi.fn(),
@@ -195,6 +200,35 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     // Pressing the active modal's own toggle key ('q') still toggles it closed
     fireEvent.keyDown(window, { key: 'q' });
     expect(onSetActiveModal).toHaveBeenCalledTimes(1);
+  });
+
+  it('prioritizes closeGuardModalOpen on Escape and blocks all non-Escape shortcuts', () => {
+    const onCloseCloseGuardModal = vi.fn();
+    const onSaveNotesEditor = vi.fn();
+    const onSetActiveModal = vi.fn();
+    const onNavigateToSlide = vi.fn();
+
+    render(
+      <ShortcutHarness
+        closeGuardModalOpen={true}
+        isEditingNotes={true}
+        activeModal="help"
+        onCloseCloseGuardModal={onCloseCloseGuardModal}
+        onSaveNotesEditor={onSaveNotesEditor}
+        onSetActiveModal={onSetActiveModal}
+        onNavigateToSlide={onNavigateToSlide}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: '?' });
+    expect(onNavigateToSlide).not.toHaveBeenCalled();
+    expect(onSetActiveModal).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseCloseGuardModal).toHaveBeenCalledTimes(1);
+    expect(onSaveNotesEditor).not.toHaveBeenCalled();
+    expect(onSetActiveModal).not.toHaveBeenCalled();
   });
 });
 

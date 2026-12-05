@@ -405,6 +405,7 @@ export function AudienceView() {
     bridge.start();
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape' && isTauriRuntime() && isFullscreenRef.current) {
         e.preventDefault();

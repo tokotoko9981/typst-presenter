@@ -168,6 +168,11 @@ pub fn is_relevant_watch_path(path: &Path) -> bool {
     matches!(ext.as_deref(), Some(e) if WATCHED_EXTENSIONS.contains(&e))
 }
 
+pub fn is_relevant_watch_path_in_root(path: &Path, watch_root: &Path) -> bool {
+    let relative = path.strip_prefix(watch_root).unwrap_or(path);
+    is_relevant_watch_path(relative)
+}
+
 fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
     if let Some(root) = options.root.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
         cmd.arg("--root").arg(root);
@@ -284,6 +289,21 @@ pub fn compile_typst_blocking(
     };
 
     let byte_length = pdf_bytes.len();
+    if byte_length == 0 {
+        let evt = TypstCompileResultEvent {
+            build_id,
+            file_path: file_path_str,
+            file_name,
+            ok: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            byte_length: None,
+            stderr: "Compiled PDF was empty (0 bytes); kept previous good output.".to_string(),
+            exit_code,
+            pdfpc_query_json: None,
+        };
+        let _ = app.emit("typst-compile-result", &evt);
+        return evt;
+    }
     if let Ok(mut guard) = last_good_pdf.lock() {
         *guard = Some(pdf_bytes);
     }
@@ -454,11 +474,21 @@ pub async fn start_typst_watch(
     .await
     .map_err(|e| e.to_string())?;
 
+    let parent_dir = canonical
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let watch_root_for_filter = parent_dir.clone();
+
     let (tx, rx) = mpsc::channel::<()>();
     let mut watcher = RecommendedWatcher::new(
         move |res: Result<Event, notify::Error>| {
             if let Ok(event) = res {
-                if event.paths.iter().any(|p| is_relevant_watch_path(p)) {
+                if event
+                    .paths
+                    .iter()
+                    .any(|p| is_relevant_watch_path_in_root(p, &watch_root_for_filter))
+                {
                     let _ = tx.send(());
                 }
             }
@@ -466,11 +496,6 @@ pub async fn start_typst_watch(
         Config::default(),
     )
     .map_err(|e| format!("Failed to create file watcher: {e}"))?;
-
-    let parent_dir = canonical
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
     watcher
         .watch(&parent_dir, RecursiveMode::Recursive)
         .map_err(|e| format!("Failed to watch directory: {e}"))?;
@@ -549,6 +574,23 @@ mod tests {
         assert!(!is_relevant_watch_path(Path::new("deck/.git/index")));
         assert!(!is_relevant_watch_path(Path::new("deck/node_modules/a.typ")));
         assert!(!is_relevant_watch_path(Path::new("deck/target/tmp.typ")));
+    }
+
+    #[test]
+    fn allows_watch_root_under_hidden_or_target_parent_dir() {
+        let root = Path::new("/home/user/.workspace/target/talk");
+        assert!(is_relevant_watch_path_in_root(
+            Path::new("/home/user/.workspace/target/talk/slides.typ"),
+            root
+        ));
+        assert!(!is_relevant_watch_path_in_root(
+            Path::new("/home/user/.workspace/target/talk/.git/a.typ"),
+            root
+        ));
+        assert!(!is_relevant_watch_path_in_root(
+            Path::new("/home/user/.workspace/target/talk/target/out.typ"),
+            root
+        ));
     }
 
     #[test]

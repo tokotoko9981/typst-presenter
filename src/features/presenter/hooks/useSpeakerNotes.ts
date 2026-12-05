@@ -234,6 +234,8 @@ export function useSpeakerNotes({
         noteFontSizePx: nextFont,
       });
 
+      const mergedSlides =
+        slideNums.length > 0 ? parsed.slides : (notesBundleRef.current?.slides ?? {});
       const updatedBundle: DeckNotesBundle = {
         version: 1,
         deckId: targetDeckId,
@@ -243,7 +245,7 @@ export function useSpeakerNotes({
         ...(parsed.qrUrl ? { qrUrl: parsed.qrUrl } : {}),
         ...(parsed.qrLabel ? { qrLabel: parsed.qrLabel } : {}),
         noteFontSizePx: nextFont,
-        slides: parsed.slides,
+        slides: mergedSlides,
       };
       setNotesBundle(updatedBundle);
       await storageService.saveNotes(updatedBundle);
@@ -268,6 +270,12 @@ export function useSpeakerNotes({
             ? `${sidecarName} から ${slideNums.length} スライド分のノートを取り込みました${exceedMsg}`
             : `Imported notes for ${slideNums.length} slide(s) from "${sidecarName}"${exceedMsg}`,
         );
+      } else if (hasMeta) {
+        setInfoMessage(
+          locale === 'ja'
+            ? `${sidecarName} からタイマー／表示設定を取り込みました（既存ノートは維持しました）。`
+            : `Imported timer/display metadata from "${sidecarName}" (existing notes kept).`,
+        );
       }
 
       return updatedBundle;
@@ -290,7 +298,6 @@ export function useSpeakerNotes({
 
       try {
         const text = await file.text();
-        const parsed = parseSidecarFileContent(text, file.name);
         setLinkedNotesSource(null);
         await applySidecarContent(
           text,
@@ -299,7 +306,6 @@ export function useSpeakerNotes({
           meta?.fileName ?? 'deck.pdf',
           meta?.numPages,
         );
-        void parsed;
       } catch (err) {
         setErrorMessage(
           `${t.msgSidecarParseFailed} "${file.name}" (${
@@ -733,6 +739,7 @@ export function useSpeakerNotes({
     setDraftNoteText,
     shareNotesByPageLabel,
     linkedNotesSource,
+    clearLinkedNotesSource: useCallback(() => setLinkedNotesSource(null), []),
     slideTargetInputText,
     setSlideTargetInputText,
     readingSpeedPreset,

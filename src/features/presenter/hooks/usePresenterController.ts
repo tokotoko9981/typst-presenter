@@ -270,6 +270,7 @@ export function usePresenterController() {
     setNotesBundle: notes.setNotesBundle,
     setNoteFontSizePx: notes.setNoteFontSizePx,
     setIsEditingNotes: notes.setIsEditingNotes,
+    clearLinkedNotesSource: notes.clearLinkedNotesSource,
     applySidecarContent: notes.applySidecarContent,
     handleSidecarFile: notes.handleSidecarFile,
     setExportMenuOpen: ui.setExportMenuOpen,

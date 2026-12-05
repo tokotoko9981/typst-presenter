@@ -71,6 +71,7 @@ export interface DeckLoaderBridge {
   setNotesBundle: Dispatch<SetStateAction<DeckNotesBundle | null>>;
   setNoteFontSizePx: (px: number) => void;
   setIsEditingNotes: (editing: boolean) => void;
+  clearLinkedNotesSource: () => void;
   applySidecarContent: (
     text: string,
     sidecarName: string,
@@ -119,6 +120,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   swapSplitHalvesRef.current = swapSplitHalves;
   const splitBannerDismissedRef = useRef<boolean>(splitBannerDismissed);
   splitBannerDismissedRef.current = splitBannerDismissed;
+  const deckOpSeqRef = useRef<number>(0);
 
   const typstCompiledHandlerRef = useRef<
     ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
@@ -146,6 +148,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   // Restore preferences & most recent deck from IndexedDB on initial mount
   useEffect(() => {
     let mounted = true;
+    const opSeq = ++deckOpSeqRef.current;
     void (async () => {
       const deps = bridgeRef.current;
       if (!deps) return;
@@ -168,7 +171,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
 
       try {
         const loadedMeta = await engineRef.current!.loadDeck(recent.bytes, recent.fileName);
-        if (!mounted) return;
+        if (!mounted || deckOpSeqRef.current !== opSeq) return;
         const latestDeps = bridgeRef.current;
         if (!latestDeps) return;
         const restoredPage = Math.max(
@@ -253,6 +256,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       );
       deps.onNavigateSlideTimer(clamped, keepSlideTimer, clamped !== prevPage);
 
+      currentPageRef.current = clamped;
       setCurrentPage(clamped);
       setJumpInputText(String(clamped));
 
@@ -272,37 +276,55 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
     [bridgeRef],
   );
 
-  const navigateRemoteDelta = useCallback(
-    (delta: number) => {
+  const applyRemotePageTarget = useCallback(
+    (target: number) => {
       const currentMeta = metaRef.current;
       const deps = bridgeRef.current;
       if (!currentMeta || !deps) return;
       const prevPage = currentPageRef.current;
-      const target = Math.max(1, Math.min(currentMeta.numPages, prevPage + delta));
-      if (target !== prevPage) {
-        deps.recordRemotePageChange(target);
-        setCurrentPage(target);
-        setJumpInputText(String(target));
+      if (target === prevPage) return;
+
+      const keepSlideTimer = isSameLogicalSlide(
+        prevPage,
+        target,
+        currentMeta.pageLabels,
+        currentMeta.numPages,
+        deps.shareNotesByPageLabel,
+      );
+      deps.onNavigateSlideTimer(target, keepSlideTimer, true);
+
+      currentPageRef.current = target;
+      setCurrentPage(target);
+      setJumpInputText(String(target));
+      void storageService.updateDeckState(currentMeta.deckId, { currentPage: target });
+
+      if (!deps.frozen) {
         deps.handleResetZoom();
+      } else {
+        deps.resetZoomLocal();
       }
     },
     [bridgeRef],
   );
 
+  const navigateRemoteDelta = useCallback(
+    (delta: number) => {
+      const currentMeta = metaRef.current;
+      if (!currentMeta) return;
+      const target = Math.max(1, Math.min(currentMeta.numPages, currentPageRef.current + delta));
+      applyRemotePageTarget(target);
+    },
+    [applyRemotePageTarget],
+  );
+
   const navigateRemoteEdge = useCallback(
     (edge: 'first' | 'last') => {
       const currentMeta = metaRef.current;
-      const deps = bridgeRef.current;
-      if (!currentMeta || !deps) return;
+      if (!currentMeta) return;
       const target = edge === 'first' ? 1 : currentMeta.numPages;
-      if (target !== currentPageRef.current) {
-        deps.recordRemotePageChange(target);
-        setCurrentPage(target);
-        setJumpInputText(String(target));
-        deps.handleResetZoom();
-      }
+      applyRemotePageTarget(target);
     },
-    [bridgeRef],
+    [applyRemotePageTarget],
   );
 
   const commitSlideJump = useCallback(
@@ -336,9 +358,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         return;
       }
 
+      const opSeq = ++deckOpSeqRef.current;
       try {
         const clonedForStorage = bytes.slice(0);
         const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
+        if (deckOpSeqRef.current !== opSeq) return;
         const mergedEmbedded = mergeEmbeddedWithTypstQuery(
           rawMeta.extractedNotes,
           rawMeta.extractedSlideTargets,
@@ -354,6 +378,8 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             : {}),
         };
 
+        deckOpSeqRef.current += 1;
+        deps.clearLinkedNotesSource();
         deps.notesBundleRef.current = null;
         deps.setNotesBundle(null);
         setMeta(loadedMeta);
@@ -386,13 +412,18 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
 
         if (pairedSidecar) {
           try {
-            bundle = await deps.applySidecarContent(
+            const appliedBundle = await deps.applySidecarContent(
               pairedSidecar.text,
               pairedSidecar.name,
               loadedMeta.deckId,
               loadedMeta.fileName,
               loadedMeta.numPages,
             );
+            if (Object.keys(appliedBundle.slides).length === 0) {
+              applyDefaultMetadata = true;
+            } else {
+              bundle = appliedBundle;
+            }
           } catch (sidecarErr) {
             applyDefaultMetadata = true;
             deps.setErrorMessage(
@@ -546,7 +577,13 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         });
         await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
         await refreshRecentDecks();
+        if (deckOpSeqRef.current !== opSeq) return;
 
+        const prevPage = currentPageRef.current;
+        if (clampedPage !== prevPage) {
+          latestDeps.setIsEditingNotes(false);
+        }
+        currentPageRef.current = clampedPage;
         setMeta(loadedMeta);
         setCurrentPage(clampedPage);
         setJumpInputText(String(clampedPage));
@@ -685,6 +722,9 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         const restoredSwap = Boolean(record.swapSplitHalves);
         const restoredDismissed = Boolean(record.splitBannerDismissed);
 
+        deckOpSeqRef.current += 1;
+        deps.clearLinkedNotesSource();
+        currentPageRef.current = restoredPage;
         setMeta(loadedMeta);
         setCurrentPage(restoredPage);
         setJumpInputText(String(restoredPage));
@@ -771,12 +811,15 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   );
 
   const handleCloseDeck = useCallback(async () => {
+    deckOpSeqRef.current += 1;
     const deps = bridgeRef.current;
     fileWatchRef.current?.stopPdfWatch();
     if (fileWatchRef.current) {
       setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
     }
+    void typstLive.stopWatch();
     deps?.resetTimer();
+    deps?.clearLinkedNotesSource();
     setMeta(null);
     deps?.setNotesBundle(null);
     deps?.setIsEditingNotes(false);
@@ -786,7 +829,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
     deps?.setErrorMessage(null);
     await storageService.savePrefs({ activeDeckId: null });
     await refreshRecentDecks();
-  }, [bridgeRef, refreshRecentDecks]);
+  }, [bridgeRef, refreshRecentDecks, typstLive]);
 
   const handleLoadSampleDeck = useCallback(async () => {
     const deps = bridgeRef.current;

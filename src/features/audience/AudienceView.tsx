@@ -275,7 +275,7 @@ export function AudienceView() {
           setLaserPoint(msg.laserPoint);
           setSpotlightPoint(msg.spotlightPoint);
           setSpotlightRadius(msg.spotlightRadius);
-          if (msg.zoomState) {
+          if (msg.zoomState && (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null)) {
             setZoomState(msg.zoomState);
           }
           if (msg.qrOverlay) {

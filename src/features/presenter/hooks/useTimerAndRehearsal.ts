@@ -113,30 +113,28 @@ export function useTimerAndRehearsal({
     const now = Date.now();
     setNowTick(now);
     rehearsalTrackerRef.current.start(currentPageRef.current, now);
-    setTimerRunning((alreadyRunning) => {
-      if (alreadyRunning) return true;
-      setLastResumeMs(now);
-      setSlideLastResumeMs(now);
-      return true;
-    });
+    if (timerRunningRef.current) return;
+    timerRunningRef.current = true;
+    setTimerRunning(true);
+    setLastResumeMs(now);
+    setSlideLastResumeMs(now);
   }, []);
 
   const pauseTimer = useCallback(() => {
     const now = Date.now();
     setNowTick(now);
     rehearsalTrackerRef.current.pause(now);
-    setTimerRunning((wasRunning) => {
-      if (!wasRunning) return false;
-      setAccumulatedElapsedMs((prev) =>
-        lastResumeMs !== null ? prev + Math.max(0, now - lastResumeMs) : prev,
-      );
-      setSlideAccumulatedMs((prev) =>
-        slideLastResumeMs !== null ? prev + Math.max(0, now - slideLastResumeMs) : prev,
-      );
-      setLastResumeMs(null);
-      setSlideLastResumeMs(null);
-      return false;
-    });
+    if (!timerRunningRef.current) return;
+    timerRunningRef.current = false;
+    setTimerRunning(false);
+    setAccumulatedElapsedMs((prev) =>
+      lastResumeMs !== null ? prev + Math.max(0, now - lastResumeMs) : prev,
+    );
+    setSlideAccumulatedMs((prev) =>
+      slideLastResumeMs !== null ? prev + Math.max(0, now - slideLastResumeMs) : prev,
+    );
+    setLastResumeMs(null);
+    setSlideLastResumeMs(null);
   }, [lastResumeMs, slideLastResumeMs]);
 
   const resetTimer = useCallback(() => {

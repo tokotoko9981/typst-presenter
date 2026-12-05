@@ -76,6 +76,7 @@ pub fn run() {
             commands::typst::check_typst_cli,
             commands::typst::list_typst_fonts,
             commands::typst::pick_typst_file,
+            commands::typst::pick_typst_binary,
             commands::typst::start_typst_watch,
             commands::typst::stop_typst_watch,
             commands::typst::read_compiled_pdf,

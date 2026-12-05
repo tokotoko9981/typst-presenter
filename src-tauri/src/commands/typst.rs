@@ -289,7 +289,7 @@ pub fn compile_typst_blocking(
         .unwrap_or("slides.typ")
         .to_string();
 
-    let (mut compile_cmd, _, _) = match resolve_typst_command(options.typst_path.as_deref()) {
+    let (mut compile_cmd, resolved_typst_path, _) = match resolve_typst_command(options.typst_path.as_deref()) {
         Ok(resolved) => resolved,
         Err(err_msg) => {
             let evt = TypstCompileResultEvent {
@@ -405,29 +405,28 @@ pub fn compile_typst_blocking(
     }
 
     // Best-effort `<pdfpc>` metadata query for Polylux/Touying compatibility (Appendix A Option 1).
-    let pdfpc_query_json = match resolve_typst_command(options.typst_path.as_deref()) {
-        Ok((mut query_cmd, _, _)) => {
-            query_cmd
-                .arg("query")
-                .arg("--format")
-                .arg("json")
-                .arg("--field")
-                .arg("value");
-            append_common_typst_args(&mut query_cmd, options);
-            query_cmd.arg(file_path).arg("<pdfpc>");
-
-            query_cmd.output().ok().and_then(|q_out| {
-                if q_out.status.success() {
-                    let text = String::from_utf8_lossy(&q_out.stdout).trim().to_string();
-                    if !text.is_empty() && text != "[]" {
-                        return Some(text);
-                    }
-                }
-                None
-            })
-        }
-        Err(_) => None,
+    let mut query_cmd = match resolved_typst_path.as_deref() {
+        Some(path) => create_hidden_command(std::ffi::OsStr::new(path)),
+        None => create_hidden_command(std::ffi::OsStr::new("typst")),
     };
+    query_cmd
+        .arg("query")
+        .arg("--format")
+        .arg("json")
+        .arg("--field")
+        .arg("value");
+    append_common_typst_args(&mut query_cmd, options);
+    query_cmd.arg(file_path).arg("<pdfpc>");
+
+    let pdfpc_query_json = query_cmd.output().ok().and_then(|q_out| {
+        if q_out.status.success() {
+            let text = String::from_utf8_lossy(&q_out.stdout).trim().to_string();
+            if !text.is_empty() && text != "[]" {
+                return Some(text);
+            }
+        }
+        None
+    });
 
     let evt = TypstCompileResultEvent {
         build_id,
@@ -540,7 +539,12 @@ pub async fn list_typst_fonts(
         }
         let out = cmd.output().map_err(|e| format!("Failed to run typst fonts: {e}"))?;
         if !out.status.success() {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            return Err(if stderr.is_empty() {
+                format!("typst fonts exited with status {}", out.status)
+            } else {
+                stderr
+            });
         }
         let mut set = BTreeSet::new();
         for line in String::from_utf8_lossy(&out.stdout).lines() {
@@ -867,5 +871,33 @@ mod tests {
         assert!(is_valid_typst_version_output("  Typst 0.13.1\n"));
         assert!(!is_valid_typst_version_output("git version 2.45.0"));
         assert!(!is_valid_typst_version_output(""));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_non_regular_file_custom_typst_path() {
+        let err = validate_custom_typst_path("/dev/null").unwrap_err();
+        assert!(err.contains("not a regular file"));
+    }
+
+    #[test]
+    fn deserializes_compile_options_camel_case_and_serializes_status_source() {
+        let opts: TypstCompileOptions =
+            serde_json::from_str(r#"{"typstPath":"/opt/bin/typst"}"#).unwrap();
+        assert_eq!(opts.typst_path.as_deref(), Some("/opt/bin/typst"));
+
+        let default_opts: TypstCompileOptions = serde_json::from_str("{}").unwrap();
+        assert_eq!(default_opts.typst_path, None);
+
+        let status = TypstCliStatus {
+            available: true,
+            version: Some("typst 0.14.2".to_string()),
+            path: Some("/opt/bin/typst".to_string()),
+            source: Some("custom".to_string()),
+            error: None,
+        };
+        let json = serde_json::to_value(&status).unwrap();
+        assert_eq!(json["source"], "custom");
+        assert_eq!(json["available"], true);
     }
 }

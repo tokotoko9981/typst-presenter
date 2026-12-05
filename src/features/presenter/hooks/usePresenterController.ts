@@ -333,6 +333,8 @@ export function usePresenterController() {
     currentPage: deck.currentPage,
     isEditingNotes: notes.isEditingNotes,
     activeModal: ui.activeModal,
+    closeGuardModalOpen: ui.closeGuardModalOpen,
+    onCloseCloseGuardModal: () => ui.setCloseGuardModalOpen(false),
     curtainMode: stage.curtainMode,
     pointerTool: stage.pointerTool,
     zoomMode: stage.zoomMode,

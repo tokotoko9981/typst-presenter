@@ -767,7 +767,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     elapsed: '経過時間',
     remaining: '残り時間',
     warn: '警告',
-    autoStart: '自動開始',
+    autoStart: 'スライド移動で自動開始',
     start: '開始',
     pause: '一時停止',
     reset: 'リセット',

@@ -142,6 +142,60 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClearStageOverlay).toHaveBeenCalledTimes(1);
   });
+
+  it('ignores shortcuts and Escape during IME composition (isComposing / keyCode 229)', () => {
+    const onNavigateToSlide = vi.fn();
+    const onSaveNotesEditor = vi.fn();
+    const onToggleCurtain = vi.fn();
+
+    render(
+      <ShortcutHarness
+        isEditingNotes={true}
+        onNavigateToSlide={onNavigateToSlide}
+        onSaveNotesEditor={onSaveNotesEditor}
+        onToggleCurtain={onToggleCurtain}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(window, { key: 'Escape', keyCode: 229 });
+    fireEvent.keyDown(window, { key: 'ArrowRight', isComposing: true });
+    fireEvent.keyDown(window, { key: 'b', keyCode: 229 });
+
+    expect(onSaveNotesEditor).not.toHaveBeenCalled();
+    expect(onNavigateToSlide).not.toHaveBeenCalled();
+    expect(onToggleCurtain).not.toHaveBeenCalled();
+  });
+
+  it('blocks background navigation and stage shortcuts while a modal is open, while allowing own modal toggle', () => {
+    const onNavigateToSlide = vi.fn();
+    const onToggleCurtain = vi.fn();
+    const onClearInk = vi.fn();
+    const onSetActiveModal = vi.fn();
+
+    render(
+      <ShortcutHarness
+        activeModal="qr"
+        onNavigateToSlide={onNavigateToSlide}
+        onToggleCurtain={onToggleCurtain}
+        onClearInk={onClearInk}
+        onSetActiveModal={onSetActiveModal}
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: ' ' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'b' });
+    fireEvent.keyDown(window, { key: 'c' });
+
+    expect(onNavigateToSlide).not.toHaveBeenCalled();
+    expect(onToggleCurtain).not.toHaveBeenCalled();
+    expect(onClearInk).not.toHaveBeenCalled();
+
+    // Pressing the active modal's own toggle key ('q') still toggles it closed
+    fireEvent.keyDown(window, { key: 'q' });
+    expect(onSetActiveModal).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Phase 1 UX — CurtainIcons', () => {

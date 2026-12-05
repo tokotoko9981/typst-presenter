@@ -138,17 +138,18 @@ export function usePresenterShortcuts({
         return;
       }
 
-      // When a modal is open, allow only its own toggle shortcut and block background navigation/stage actions
+      // When a modal is open, allow modal toggle/switch shortcuts and block background navigation/stage actions
       if (activeModal !== 'none') {
         const lower = e.key.toLowerCase();
-        const allowModalToggle =
-          (activeModal === 'grid' && (lower === 'g' || e.key === 'Tab')) ||
-          (activeModal === 'outline' && lower === 'o') ||
-          (activeModal === 'qr' && lower === 'q') ||
-          (activeModal === 'stats' && lower === 'r') ||
-          (activeModal === 'ui-guide' && lower === 'i') ||
-          (activeModal === 'help' && e.key === '?');
-        if (!allowModalToggle) {
+        const allowModalSwitch =
+          lower === 'g' ||
+          e.key === 'Tab' ||
+          lower === 'o' ||
+          lower === 'q' ||
+          lower === 'r' ||
+          lower === 'i' ||
+          e.key === '?';
+        if (!allowModalSwitch) {
           return;
         }
       }

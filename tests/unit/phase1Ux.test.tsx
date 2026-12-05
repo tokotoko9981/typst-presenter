@@ -197,9 +197,10 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     expect(onToggleCurtain).not.toHaveBeenCalled();
     expect(onClearInk).not.toHaveBeenCalled();
 
-    // Pressing the active modal's own toggle key ('q') still toggles it closed
+    // Pressing modal toggle/switch keys ('q', 'o') still works
     fireEvent.keyDown(window, { key: 'q' });
-    expect(onSetActiveModal).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(window, { key: 'o' });
+    expect(onSetActiveModal).toHaveBeenCalledTimes(2);
   });
 
   it('prioritizes closeGuardModalOpen on Escape and blocks all non-Escape shortcuts', () => {

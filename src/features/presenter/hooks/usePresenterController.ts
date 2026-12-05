@@ -326,6 +326,10 @@ export function usePresenterController() {
     (delta: number) => dispatchCommand({ type: 'adjustPenSize', delta }, 'shortcut'),
     [dispatchCommand],
   );
+  const onCloseCloseGuardModal = useCallback(
+    () => ui.setCloseGuardModalOpen(false),
+    [ui.setCloseGuardModalOpen],
+  );
 
   // Focus-safe global keyboard shortcuts routed through PresenterCommandDispatcher
   usePresenterShortcuts({
@@ -333,6 +337,8 @@ export function usePresenterController() {
     currentPage: deck.currentPage,
     isEditingNotes: notes.isEditingNotes,
     activeModal: ui.activeModal,
+    closeGuardModalOpen: ui.closeGuardModalOpen,
+    onCloseCloseGuardModal,
     curtainMode: stage.curtainMode,
     pointerTool: stage.pointerTool,
     zoomMode: stage.zoomMode,

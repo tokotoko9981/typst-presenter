@@ -30,7 +30,7 @@ export function PresenterNotifications({
   }
 
   return (
-    <div className="pointer-events-none fixed right-3 bottom-3 z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5">
+    <div className="pointer-events-none fixed right-3 bottom-12 z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5">
       {errorMessage && (
         <div
           role="alert"

@@ -17,6 +17,8 @@ export interface UsePresenterShortcutsOptions {
   currentPage: number;
   isEditingNotes: boolean;
   activeModal: PresenterModalKind;
+  closeGuardModalOpen?: boolean;
+  onCloseCloseGuardModal?: () => void;
   curtainMode: CurtainMode;
   pointerTool: PointerTool;
   zoomMode?: boolean;
@@ -44,6 +46,8 @@ export function usePresenterShortcuts({
   currentPage,
   isEditingNotes,
   activeModal,
+  closeGuardModalOpen = false,
+  onCloseCloseGuardModal,
   curtainMode,
   pointerTool,
   zoomMode = false,
@@ -78,6 +82,10 @@ export function usePresenterShortcuts({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
+
       const active = document.activeElement;
       const inEditable =
         active instanceof HTMLInputElement ||
@@ -86,13 +94,21 @@ export function usePresenterShortcuts({
         (active instanceof HTMLElement && active.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (closeGuardModalOpen) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          onCloseCloseGuardModal?.();
+          return;
+        }
         if (isEditingNotes) {
           e.preventDefault();
+          e.stopImmediatePropagation();
           void onSaveNotesEditor();
           return;
         }
         if (activeModal !== 'none') {
           e.preventDefault();
+          e.stopImmediatePropagation();
           onSetActiveModal('none');
           return;
         }
@@ -116,6 +132,26 @@ export function usePresenterShortcuts({
 
       if (e.ctrlKey || e.metaKey || e.altKey) {
         return;
+      }
+
+      if (closeGuardModalOpen) {
+        return;
+      }
+
+      // When a modal is open, allow modal toggle/switch shortcuts and block background navigation/stage actions
+      if (activeModal !== 'none') {
+        const lower = e.key.toLowerCase();
+        const allowModalSwitch =
+          lower === 'g' ||
+          e.key === 'Tab' ||
+          lower === 'o' ||
+          lower === 'q' ||
+          lower === 'r' ||
+          lower === 'i' ||
+          e.key === '?';
+        if (!allowModalSwitch) {
+          return;
+        }
       }
 
       // '0' resets zoom when no multi-digit slide jump is in progress and zoom is active
@@ -320,6 +356,8 @@ export function usePresenterShortcuts({
     currentPage,
     isEditingNotes,
     activeModal,
+    closeGuardModalOpen,
+    onCloseCloseGuardModal,
     curtainMode,
     pointerTool,
     zoomMode,

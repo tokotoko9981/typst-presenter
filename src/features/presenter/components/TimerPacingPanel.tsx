@@ -191,7 +191,7 @@ export function TimerPacingPanel({
                     value={countdownInputText}
                     onChange={(e) => onChangeCountdownInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                         e.preventDefault();
                         onCommitDurationInput(countdownInputText);
                       }
@@ -209,7 +209,7 @@ export function TimerPacingPanel({
                     value={lastMinutesInputText}
                     onChange={(e) => onChangeLastMinutesInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                         e.preventDefault();
                         onCommitWarningInput(lastMinutesInputText);
                       }
@@ -220,7 +220,7 @@ export function TimerPacingPanel({
                 </label>
               </div>
 
-              <label className="mt-2.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]">
+              <label className="mt-2.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]" title={t.autoStart}>
                 <input
                   type="checkbox"
                   aria-label="Auto-start timer"

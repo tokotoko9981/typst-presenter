@@ -84,8 +84,10 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onClose();
       }
     };
@@ -139,7 +141,7 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
           title: '発表中の操作とリハーサル分析',
           body: (
             <>
-              下部ドックまたはキーボードで黒画面・白画面・画面固定（<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>）、ポインターと注釈（<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>）、Q&amp;A 用 QR コード投影（<Kbd>Q</Kbd>）、リハーサル時間分析（<Kbd>R</Kbd>）を操作します。Web 版の「自動更新」は外部の <Code>typst watch</Code> 等による PDF 更新を検知します。
+              下部ドックまたはキーボードで黒画面・白画面・画面固定<span className="whitespace-nowrap">（<Kbd>B</Kbd> / <Kbd>W</Kbd> / <Kbd>F</Kbd>）</span>、ポインターと注釈<span className="whitespace-nowrap">（<Kbd>L</Kbd> / <Kbd>D</Kbd> / <Kbd>S</Kbd> / <Kbd>Z</Kbd>）</span>、Q&amp;A 用 QR コード投影<span className="whitespace-nowrap">（<Kbd>Q</Kbd>）</span>、リハーサル時間分析<span className="whitespace-nowrap">（<Kbd>R</Kbd>）</span>を操作します。Web 版の「自動更新」は外部の <Code>typst watch</Code> 等による PDF 更新を検知します。
             </>
           ),
         },

@@ -44,15 +44,18 @@ export function usePresenterUiShell() {
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setExportMenuOpen(false);
       }
     };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [exportMenuOpen]);
 
@@ -79,17 +82,20 @@ export function usePresenterUiShell() {
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setMasterMenuOpen(false);
         setOpenFileMenuOpen(false);
         setTimerSettingsOpen(false);
       }
     };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [masterMenuOpen, openFileMenuOpen, timerSettingsOpen]);
 
@@ -114,15 +120,18 @@ export function usePresenterUiShell() {
       setLaserMenuAnchor(null);
     };
     const handleEsc = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         setLaserMenuAnchor(null);
       }
     };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc);
+    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [laserMenuAnchor]);
 

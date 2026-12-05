@@ -457,7 +457,7 @@ export function MasterBar({
                 value={jumpInputText}
                 onChange={(e) => onChangeJumpInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                     e.preventDefault();
                     onCommitSlideJump(jumpInputText);
                     (e.currentTarget as HTMLInputElement).blur();

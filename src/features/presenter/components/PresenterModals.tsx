@@ -269,6 +269,8 @@ export function PresenterModals({
         {typstLive.drawerOpen && (
           <TypstCompileDrawer
             cliStatus={typstLive.cliStatus}
+            typstBinaryPath={typstLive.typstBinaryPath}
+            hostOs={typstLive.hostOs}
             watchedPath={typstLive.watchedPath}
             buildStatus={typstLive.buildStatus}
             lastDurationMs={typstLive.lastDurationMs}
@@ -281,6 +283,9 @@ export function PresenterModals({
             onChangeRootDir={typstLive.setRootDir}
             onChangeInputsText={typstLive.setInputsText}
             onChangeFontPathsText={typstLive.setFontPathsText}
+            onApplyTypstBinaryPath={(path) => void typstLive.applyTypstBinaryPath(path)}
+            onPickTypstBinary={() => void typstLive.pickTypstBinaryPath()}
+            onClearTypstBinaryPath={() => void typstLive.clearTypstBinaryPath()}
             onRefreshCli={() => void typstLive.refreshCliStatus()}
             onPickTypstFile={() => void typstLive.pickAndStartWatch()}
             onRecompile={() => void typstLive.recompileNow()}

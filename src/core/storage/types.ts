@@ -54,4 +54,5 @@ export interface PresenterPrefs {
   shareNotesByPageLabel?: boolean;
   paneSplitRatio?: number;
   readingSpeedPreset?: ReadingSpeedPreset;
+  typstBinaryPath?: string;
 }

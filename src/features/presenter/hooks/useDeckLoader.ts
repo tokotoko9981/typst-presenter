@@ -378,7 +378,6 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             : {}),
         };
 
-        deckOpSeqRef.current += 1;
         deps.clearLinkedNotesSource();
         deps.notesBundleRef.current = null;
         deps.setNotesBundle(null);
@@ -408,9 +407,20 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         await refreshRecentDecks();
 
         let bundle = await storageService.getNotes(loadedMeta.deckId);
+        if (deckOpSeqRef.current !== opSeq) return;
         let applyDefaultMetadata = !pairedSidecar;
 
         if (pairedSidecar) {
+          const baseForSidecar =
+            bundle ??
+            createEmptyNotesBundle(
+              loadedMeta.deckId,
+              loadedMeta.fileName,
+              loadedMeta.extractedNotes,
+              loadedMeta.extractedPdfpcConfig,
+              loadedMeta.extractedSlideTargets,
+            );
+          deps.notesBundleRef.current = baseForSidecar;
           try {
             const appliedBundle = await deps.applySidecarContent(
               pairedSidecar.text,
@@ -419,10 +429,12 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
               loadedMeta.fileName,
               loadedMeta.numPages,
             );
-            if (Object.keys(appliedBundle.slides).length === 0) {
+            if (deckOpSeqRef.current !== opSeq) return;
+            bundle = appliedBundle;
+            if (Object.keys(appliedBundle.slides).length === 0 && Object.keys(baseForSidecar.slides).length > 0) {
               applyDefaultMetadata = true;
-            } else {
-              bundle = appliedBundle;
+            } else if (Object.keys(appliedBundle.slides).length === 0) {
+              deps.setNotesBundle(appliedBundle);
             }
           } catch (sidecarErr) {
             applyDefaultMetadata = true;
@@ -509,9 +521,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       if (!bytes || bytes.byteLength === 0) {
         return;
       }
+      const opSeq = ++deckOpSeqRef.current;
       try {
         const clonedForStorage = bytes.slice(0);
         const rawMeta = await engineRef.current!.loadDeck(bytes, fileName);
+        if (deckOpSeqRef.current !== opSeq) return;
         const mergedEmbedded = mergeEmbeddedWithTypstQuery(
           rawMeta.extractedNotes,
           rawMeta.extractedSlideTargets,
@@ -554,6 +568,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           extractedTargets: loadedMeta.extractedSlideTargets,
           extractedPdfpcConfig: loadedMeta.extractedPdfpcConfig,
         });
+        if (deckOpSeqRef.current !== opSeq) return;
         await storageService.saveNotes(updatedNotes);
 
         if (updatedNotes.qrUrl) {
@@ -702,9 +717,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
     async (deckId: string) => {
       const deps = bridgeRef.current;
       if (!deps) return;
+      const opSeq = ++deckOpSeqRef.current;
       deps.setErrorMessage(null);
       deps.setInfoMessage(null);
       const record = await storageService.getDeck(deckId);
+      if (deckOpSeqRef.current !== opSeq) return;
       if (!record || !record.bytes || record.bytes.byteLength === 0) {
         deps.setErrorMessage(deps.t.msgStoredDeckMissing);
         await refreshRecentDecks();
@@ -714,6 +731,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       try {
         const clonedForStorage = record.bytes.slice(0);
         const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
+        if (deckOpSeqRef.current !== opSeq) return;
         const restoredPage = Math.max(
           1,
           Math.min(loadedMeta.numPages, record.currentPage ?? 1),
@@ -722,7 +740,6 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         const restoredSwap = Boolean(record.swapSplitHalves);
         const restoredDismissed = Boolean(record.splitBannerDismissed);
 
-        deckOpSeqRef.current += 1;
         deps.clearLinkedNotesSource();
         currentPageRef.current = restoredPage;
         setMeta(loadedMeta);

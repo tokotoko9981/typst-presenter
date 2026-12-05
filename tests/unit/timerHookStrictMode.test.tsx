@@ -43,7 +43,8 @@ describe('useTimerAndRehearsal — StrictMode & boundaries', () => {
     });
 
     // Under StrictMode, elapsedMs must stay 5_000 (not doubled to 10_000)
-    expect(result.current.timerSnapshot.elapsedMs).toBe(5_000);
+    expect(result.current.timerSnapshot.totalElapsedMs).toBe(5_000);
+    expect(result.current.timerSnapshot.slideElapsedMs).toBe(5_000);
     expect(result.current.timerRunning).toBe(false);
   });
 

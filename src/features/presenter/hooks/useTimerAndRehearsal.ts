@@ -141,6 +141,7 @@ export function useTimerAndRehearsal({
     const now = Date.now();
     setNowTick(now);
     rehearsalTrackerRef.current.reset(currentPageRef.current);
+    timerRunningRef.current = false;
     setTimerRunning(false);
     setAccumulatedElapsedMs(0);
     setLastResumeMs(null);
@@ -163,6 +164,7 @@ export function useTimerAndRehearsal({
       rehearsalTrackerRef.current.onPageChange(targetPage, nextRunning, now);
 
       if (willAutoStart) {
+        timerRunningRef.current = true;
         setTimerRunning(true);
         setLastResumeMs(now);
         setSlideLastResumeMs(now);

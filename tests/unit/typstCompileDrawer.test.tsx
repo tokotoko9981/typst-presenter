@@ -1,0 +1,117 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
+import {
+  TypstCompileDrawer,
+  type TypstCompileDrawerProps,
+} from '../../src/features/presenter/components/TypstCompileDrawer.tsx';
+
+function renderDrawer(overrides: Partial<TypstCompileDrawerProps> = {}) {
+  const props: TypstCompileDrawerProps = {
+    cliStatus: {
+      available: false,
+      version: null,
+      path: null,
+      source: 'auto',
+      error: null,
+    },
+    typstBinaryPath: '',
+    hostOs: 'windows',
+    watchedPath: null,
+    buildStatus: 'idle',
+    lastDurationMs: null,
+    diagnostics: [],
+    rootDir: '',
+    inputsText: '',
+    fontPathsText: '',
+    fonts: [],
+    loadingFonts: false,
+    onChangeRootDir: vi.fn(),
+    onChangeInputsText: vi.fn(),
+    onChangeFontPathsText: vi.fn(),
+    onApplyTypstBinaryPath: vi.fn(),
+    onPickTypstBinary: vi.fn(),
+    onClearTypstBinaryPath: vi.fn(),
+    onRefreshCli: vi.fn(),
+    onPickTypstFile: vi.fn(),
+    onRecompile: vi.fn(),
+    onStopWatch: vi.fn(),
+    onRefreshFonts: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  };
+
+  render(
+    <I18nProvider>
+      <TypstCompileDrawer {...props} />
+    </I18nProvider>,
+  );
+  return props;
+}
+
+describe('TypstCompileDrawer custom binary path & OS install copy', () => {
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('shows OS-specific primary install command and copies it to clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderDrawer({ hostOs: 'macos' });
+    expect(screen.getByTestId('typst-install-primary-command').textContent).toBe(
+      'brew install typst',
+    );
+
+    fireEvent.click(screen.getByTestId('typst-install-copy-primary'));
+    expect(writeText).toHaveBeenCalledWith('brew install typst');
+  });
+
+  it('applies custom binary path on Apply button or Enter, ignores IME Enter, and supports Browse/Clear', () => {
+    const props = renderDrawer({ hostOs: 'windows' });
+
+    const input = screen.getByTestId('typst-binary-path-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'C:\\Tools\\typst.exe' } });
+    // Typing alone must not invoke apply per keystroke
+    expect(props.onApplyTypstBinaryPath).not.toHaveBeenCalled();
+
+    // IME composing Enter must be ignored
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(props.onApplyTypstBinaryPath).not.toHaveBeenCalled();
+
+    // Normal Enter applies draft path
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(props.onApplyTypstBinaryPath).toHaveBeenCalledWith('C:\\Tools\\typst.exe');
+
+    // Browse button triggers native binary picker
+    fireEvent.click(screen.getByTestId('typst-binary-browse-btn'));
+    expect(props.onPickTypstBinary).toHaveBeenCalledTimes(1);
+
+    // Clear button resets draft and triggers clear callback
+    fireEvent.click(screen.getByTestId('typst-binary-clear-btn'));
+    expect(props.onClearTypstBinaryPath).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe('');
+  });
+
+  it('renders custom source badge and custom binary validation error', () => {
+    renderDrawer({
+      typstBinaryPath: '/invalid/typst',
+      cliStatus: {
+        available: false,
+        version: null,
+        path: '/invalid/typst',
+        source: 'custom',
+        error: 'Custom Typst binary not found: /invalid/typst',
+      },
+    });
+
+    expect(screen.getByTestId('typst-cli-source-badge')).toBeTruthy();
+    expect(screen.getByTestId('typst-cli-error').textContent).toContain(
+      'Custom Typst binary not found: /invalid/typst',
+    );
+  });
+});

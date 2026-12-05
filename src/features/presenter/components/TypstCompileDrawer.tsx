@@ -1,12 +1,29 @@
-import { useEffect } from 'react';
-import { AlertTriangle, CheckCircle2, FileCode2, RefreshCw, Square, Terminal, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  FileCode2,
+  FolderOpen,
+  RefreshCw,
+  Square,
+  Terminal,
+  X,
+} from 'lucide-react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import type { TypstCliStatus } from '../../../core/platform/DesktopBridge.ts';
 import type { TypstDiagnostic } from '../../../core/typst/typstDiagnostics.ts';
+import {
+  getTypstInstallCommands,
+  type TypstHostOs,
+} from '../../../core/typst/typstInstallCommands.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 
 export interface TypstCompileDrawerProps {
   cliStatus: TypstCliStatus | null;
+  typstBinaryPath: string;
+  hostOs: TypstHostOs;
   watchedPath: string | null;
   buildStatus: TypstBuildStatus;
   lastDurationMs: number | null;
@@ -19,6 +36,9 @@ export interface TypstCompileDrawerProps {
   onChangeRootDir: (val: string) => void;
   onChangeInputsText: (val: string) => void;
   onChangeFontPathsText: (val: string) => void;
+  onApplyTypstBinaryPath: (val: string) => void;
+  onPickTypstBinary: () => void;
+  onClearTypstBinaryPath: () => void;
   onRefreshCli: () => void;
   onPickTypstFile: () => void;
   onRecompile: () => void;
@@ -29,6 +49,8 @@ export interface TypstCompileDrawerProps {
 
 export function TypstCompileDrawer({
   cliStatus,
+  typstBinaryPath,
+  hostOs,
   watchedPath,
   buildStatus,
   lastDurationMs,
@@ -41,6 +63,9 @@ export function TypstCompileDrawer({
   onChangeRootDir,
   onChangeInputsText,
   onChangeFontPathsText,
+  onApplyTypstBinaryPath,
+  onPickTypstBinary,
+  onClearTypstBinaryPath,
   onRefreshCli,
   onPickTypstFile,
   onRecompile,
@@ -49,6 +74,23 @@ export function TypstCompileDrawer({
   onClose,
 }: TypstCompileDrawerProps) {
   const { locale, t } = useI18n();
+  const [binaryPathDraft, setBinaryPathDraft] = useState(typstBinaryPath);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const installPlan = useMemo(() => getTypstInstallCommands(hostOs), [hostOs]);
+
+  useEffect(() => {
+    setBinaryPathDraft(typstBinaryPath);
+  }, [typstBinaryPath]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,6 +104,27 @@ export function TypstCompileDrawer({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
+
+  const handleCopyCommand = async (id: string, command: string) => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(command);
+      }
+      setCopiedId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev));
+      }, 1600);
+    } catch {
+      // Ignore clipboard write errors in restricted contexts
+    }
+  };
+
+  const hasCustomPath = typstBinaryPath.trim().length > 0 || binaryPathDraft.trim().length > 0;
+  const binaryPlaceholder =
+    hostOs === 'windows' ? 'C:\\Users\\you\\bin\\typst.exe' : '/usr/local/bin/typst';
 
   return (
     <div
@@ -94,12 +157,20 @@ export function TypstCompileDrawer({
         </div>
 
         <div className="flex-1 divide-y divide-[var(--tp-border-hairline)] overflow-y-auto text-xs">
-          {/* CLI Detection */}
-          <div className="p-4">
+          {/* CLI Detection & Custom Binary Path */}
+          <div className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold">
                 <Terminal className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                 <span>{t.typstCliStatusLabel}</span>
+                {cliStatus?.source && (
+                  <span
+                    data-testid="typst-cli-source-badge"
+                    className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--tp-text-muted)]"
+                  >
+                    {cliStatus.source === 'custom' ? t.typstCliSourceCustom : t.typstCliSourceAuto}
+                  </span>
+                )}
               </div>
               <button
                 type="button"
@@ -110,21 +181,162 @@ export function TypstCompileDrawer({
                 <span>{t.typstCliRecheck}</span>
               </button>
             </div>
+
             {cliStatus?.available ? (
-              <div className="mt-1.5 flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate font-mono">
+                <span className="truncate font-mono" title={cliStatus.path ?? undefined}>
                   {cliStatus.version ?? 'typst'} {cliStatus.path ? `(${cliStatus.path})` : ''}
                 </span>
               </div>
             ) : (
-              <div className="mt-2 space-y-2 text-amber-600 dark:text-amber-300">
-                <p>{t.typstCliMissingGuide}</p>
-                <pre className="overflow-x-auto border border-amber-500/40 bg-[var(--tp-bg-canvas)] p-2 font-mono text-[11px] text-[var(--tp-text-primary)]">
-                  {`winget install Typst.Typst\nbrew install typst\ncargo install typst-cli`}
-                </pre>
+              <div className="space-y-2">
+                {cliStatus?.error && (
+                  <div
+                    data-testid="typst-cli-error"
+                    className="border border-red-500/60 bg-red-500/10 px-2.5 py-1.5 font-mono text-[11px] text-red-600 dark:text-red-300"
+                  >
+                    {cliStatus.error}
+                  </div>
+                )}
+
+                <p className="text-amber-600 dark:text-amber-300">{t.typstCliMissingGuide}</p>
+
+                {/* Primary OS Install Command */}
+                <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] text-[var(--tp-text-muted)]">
+                      {installPlan.primary.label}
+                    </div>
+                    <code
+                      data-testid="typst-install-primary-command"
+                      className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]"
+                    >
+                      {installPlan.primary.command}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="typst-install-copy-primary"
+                    onClick={() =>
+                      void handleCopyCommand(installPlan.primary.id, installPlan.primary.command)
+                    }
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  >
+                    {copiedId === installPlan.primary.id ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                        <span>{t.typstInstallCopiedBtn}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.typstInstallCopyBtn}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* Alternate OS / Package Manager Commands */}
+                <details className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]/40">
+                  <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]">
+                    {t.typstInstallOtherOptions}
+                  </summary>
+                  <div className="space-y-1.5 border-t border-[var(--tp-border-hairline)] p-2">
+                    {installPlan.alternatives.map((opt) => (
+                      <div
+                        key={opt.id}
+                        className="flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] text-[var(--tp-text-muted)]">{opt.label}</div>
+                          <code className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]">
+                            {opt.command}
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`typst-install-copy-${opt.id}`}
+                          onClick={() => void handleCopyCommand(opt.id, opt.command)}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        >
+                          {copiedId === opt.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                              <span>{t.typstInstallCopiedBtn}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                              <span>{t.typstInstallCopyBtn}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </details>
               </div>
             )}
+
+            {/* Custom Binary Path Selector */}
+            <div className="space-y-1 pt-1">
+              <label
+                htmlFor="typst-binary-path-input"
+                className="block text-[11px] text-[var(--tp-text-muted)]"
+              >
+                {t.typstBinaryPathLabel}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="typst-binary-path-input"
+                  data-testid="typst-binary-path-input"
+                  type="text"
+                  value={binaryPathDraft}
+                  onChange={(e) => setBinaryPathDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      onApplyTypstBinaryPath(binaryPathDraft);
+                    }
+                  }}
+                  placeholder={binaryPlaceholder}
+                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--tp-text-primary)]"
+                />
+                <button
+                  type="button"
+                  data-testid="typst-binary-browse-btn"
+                  onClick={onPickTypstBinary}
+                  title={t.typstBinaryBrowseBtn}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.typstBinaryBrowseBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="typst-binary-apply-btn"
+                  onClick={() => onApplyTypstBinaryPath(binaryPathDraft)}
+                  className="shrink-0 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                >
+                  {t.typstBinaryApplyBtn}
+                </button>
+                {hasCustomPath && (
+                  <button
+                    type="button"
+                    data-testid="typst-binary-clear-btn"
+                    onClick={() => {
+                      setBinaryPathDraft('');
+                      onClearTypstBinaryPath();
+                    }}
+                    className="shrink-0 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+                  >
+                    {t.typstBinaryClearBtn}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
 
           {/* Active Watch & Actions */}

@@ -34,6 +34,7 @@ export interface TypstCliStatus {
   available: boolean;
   version: string | null;
   path: string | null;
+  source?: 'custom' | 'auto' | null;
   error: string | null;
 }
 
@@ -41,6 +42,7 @@ export interface TypstCompileOptions {
   root?: string;
   inputs?: string[];
   fontPaths?: string[];
+  typstPath?: string;
 }
 
 export interface TypstCompileResultEvent {

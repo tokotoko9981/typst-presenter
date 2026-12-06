@@ -21,7 +21,10 @@ function compileTypstFixture(source: string): Buffer {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-e2e-typ-'));
   try {
     const helperSrc = path.resolve(process.cwd(), 'typst', 'presenter-notes.typ');
+    const pkgLibSrc = path.resolve(process.cwd(), 'typst', 'package', 'lib.typ');
+    fs.mkdirSync(path.join(tmpDir, 'package'), { recursive: true });
     fs.copyFileSync(helperSrc, path.join(tmpDir, 'presenter-notes.typ'));
+    fs.copyFileSync(pkgLibSrc, path.join(tmpDir, 'package', 'lib.typ'));
     const typPath = path.join(tmpDir, 'deck.typ');
     const pdfPath = path.join(tmpDir, 'deck.pdf');
     fs.writeFileSync(typPath, source, 'utf8');

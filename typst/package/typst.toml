@@ -1,0 +1,13 @@
+[package]
+name = "presenter-notes"
+version = "0.1.0"
+entrypoint = "lib.typ"
+authors = ["tokotoko9981 <https://github.com/tokotoko9981>"]
+license = "MIT"
+description = "Embed speaker notes, per-slide pacing targets, and presentation config directly into Typst PDFs for Typst Presenter."
+homepage = "https://tokotoko9981.github.io/typst-presenter/"
+repository = "https://github.com/tokotoko9981/typst-presenter"
+keywords = ["presentation", "slides", "speaker-notes", "presenter", "pdfpc", "polylux", "touying"]
+categories = ["presentation"]
+compiler = "0.14.0"
+exclude = [".DS_Store", "template/"]

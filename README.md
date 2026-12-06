@@ -122,6 +122,7 @@ npm run tauri:build
 ## サンプル資料（`examples/`）
 
 - [`examples/lt-typst-presenter.typ`](./examples/lt-typst-presenter.typ) / [`examples/lt-typst-presenter.pdf`](./examples/lt-typst-presenter.pdf) / [`examples/lt-typst-presenter-notes.md`](./examples/lt-typst-presenter-notes.md): Typst Presenter 紹介用の 9 枚構成・5 分間 LT（ライトニングトーク）スライドおよび発表者ノートです。アプリ内の「サンプル読込」から [`public/sample-deck.pdf`](./public/sample-deck.pdf) と [`public/sample-notes.md`](./public/sample-notes.md) として読み込めます。
+- [`examples/starters/`](./examples/starters/README.md): 単一 `.typ` 原稿ですぐに始められるスターターテンプレート 3 種（依存なし Plain / Polylux / Touying）。
 
 ---
 

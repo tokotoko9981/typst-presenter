@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   closeAudienceDisplay,
   getAudienceWindowFullscreen,
+  checkTypstCli,
   getPlatformInfo,
   isTauriRuntime,
+  listTypstFonts,
+  pickTypstBinary,
   launchAudienceDisplay,
   listAvailableMonitors,
   onOpenLaunchFile,
@@ -449,5 +452,47 @@ describe('DesktopBridge', () => {
       }),
     );
     expect(received).toHaveLength(1);
+  });
+
+  it('forwards custom typstPath to checkTypstCli and listTypstFonts and invokes pickTypstBinary', async () => {
+    expect(await checkTypstCli('/opt/typst')).toBeNull();
+    expect(await pickTypstBinary()).toBeNull();
+
+    const invokeMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        available: true,
+        version: 'typst 0.14.2',
+        path: '/opt/typst',
+        source: 'custom',
+        error: null,
+      })
+      .mockResolvedValueOnce(['Inter', 'Noto Sans JP'])
+      .mockResolvedValueOnce('/custom/bin/typst');
+
+    getMutableWindow().__TAURI_INTERNALS__ = { invoke: invokeMock };
+
+    const status = await checkTypstCli('  /opt/typst  ');
+    expect(status).toEqual({
+      available: true,
+      version: 'typst 0.14.2',
+      path: '/opt/typst',
+      source: 'custom',
+      error: null,
+    });
+    expect(invokeMock).toHaveBeenNthCalledWith(1, 'check_typst_cli', {
+      typstPath: '/opt/typst',
+    });
+
+    const fonts = await listTypstFonts(['./fonts'], '/opt/typst');
+    expect(fonts).toEqual(['Inter', 'Noto Sans JP']);
+    expect(invokeMock).toHaveBeenNthCalledWith(2, 'list_typst_fonts', {
+      fontPaths: ['./fonts'],
+      typstPath: '/opt/typst',
+    });
+
+    const picked = await pickTypstBinary();
+    expect(picked).toBe('/custom/bin/typst');
+    expect(invokeMock).toHaveBeenNthCalledWith(3, 'pick_typst_binary');
   });
 });

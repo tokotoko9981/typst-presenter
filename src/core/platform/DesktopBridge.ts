@@ -383,26 +383,35 @@ function toArrayBuffer(payload: unknown): ArrayBuffer {
   throw new Error('Unexpected binary IPC payload.');
 }
 
-export async function checkTypstCli(): Promise<TypstCliStatus | null> {
+export async function checkTypstCli(typstPath?: string): Promise<TypstCliStatus | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
+  const trimmedPath = typstPath?.trim() ?? '';
   try {
-    return await invoke<TypstCliStatus>('check_typst_cli');
+    return trimmedPath
+      ? await invoke<TypstCliStatus>('check_typst_cli', { typstPath: trimmedPath })
+      : await invoke<TypstCliStatus>('check_typst_cli');
   } catch (err) {
     return {
       available: false,
       version: null,
-      path: null,
+      path: trimmedPath || null,
+      source: trimmedPath ? 'custom' : 'auto',
       error: err instanceof Error ? err.message : String(err),
     };
   }
 }
 
-export async function listTypstFonts(fontPaths?: string[]): Promise<string[]> {
+export async function listTypstFonts(
+  fontPaths?: string[],
+  typstPath?: string,
+): Promise<string[]> {
   const invoke = getTauriInvoke();
   if (!invoke) return [];
+  const trimmedPath = typstPath?.trim() ?? '';
   return await invoke<string[]>('list_typst_fonts', {
     fontPaths: fontPaths && fontPaths.length > 0 ? fontPaths : null,
+    ...(trimmedPath ? { typstPath: trimmedPath } : {}),
   });
 }
 
@@ -410,6 +419,12 @@ export async function pickTypstFile(): Promise<string | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return await invoke<string | null>('pick_typst_file');
+}
+
+export async function pickTypstBinary(): Promise<string | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  return await invoke<string | null>('pick_typst_binary');
 }
 
 export async function startTypstWatch(

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   checkTypstCli,
+  getPlatformInfo,
   isTauriRuntime,
   listTypstFonts,
   onTypstCompileResult,
+  pickTypstBinary,
   pickTypstFile,
   readCompiledPdf,
   startTypstWatch,
@@ -11,10 +13,15 @@ import {
   type TypstCliStatus,
   type TypstCompileOptions,
 } from '../../../core/platform/DesktopBridge.ts';
+import { storageService } from '../../../core/storage/StorageService.ts';
 import {
   parseTypstDiagnostics,
   type TypstDiagnostic,
 } from '../../../core/typst/typstDiagnostics.ts';
+import {
+  detectHostOs,
+  type TypstHostOs,
+} from '../../../core/typst/typstInstallCommands.ts';
 import {
   parseTypstPdfpcQueryJson,
   type TypstPdfpcQueryResult,
@@ -39,6 +46,10 @@ function parseOptionLines(raw: string): string[] {
 
 export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOptions) {
   const [cliStatus, setCliStatus] = useState<TypstCliStatus | null>(null);
+  const [typstBinaryPath, setTypstBinaryPath] = useState<string>('');
+  const [hostOs, setHostOs] = useState<TypstHostOs>(() =>
+    detectHostOs(null, typeof navigator !== 'undefined' ? navigator.userAgent : null),
+  );
   const [watchedPath, setWatchedPath] = useState<string | null>(null);
   const [buildStatus, setBuildStatus] = useState<TypstBuildStatus>('idle');
   const [lastDurationMs, setLastDurationMs] = useState<number | null>(null);
@@ -53,18 +64,45 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
 
   const onCompiledPdfRef = useRef(onCompiledPdf);
   onCompiledPdfRef.current = onCompiledPdf;
+  const typstBinaryPathRef = useRef(typstBinaryPath);
+  typstBinaryPathRef.current = typstBinaryPath;
+  const watchedPathRef = useRef(watchedPath);
+  watchedPathRef.current = watchedPath;
 
-  const refreshCliStatus = useCallback(async () => {
+  const refreshCliStatus = useCallback(async (overridePath?: string) => {
     if (!isTauriRuntime()) return null;
-    const status = await checkTypstCli();
+    const effectivePath = (overridePath ?? typstBinaryPathRef.current).trim();
+    const status = await checkTypstCli(effectivePath || undefined);
     setCliStatus(status);
     return status;
   }, []);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    void refreshCliStatus();
-  }, [refreshCliStatus]);
+    let active = true;
+    void (async () => {
+      const [prefs, platform] = await Promise.all([
+        storageService.getPrefs().catch(() => null),
+        getPlatformInfo().catch(() => null),
+      ]);
+      if (!active) return;
+      if (platform?.os) {
+        setHostOs(
+          detectHostOs(platform.os, typeof navigator !== 'undefined' ? navigator.userAgent : null),
+        );
+      }
+      const restoredPath = (prefs?.typstBinaryPath ?? '').trim();
+      typstBinaryPathRef.current = restoredPath;
+      setTypstBinaryPath(restoredPath);
+      const status = await checkTypstCli(restoredPath || undefined);
+      if (active) {
+        setCliStatus(status);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
@@ -120,20 +158,25 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     };
   }, []);
 
-  const buildCompileOptions = useCallback((): TypstCompileOptions => {
-    const root = rootDir.trim();
-    const inputs = parseOptionLines(inputsText);
-    const fontPaths = parseOptionLines(fontPathsText);
-    return {
-      ...(root ? { root } : {}),
-      ...(inputs.length > 0 ? { inputs } : {}),
-      ...(fontPaths.length > 0 ? { fontPaths } : {}),
-    };
-  }, [rootDir, inputsText, fontPathsText]);
+  const buildCompileOptions = useCallback(
+    (overrideTypstPath?: string): TypstCompileOptions => {
+      const root = rootDir.trim();
+      const inputs = parseOptionLines(inputsText);
+      const fontPaths = parseOptionLines(fontPathsText);
+      const customTypstPath = (overrideTypstPath ?? typstBinaryPathRef.current).trim();
+      return {
+        ...(root ? { root } : {}),
+        ...(inputs.length > 0 ? { inputs } : {}),
+        ...(fontPaths.length > 0 ? { fontPaths } : {}),
+        ...(customTypstPath ? { typstPath: customTypstPath } : {}),
+      };
+    },
+    [rootDir, inputsText, fontPathsText],
+  );
 
   const startWatchPath = useCallback(
-    async (filePath: string) => {
-      const status = await refreshCliStatus();
+    async (filePath: string, overrideTypstPath?: string) => {
+      const status = await refreshCliStatus(overrideTypstPath);
       if (status && !status.available) {
         setDrawerOpen(true);
         return false;
@@ -141,7 +184,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
       setWatchedPath(filePath);
       setBuildStatus('compiling');
       try {
-        await startTypstWatch(filePath, buildCompileOptions());
+        await startTypstWatch(filePath, buildCompileOptions(overrideTypstPath));
         return true;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -153,6 +196,33 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     },
     [buildCompileOptions, refreshCliStatus],
   );
+
+  const applyTypstBinaryPath = useCallback(
+    async (nextPath: string) => {
+      const trimmed = nextPath.trim();
+      typstBinaryPathRef.current = trimmed;
+      setTypstBinaryPath(trimmed);
+      await storageService.savePrefs({ typstBinaryPath: trimmed }).catch(() => {});
+      const status = await refreshCliStatus(trimmed);
+      if (status?.available && watchedPathRef.current) {
+        await startWatchPath(watchedPathRef.current, trimmed);
+      }
+      return status;
+    },
+    [refreshCliStatus, startWatchPath],
+  );
+
+  const pickTypstBinaryPath = useCallback(async () => {
+    const picked = await pickTypstBinary();
+    if (!picked) {
+      return null;
+    }
+    return await applyTypstBinaryPath(picked);
+  }, [applyTypstBinaryPath]);
+
+  const clearTypstBinaryPath = useCallback(async () => {
+    return await applyTypstBinaryPath('');
+  }, [applyTypstBinaryPath]);
 
   const pickAndStartWatch = useCallback(async () => {
     const status = await refreshCliStatus();
@@ -183,7 +253,11 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const refreshFonts = useCallback(async () => {
     setLoadingFonts(true);
     try {
-      const list = await listTypstFonts(parseOptionLines(fontPathsText));
+      const customPath = typstBinaryPathRef.current.trim();
+      const list = await listTypstFonts(
+        parseOptionLines(fontPathsText),
+        customPath || undefined,
+      );
       setFonts(list);
     } catch {
       setFonts([]);
@@ -194,6 +268,8 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
 
   return {
     cliStatus,
+    typstBinaryPath,
+    hostOs,
     watchedPath,
     buildStatus,
     lastDurationMs,
@@ -210,6 +286,9 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     fonts,
     loadingFonts,
     refreshCliStatus,
+    applyTypstBinaryPath,
+    pickTypstBinaryPath,
+    clearTypstBinaryPath,
     pickAndStartWatch,
     startWatchPath,
     recompileNow,

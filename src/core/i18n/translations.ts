@@ -238,6 +238,15 @@ export interface TranslationDict {
   typstCliStatusLabel: string;
   typstCliRecheck: string;
   typstCliMissingGuide: string;
+  typstCliSourceCustom: string;
+  typstCliSourceAuto: string;
+  typstBinaryPathLabel: string;
+  typstBinaryBrowseBtn: string;
+  typstBinaryApplyBtn: string;
+  typstBinaryClearBtn: string;
+  typstInstallCopyBtn: string;
+  typstInstallCopiedBtn: string;
+  typstInstallOtherOptions: string;
   typstWatchedFileLabel: string;
   typstNoFileSelected: string;
   typstRecompileBtn: string;
@@ -555,6 +564,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstCliRecheck: 'Re-check',
     typstCliMissingGuide:
       'typst CLI was not found on PATH or standard install locations. Install Typst using one of the commands below:',
+    typstCliSourceCustom: 'Custom',
+    typstCliSourceAuto: 'Auto',
+    typstBinaryPathLabel: 'Custom typst binary path (optional)',
+    typstBinaryBrowseBtn: 'Browse',
+    typstBinaryApplyBtn: 'Apply',
+    typstBinaryClearBtn: 'Clear',
+    typstInstallCopyBtn: 'Copy',
+    typstInstallCopiedBtn: 'Copied',
+    typstInstallOtherOptions: 'Other install commands',
     typstWatchedFileLabel: 'Watched .typ File',
     typstNoFileSelected: 'No .typ file selected',
     typstRecompileBtn: 'Recompile',
@@ -873,6 +891,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstCliRecheck: '再確認',
     typstCliMissingGuide:
       'PATH および標準のインストール先に typst CLI が見つかりません。以下のいずれかでインストールしてください:',
+    typstCliSourceCustom: 'カスタム',
+    typstCliSourceAuto: '自動検出',
+    typstBinaryPathLabel: 'typst バイナリパス（任意）',
+    typstBinaryBrowseBtn: '参照',
+    typstBinaryApplyBtn: '適用',
+    typstBinaryClearBtn: 'クリア',
+    typstInstallCopyBtn: 'コピー',
+    typstInstallCopiedBtn: 'コピー済',
+    typstInstallOtherOptions: 'その他のインストール方法',
     typstWatchedFileLabel: '監視中の .typ ファイル',
     typstNoFileSelected: '.typ ファイル未選択',
     typstRecompileBtn: '再コンパイル',

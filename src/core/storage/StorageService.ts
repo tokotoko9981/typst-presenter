@@ -48,6 +48,7 @@ export const DEFAULT_PREFS: PresenterPrefs = {
   shareNotesByPageLabel: true,
   paneSplitRatio: DEFAULT_PANE_SPLIT_RATIO,
   readingSpeedPreset: DEFAULT_READING_SPEED_PRESET,
+  typstBinaryPath: '',
 };
 
 export function clampNoteFontSize(px: number): number {
@@ -313,6 +314,10 @@ export class StorageService {
       readingSpeedPreset: normalizeReadingSpeedPreset(
         patch.readingSpeedPreset ?? current.readingSpeedPreset,
       ),
+      typstBinaryPath:
+        typeof patch.typstBinaryPath === 'string'
+          ? patch.typstBinaryPath.trim()
+          : (current.typstBinaryPath ?? '').trim(),
     };
     this.memPrefs = updated;
 
@@ -351,6 +356,8 @@ export class StorageService {
               merged.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
             );
             merged.readingSpeedPreset = normalizeReadingSpeedPreset(merged.readingSpeedPreset);
+            merged.typstBinaryPath =
+              typeof merged.typstBinaryPath === 'string' ? merged.typstBinaryPath.trim() : '';
             this.memPrefs = merged;
             resolve(merged);
           } else {

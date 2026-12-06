@@ -17,7 +17,7 @@
 
 #slide[
   = Polylux Starter
-  Single-file Polylux deck with subslide pauses and embedded presenter notes.
+  Single-file Polylux deck with subslide reveals and embedded presenter notes.
 
   #speaker-note(target: 30)[
     Introduce the talk. Typst Presenter embeds speaker notes directly into the PDF without a separate sidecar file.
@@ -27,14 +27,15 @@
 #slide[
   = Step-by-Step Reveal
   - First point appears immediately
-  #pause
-  - Second point appears on the next subslide
+  #uncover("2-")[
+    - Second point appears on subslide 2
+  ]
   #uncover("3-")[
     - Third point appears on subslide 3
   ]
 
   #speaker-note(target: 90)[
-    Walk through each bullet point one step at a time using `#pause` and `#uncover`.
+    Walk through each bullet point one step at a time using `#uncover`.
   ]
 ]
 

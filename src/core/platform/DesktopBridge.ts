@@ -1,5 +1,7 @@
 import { listen } from '@tauri-apps/api/event';
 import type {
+  AppUpdateHandle,
+  AppUpdateProgress,
   LaunchAudienceOptions,
   LaunchAudienceResult,
   LaunchFileRequest,
@@ -11,6 +13,8 @@ import type {
 } from './types.ts';
 
 export type {
+  AppUpdateHandle,
+  AppUpdateProgress,
   LaunchAudienceOptions,
   LaunchAudienceResult,
   LaunchFileRequest,
@@ -562,4 +566,36 @@ export function onCloseGuardBlocked(handler: () => void): Promise<() => void> {
 
 export function onOpenLaunchFile(handler: (payload: LaunchFileRequest) => void): Promise<() => void> {
   return subscribeTauriEvent<LaunchFileRequest>('open-launch-file', handler);
+}
+
+export async function checkForAppUpdate(): Promise<AppUpdateHandle | null> {
+  if (!isTauriRuntime()) return null;
+  const { check } = await import('@tauri-apps/plugin-updater');
+  const update = await check();
+  if (!update) return null;
+  return {
+    currentVersion: update.currentVersion,
+    version: update.version,
+    date: update.date,
+    body: update.body,
+    downloadAndInstall: async (onProgress) => {
+      await update.downloadAndInstall((ev) => {
+        if (!onProgress) return;
+        if (ev.event === 'Started') {
+          onProgress({ event: 'Started', contentLength: ev.data.contentLength });
+        } else if (ev.event === 'Progress') {
+          onProgress({ event: 'Progress', chunkLength: ev.data.chunkLength });
+        } else if (ev.event === 'Finished') {
+          onProgress({ event: 'Finished' });
+        }
+      });
+    },
+    close: typeof update.close === 'function' ? () => update.close() : undefined,
+  };
+}
+
+export async function relaunchApp(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  const { relaunch } = await import('@tauri-apps/plugin-process');
+  await relaunch();
 }

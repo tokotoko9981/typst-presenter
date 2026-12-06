@@ -137,6 +137,14 @@ npm run tauri:build
 
 ---
 
+## Code signing policy
+
+- **Current status**: Desktop installers published on GitHub Releases are currently unsigned; we are preparing an application to the [SignPath Foundation](https://signpath.org/) free open-source code signing program for Windows installers. See [`docs/SIGNPATH_APPLICATION.md`](./docs/SIGNPATH_APPLICATION.md) for the checklist and planned signing workflow.
+- **Privacy & local-first policy**: This program will not transfer any information to other networked systems unless specifically requested by the user (for example, opening an external link inside a PDF or manually checking GitHub Releases). No telemetry or analytics are collected.
+- **Security & team roles**: All official release binaries are built cleanly from public source via GitHub Actions (`.github/workflows/release-desktop.yml`) and maintained by `@tokotoko9981`. Vulnerability reporting guidelines are documented in [`SECURITY.md`](./SECURITY.md) and community standards in [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
+
+---
+
 ## License
 
 本プロジェクトは MIT License のもとで公開されています。詳細は [`LICENSE`](./LICENSE) を参照してください。

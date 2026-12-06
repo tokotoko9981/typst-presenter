@@ -75,7 +75,7 @@ npm run tauri:build
 
 | ファイル | 役割 |
 | --- | --- |
-| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.6.1`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`（デスクトップ）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
+| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.6.3`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`（デスクトップ）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
 | [`src-tauri/build.rs`](../src-tauri/build.rs) | `tauri_build::build()` によるビルド時スキーマ・リソース生成 |
 | [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1440x900`・最小 `1024x680`）、`frontendDist: "../dist"`、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（Nullsoft Scriptable Install System、`installMode: "currentUser"`, `English` / `Japanese`） |
 | [`src-tauri/capabilities/default.json`](../src-tauri/capabilities/default.json) | `main` および `audience` ウィンドウに対する最小権限セット（`core:default`, `core:window:default`, `allow-set-fullscreen`, `allow-set-position`, `allow-set-size`, `allow-set-focus`, `allow-close`, `core:webview:allow-create-webview-window`, `dialog:default`） |
@@ -87,7 +87,7 @@ npm run tauri:build
 ### `src-tauri/src/commands/` の主な登録コマンド
 
 - `window.rs`: `list_monitors`, `open_audience_window`, `close_audience_window`, `set_audience_fullscreen`, `is_audience_fullscreen`, `get_platform_info`, `set_close_guard`, `force_close_app`
-- `typst.rs`: `check_typst_cli`, `list_typst_fonts`, `pick_typst_file`, `start_typst_watch`, `stop_typst_watch`, `read_compiled_pdf`
+- `typst.rs`: `check_typst_cli`, `list_typst_fonts`, `pick_typst_file`, `pick_typst_binary`, `start_typst_watch`, `stop_typst_watch`, `read_compiled_pdf`
 - `files.rs`: `get_launch_file`, `pick_notes_file`, `read_local_text_file`, `write_local_text_file`, `read_local_binary_file`
 
 ---
@@ -109,11 +109,11 @@ npm run tauri:build
 
 初回 CI（継続的インテグレーション）検証時の誤公開を防ぐため、ワークフローのデフォルトは **`releaseDraft: true`** に設定されています。
 
-1. [`package.json`](../package.json)・[`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json)・[`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) の `version`（例: `0.6.1`）が公開したいバージョンと一致していることを確認し、必要なら更新してコミットします。
+1. [`package.json`](../package.json)・[`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json)・[`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) の `version`（例: `0.6.3`）が公開したいバージョンと一致していることを確認し、必要なら更新してコミットします。
 2. 対応する `v*` タグを作成してプッシュします（または Actions タブから `workflow_dispatch` を手動実行します）。
    ```bash
-   git tag -a v0.6.1 -m "Release v0.6.1"
-   git push origin v0.6.1
+   git tag -a v0.6.3 -m "Release v0.6.3"
+   git push origin v0.6.3
    ```
 3. GitHub の Actions タブで `Release Desktop App`（`publish-tauri`）の 4 ターゲットすべてが成功したことを確認します。
 4. Releases ページに作成された Draft（下書き）リリースを開き、Windows / macOS（arm64 & x64）/ Linux のインストーラーが揃っていることと実機で起動できることを確認したうえで、「Publish release」をクリックして公開します。
@@ -133,4 +133,6 @@ Web ブラウザ版およびオフラインインストール可能な PWA 版�
 
 ## 6. 継続的インテグレーション（`.github/workflows/ci.yml`）
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) は `main` ブランチへの push および Pull Request ごとに `ubuntu-latest`（Node.js 22）上で `npm ci` → `npm run typecheck` → `npm test` → `npm run build` を自動実行し、型チェック・ユニットテスト・本番ビルドが通ることを検証します。
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) は `main` ブランチへの push および Pull Request ごとに、**Frontend（型チェック・ユニットテスト・本番ビルド）**・**Rust（Tauri ユニットテスト）**・**Playwright E2E（`--workers=1`）** の 3 ジョブを並列実行して品質を検証します。
+
+Windows コード署名（SignPath Foundation OSS 申請）に関する準備状況と将来のリリース連携設計は [`docs/SIGNPATH_APPLICATION.md`](./SIGNPATH_APPLICATION.md) を参照してください。

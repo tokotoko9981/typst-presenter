@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +54,41 @@ async function compileAndLoadStarter(starterFileName: string) {
   }
 }
 
+
+describe('Typst Universe package structure (typst/package/)', () => {
+  const pkgDir = path.join(projectRoot, 'typst', 'package');
+
+  it('contains valid typst.toml, standalone lib.typ, README, LICENSE, template, and compat shim', () => {
+    const tomlPath = path.join(pkgDir, 'typst.toml');
+    const libPath = path.join(pkgDir, 'lib.typ');
+    const readmePath = path.join(pkgDir, 'README.md');
+    const licensePath = path.join(pkgDir, 'LICENSE');
+    const templatePath = path.join(pkgDir, 'template', 'main.typ');
+    const shimPath = path.join(projectRoot, 'typst', 'presenter-notes.typ');
+
+    for (const f of [tomlPath, libPath, readmePath, licensePath, templatePath, shimPath]) {
+      expect(existsSync(f)).toBe(true);
+    }
+
+    const toml = readFileSync(tomlPath, 'utf8');
+    expect(toml).toContain('name = "presenter-notes"');
+    expect(toml).toContain('entrypoint = "lib.typ"');
+    expect(toml).toContain('compiler = "0.14.0"');
+    expect(toml).toContain('license = "MIT"');
+
+    // Typst Universe forbids parent-directory imports outside package root
+    const libSrc = readFileSync(libPath, 'utf8');
+    expect(libSrc).not.toMatch(/#import\s+"\.\.\//);
+    expect(libSrc).toContain('pdf.attach(');
+
+    const templateSrc = readFileSync(templatePath, 'utf8');
+    expect(templateSrc).toContain('@preview/presenter-notes:0.1.0');
+
+    const shimSrc = readFileSync(shimPath, 'utf8');
+    expect(shimSrc).toContain('#import "package/lib.typ":');
+  });
+});
+
 describe('Typst starter templates (static validation)', () => {
   it('provides plain, Polylux, and Touying single-file starters with safe imports', () => {
     const plainPath = path.join(startersDir, 'plain-starter.typ');
@@ -91,7 +126,12 @@ describe.runIf(hasTypstCli())('Typst 0.15+ helper integration (typst/presenter-n
     const pdfPath = path.join(tmpDir, 'deck.pdf');
 
     try {
+      mkdirSync(path.join(tmpDir, 'package'), { recursive: true });
       copyFileSync(path.join(projectRoot, 'typst', 'presenter-notes.typ'), helperDest);
+      copyFileSync(
+        path.join(projectRoot, 'typst', 'package', 'lib.typ'),
+        path.join(tmpDir, 'package', 'lib.typ'),
+      );
       const validTyp = [
         '#import "presenter-notes.typ": enable-presenter-notes, presenter-config, speaker-note',
         '#show: enable-presenter-notes',
@@ -171,6 +211,52 @@ describe.runIf(hasTypstCli())('Typst 0.15+ helper integration (typst/presenter-n
       qrUrl: 'https://github.com/tokotoko9981/typst-presenter',
       qrLabel: 'Slides & Repository',
     });
+  }, 30_000);
+
+  it('compiles standalone typst/package/lib.typ directly without shim', async () => {
+    const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'tp-pkg-lib-'));
+    const typPath = path.join(tmpDir, 'direct.typ');
+    const pdfPath = path.join(tmpDir, 'direct.pdf');
+
+    try {
+      copyFileSync(path.join(projectRoot, 'typst', 'package', 'lib.typ'), path.join(tmpDir, 'lib.typ'));
+      writeFileSync(
+        typPath,
+        [
+          '#import "lib.typ": enable-presenter-notes, presenter-config, speaker-note',
+          '#show: enable-presenter-notes',
+          '#presenter-config(duration: 8, last-minutes: 1)',
+          '= Standalone Package Slide',
+          '#speaker-note(target: 45)[Direct package lib.typ note]',
+        ].join('\n'),
+        'utf8',
+      );
+      execFileSync('typst', ['compile', '--diagnostic-format', 'short', typPath, pdfPath], {
+        stdio: 'pipe',
+      });
+
+      const pdfBytes = readFileSync(pdfPath);
+      const ab = pdfBytes.buffer.slice(
+        pdfBytes.byteOffset,
+        pdfBytes.byteOffset + pdfBytes.byteLength,
+      );
+      const engine = new PdfEngine({
+        pdfjs: pdfjsLegacy as unknown as PdfJsLike,
+        disableWorker: true,
+      });
+      const meta = await engine.loadDeck(ab, 'direct.pdf');
+      await engine.destroy();
+
+      expect(meta.numPages).toBe(1);
+      expect(meta.extractedNotes[1]).toBe('Direct package lib.typ note');
+      expect(meta.extractedSlideTargets).toEqual({ 1: 45 });
+      expect(meta.extractedPdfpcConfig).toMatchObject({
+        durationMinutes: 8,
+        lastMinutes: 1,
+      });
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
   }, 30_000);
 });
 

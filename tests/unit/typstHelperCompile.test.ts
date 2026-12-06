@@ -182,7 +182,7 @@ describe.runIf(hasTypstCli() && shouldRunPreviewPackageTests())(
 
       expect(meta.numPages).toBeGreaterThanOrEqual(5);
       expect(Object.keys(meta.extractedNotes).length).toBeGreaterThanOrEqual(3);
-      expect(Object.values(meta.extractedSlideTargets)).toEqual(
+      expect(Object.values(meta.extractedSlideTargets ?? {})).toEqual(
         expect.arrayContaining([30, 90, 60]),
       );
       expect(meta.extractedPdfpcConfig).toMatchObject({
@@ -196,7 +196,7 @@ describe.runIf(hasTypstCli() && shouldRunPreviewPackageTests())(
 
       expect(meta.numPages).toBeGreaterThanOrEqual(4);
       expect(Object.keys(meta.extractedNotes).length).toBeGreaterThanOrEqual(3);
-      expect(Object.values(meta.extractedSlideTargets)).toEqual(
+      expect(Object.values(meta.extractedSlideTargets ?? {})).toEqual(
         expect.arrayContaining([30, 90, 60]),
       );
       expect(meta.extractedPdfpcConfig).toMatchObject({

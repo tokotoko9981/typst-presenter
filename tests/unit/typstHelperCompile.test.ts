@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { parseTypstDiagnostics } from '../../src/core/typst/typstDiagnostics.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '../..');
+const startersDir = path.join(projectRoot, 'examples', 'starters');
 
 function hasTypstCli(): boolean {
   try {
@@ -19,6 +20,68 @@ function hasTypstCli(): boolean {
     return false;
   }
 }
+
+function shouldRunPreviewPackageTests(): boolean {
+  return process.env.CI === 'true' || process.env.TYPST_TEST_PREVIEW === '1';
+}
+
+async function compileAndLoadStarter(starterFileName: string) {
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'tp-starter-int-'));
+  const typPath = path.join(startersDir, starterFileName);
+  const pdfPath = path.join(tmpDir, `${starterFileName.replace(/\.typ$/, '')}.pdf`);
+
+  try {
+    execFileSync(
+      'typst',
+      ['compile', '--root', projectRoot, '--diagnostic-format', 'short', typPath, pdfPath],
+      { stdio: 'pipe' },
+    );
+
+    const pdfBytes = readFileSync(pdfPath);
+    const ab = pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength,
+    );
+    const engine = new PdfEngine({
+      pdfjs: pdfjsLegacy as unknown as PdfJsLike,
+      disableWorker: true,
+    });
+    const meta = await engine.loadDeck(ab, path.basename(pdfPath));
+    await engine.destroy();
+    return meta;
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+describe('Typst starter templates (static validation)', () => {
+  it('provides plain, Polylux, and Touying single-file starters with safe imports', () => {
+    const plainPath = path.join(startersDir, 'plain-starter.typ');
+    const polyluxPath = path.join(startersDir, 'polylux-starter.typ');
+    const touyingPath = path.join(startersDir, 'touying-starter.typ');
+
+    expect(existsSync(plainPath)).toBe(true);
+    expect(existsSync(polyluxPath)).toBe(true);
+    expect(existsSync(touyingPath)).toBe(true);
+
+    const plainSrc = readFileSync(plainPath, 'utf8');
+    const polyluxSrc = readFileSync(polyluxPath, 'utf8');
+    const touyingSrc = readFileSync(touyingPath, 'utf8');
+
+    for (const src of [plainSrc, polyluxSrc, touyingSrc]) {
+      expect(src).toContain('presenter-notes.typ');
+      expect(src).toContain('#show: enable-presenter-notes');
+      expect(src).toContain('#presenter-config(');
+    }
+
+    // Plain starter must stay completely offline-ready with zero @preview imports
+    expect(plainSrc).not.toContain('@preview/');
+    expect(polyluxSrc).toContain('@preview/polylux:');
+    expect(touyingSrc).toContain('@preview/touying:');
+    // Touying defines its own #speaker-note; starter must alias our helper to avoid collision
+    expect(touyingSrc).toMatch(/speaker-note\s+as\s+tp-note/);
+  });
+});
 
 describe.runIf(hasTypstCli())('Typst 0.15+ helper integration (typst/presenter-notes.typ)', () => {
   it('compiles single-file .typ with embedded notes/targets/QR and extracts via PdfEngine, plus parses syntax errors', async () => {
@@ -93,4 +156,53 @@ describe.runIf(hasTypstCli())('Typst 0.15+ helper integration (typst/presenter-n
       rmSync(tmpDir, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it('compiles examples/starters/plain-starter.typ offline and extracts notes, targets, and QR config', async () => {
+    const meta = await compileAndLoadStarter('plain-starter.typ');
+
+    expect(meta.numPages).toBe(3);
+    expect(meta.extractedNotes[1]).toContain('standard Typst');
+    expect(meta.extractedNotes[2]).toContain('#presenter-config');
+    expect(meta.extractedNotes[3]).toContain('Press Q');
+    expect(meta.extractedSlideTargets).toEqual({ 1: 30, 2: 90, 3: 60 });
+    expect(meta.extractedPdfpcConfig).toMatchObject({
+      durationMinutes: 10,
+      lastMinutes: 2,
+      qrUrl: 'https://github.com/tokotoko9981/typst-presenter',
+      qrLabel: 'Slides & Repository',
+    });
+  }, 30_000);
 });
+
+describe.runIf(hasTypstCli() && shouldRunPreviewPackageTests())(
+  'Typst @preview starter templates integration (Polylux & Touying)',
+  () => {
+    it('compiles examples/starters/polylux-starter.typ and extracts embedded notes and config', async () => {
+      const meta = await compileAndLoadStarter('polylux-starter.typ');
+
+      expect(meta.numPages).toBeGreaterThanOrEqual(5);
+      expect(Object.keys(meta.extractedNotes).length).toBeGreaterThanOrEqual(3);
+      expect(Object.values(meta.extractedSlideTargets ?? {})).toEqual(
+        expect.arrayContaining([30, 90, 60]),
+      );
+      expect(meta.extractedPdfpcConfig).toMatchObject({
+        durationMinutes: 10,
+        lastMinutes: 2,
+      });
+    }, 60_000);
+
+    it('compiles examples/starters/touying-starter.typ and extracts embedded notes and config', async () => {
+      const meta = await compileAndLoadStarter('touying-starter.typ');
+
+      expect(meta.numPages).toBeGreaterThanOrEqual(4);
+      expect(Object.keys(meta.extractedNotes).length).toBeGreaterThanOrEqual(3);
+      expect(Object.values(meta.extractedSlideTargets ?? {})).toEqual(
+        expect.arrayContaining([30, 90, 60]),
+      );
+      expect(meta.extractedPdfpcConfig).toMatchObject({
+        durationMinutes: 10,
+        lastMinutes: 2,
+      });
+    }, 60_000);
+  },
+);

@@ -260,4 +260,53 @@ describe('useAppUpdater', () => {
     expect(second.result.current.status).toBe('available');
     expect(second.result.current.dismissed).toBe(true);
   });
+
+  it('prevents concurrent installAndRestart calls and surfaces download errors cleanly', async () => {
+    let rejectDownload!: (err: Error) => void;
+    const update: AppUpdateHandle = {
+      currentVersion: '0.6.3',
+      version: '0.7.0',
+      downloadAndInstall: vi.fn(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            rejectDownload = reject;
+          }),
+      ),
+    };
+    const checkImpl = vi.fn().mockResolvedValue(update);
+    const relaunchImpl = vi.fn();
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        checkImpl,
+        relaunchImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    let firstPromise!: Promise<boolean>;
+    let secondResult = true;
+    await act(async () => {
+      firstPromise = result.current.installAndRestart();
+      secondResult = await result.current.installAndRestart();
+    });
+    expect(secondResult).toBe(false);
+    expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      rejectDownload(new Error('signature mismatch'));
+      const firstResult = await firstPromise;
+      expect(firstResult).toBe(false);
+    });
+    expect(result.current.status).toBe('error');
+    expect(result.current.errorMessage).toBe('signature mismatch');
+    expect(relaunchImpl).not.toHaveBeenCalled();
+  });
 });

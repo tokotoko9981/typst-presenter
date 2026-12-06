@@ -1,7 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import type {
   AppUpdateHandle,
-  AppUpdateProgress,
   LaunchAudienceOptions,
   LaunchAudienceResult,
   LaunchFileRequest,

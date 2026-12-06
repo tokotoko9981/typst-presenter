@@ -68,6 +68,8 @@ export function useAppUpdater({
   const [dismissed, setDismissed] = useState<boolean>(false);
 
   const mountedRef = useRef(true);
+  const installingRef = useRef(false);
+  const manualInteractedRef = useRef(false);
   const safetyRef = useRef({ timerRunning, audienceConnected, isFullscreen });
   safetyRef.current = { timerRunning, audienceConnected, isFullscreen };
   const onBeforeRelaunchRef = useRef(onBeforeRelaunch);
@@ -79,27 +81,41 @@ export function useAppUpdater({
   const availableUpdateRef = useRef<AppUpdateHandle | null>(availableUpdate);
   availableUpdateRef.current = availableUpdate;
 
+  const replaceAvailableUpdate = useCallback((next: AppUpdateHandle | null) => {
+    const prev = availableUpdateRef.current;
+    if (prev && prev !== next) {
+      void prev.close?.().catch(() => {});
+    }
+    availableUpdateRef.current = next;
+    setAvailableUpdate(next);
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      void availableUpdateRef.current?.close?.().catch(() => {});
     };
   }, []);
 
-  // Silent startup check (desktop only, skipped if presenting/connected/fullscreen)
+  // Silent startup check (desktop only, skipped if presenting/connected/fullscreen or manual check started)
   useEffect(() => {
     if (!isTauriRuntime()) return;
     const timer = window.setTimeout(() => {
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || manualInteractedRef.current) return;
       const safety = evaluateUpdateSafety(safetyRef.current);
       if (!safety.safe) return;
 
       void (async () => {
         try {
           const found = await checkImplRef.current();
-          if (!mountedRef.current || !found) return;
+          if (!mountedRef.current || manualInteractedRef.current) {
+            void found?.close?.().catch(() => {});
+            return;
+          }
+          if (!found) return;
           const previouslyDismissed = readDismissedVersion();
-          setAvailableUpdate(found);
+          replaceAvailableUpdate(found);
           setStatus('available');
           setDismissed(previouslyDismissed === found.version);
         } catch {
@@ -111,10 +127,11 @@ export function useAppUpdater({
     return () => {
       window.clearTimeout(timer);
     };
-  }, [startupDelayMs]);
+  }, [startupDelayMs, replaceAvailableUpdate]);
 
   const checkForUpdates = useCallback(async () => {
-    if (!isTauriRuntime()) return null;
+    if (!isTauriRuntime() || installingRef.current) return null;
+    manualInteractedRef.current = true;
     setStatus('checking');
     setErrorMessage(null);
     setBlockedReasons([]);
@@ -122,13 +139,16 @@ export function useAppUpdater({
 
     try {
       const found = await checkImplRef.current();
-      if (!mountedRef.current) return null;
+      if (!mountedRef.current) {
+        void found?.close?.().catch(() => {});
+        return null;
+      }
       if (found) {
-        setAvailableUpdate(found);
+        replaceAvailableUpdate(found);
         setStatus('available');
         return found;
       }
-      setAvailableUpdate(null);
+      replaceAvailableUpdate(null);
       setStatus('up-to-date');
       return null;
     } catch (err) {
@@ -137,11 +157,11 @@ export function useAppUpdater({
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return null;
     }
-  }, []);
+  }, [replaceAvailableUpdate]);
 
   const installAndRestart = useCallback(async () => {
     const update = availableUpdateRef.current;
-    if (!update || !isTauriRuntime()) return false;
+    if (!update || !isTauriRuntime() || installingRef.current) return false;
 
     const safety = evaluateUpdateSafety(safetyRef.current);
     if (!safety.safe) {
@@ -149,6 +169,8 @@ export function useAppUpdater({
       return false;
     }
 
+    installingRef.current = true;
+    manualInteractedRef.current = true;
     setBlockedReasons([]);
     setErrorMessage(null);
     setStatus('downloading');
@@ -186,6 +208,8 @@ export function useAppUpdater({
       setStatus('error');
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return false;
+    } finally {
+      installingRef.current = false;
     }
   }, []);
 

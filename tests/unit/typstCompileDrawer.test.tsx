@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
 import {
@@ -67,7 +67,9 @@ describe('TypstCompileDrawer custom binary path & OS install copy', () => {
       'brew install typst',
     );
 
-    fireEvent.click(screen.getByTestId('typst-install-copy-primary'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('typst-install-copy-primary'));
+    });
     expect(writeText).toHaveBeenCalledWith('brew install typst');
   });
 

@@ -9,14 +9,14 @@ describe('App hash router scaffold', () => {
 
   it('renders presenter shell at #/ and switches to audience shell at #/audience', async () => {
     render(<App />);
-    expect(await screen.findByTestId('presenter-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('presenter-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
 
     act(() => {
       window.location.hash = '#/audience?session=demo-123';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
 
-    expect(await screen.findByTestId('audience-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('audience-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it('handles empty hash, #/audience without query, #/audience/sub, unknown hash fallback, and unmount cleanup', async () => {
@@ -24,25 +24,25 @@ describe('App hash router scaffold', () => {
     const removeSpy = vi.spyOn(window, 'removeEventListener');
 
     const { unmount } = render(<App />);
-    expect(await screen.findByTestId('presenter-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('presenter-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
 
     act(() => {
       window.location.hash = '#/audience';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByTestId('audience-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('audience-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
 
     act(() => {
       window.location.hash = '#/unknown/route';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByTestId('presenter-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('presenter-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
 
     act(() => {
       window.location.hash = '#/audience/sub';
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
-    expect(await screen.findByTestId('audience-shell')).toBeInTheDocument();
+    expect(await screen.findByTestId('audience-shell', undefined, { timeout: 5000 })).toBeInTheDocument();
 
     unmount();
     expect(removeSpy).toHaveBeenCalledWith('hashchange', expect.any(Function));

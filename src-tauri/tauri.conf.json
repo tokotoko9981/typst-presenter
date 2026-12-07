@@ -28,7 +28,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "createUpdaterArtifacts": false,
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhCNjYwMTdFMzdGRkJGNUEKUldSYXYvODNmZ0ZtaTVRT0x4MDRFNG00ZVdQOHdBaFZTa3lSTS9PcGhtUHZJdFZLeEpWblc2UFYK",
       "endpoints": [
         "https://github.com/tokotoko9981/typst-presenter/releases/latest/download/latest.json"
       ],

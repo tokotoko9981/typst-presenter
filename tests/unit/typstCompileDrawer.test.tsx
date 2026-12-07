@@ -116,4 +116,57 @@ describe('TypstCompileDrawer custom binary path & OS install copy', () => {
       'Custom Typst binary not found: /invalid/typst',
     );
   });
+
+  it('shows checking and applied feedback on Apply button and disables picker buttons while dialogs are opening', async () => {
+    let resolveApply!: (val: TypstCompileDrawerProps['cliStatus']) => void;
+    const onApplyTypstBinaryPath = vi.fn(
+      () =>
+        new Promise<TypstCompileDrawerProps['cliStatus']>((resolve) => {
+          resolveApply = resolve;
+        }),
+    );
+
+    renderDrawer({
+      hostOs: 'windows',
+      typstBinaryPath: 'C:\\Tools\\typst.exe',
+      onApplyTypstBinaryPath,
+    });
+
+    const applyBtn = screen.getByTestId('typst-binary-apply-btn') as HTMLButtonElement;
+    fireEvent.click(applyBtn);
+    expect(applyBtn.disabled).toBe(true);
+    expect(onApplyTypstBinaryPath).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveApply({
+        available: true,
+        version: 'typst 0.15.1',
+        path: 'C:\\Tools\\typst.exe',
+        source: 'custom',
+        error: null,
+      });
+    });
+
+    expect(applyBtn.disabled).toBe(false);
+    expect(applyBtn.textContent).toMatch(/Applied|適用済/);
+
+    cleanup();
+    const onPickTypstBinary = vi.fn();
+    const onPickTypstFile = vi.fn();
+    renderDrawer({
+      pickingBinary: true,
+      pickingFile: true,
+      onPickTypstBinary,
+      onPickTypstFile,
+    });
+
+    const browseBtn = screen.getByTestId('typst-binary-browse-btn') as HTMLButtonElement;
+    const openFileBtn = screen.getByTestId('typst-drawer-open-file-btn') as HTMLButtonElement;
+    expect(browseBtn.disabled).toBe(true);
+    expect(openFileBtn.disabled).toBe(true);
+    fireEvent.click(browseBtn);
+    fireEvent.click(openFileBtn);
+    expect(onPickTypstBinary).not.toHaveBeenCalled();
+    expect(onPickTypstFile).not.toHaveBeenCalled();
+  });
 });

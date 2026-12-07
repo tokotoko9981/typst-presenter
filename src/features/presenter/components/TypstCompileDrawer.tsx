@@ -6,6 +6,7 @@ import {
   Copy,
   FileCode2,
   FolderOpen,
+  Loader2,
   RefreshCw,
   Square,
   Terminal,
@@ -33,13 +34,16 @@ export interface TypstCompileDrawerProps {
   fontPathsText: string;
   fonts: string[];
   loadingFonts: boolean;
+  checkingCli?: boolean;
+  pickingBinary?: boolean;
+  pickingFile?: boolean;
   onChangeRootDir: (val: string) => void;
   onChangeInputsText: (val: string) => void;
   onChangeFontPathsText: (val: string) => void;
-  onApplyTypstBinaryPath: (val: string) => void;
+  onApplyTypstBinaryPath: (val: string) => Promise<TypstCliStatus | null | void> | void;
   onPickTypstBinary: () => void;
   onClearTypstBinaryPath: () => void;
-  onRefreshCli: () => void;
+  onRefreshCli: () => Promise<TypstCliStatus | null | void> | void;
   onPickTypstFile: () => void;
   onRecompile: () => void;
   onStopWatch: () => void;
@@ -60,6 +64,9 @@ export function TypstCompileDrawer({
   fontPathsText,
   fonts,
   loadingFonts,
+  checkingCli = false,
+  pickingBinary = false,
+  pickingFile = false,
   onChangeRootDir,
   onChangeInputsText,
   onChangeFontPathsText,
@@ -76,7 +83,13 @@ export function TypstCompileDrawer({
   const { locale, t } = useI18n();
   const [binaryPathDraft, setBinaryPathDraft] = useState(typstBinaryPath);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [applyingBinary, setApplyingBinary] = useState(false);
+  const [applyFeedback, setApplyFeedback] = useState<'applied' | null>(null);
+  const [recheckFeedback, setRecheckFeedback] = useState<'checked' | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const applyTimerRef = useRef<number | null>(null);
+  const recheckTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   const installPlan = useMemo(() => getTypstInstallCommands(hostOs), [hostOs]);
 
@@ -85,12 +98,63 @@ export function TypstCompileDrawer({
   }, [typstBinaryPath]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (applyTimerRef.current !== null) {
+        window.clearTimeout(applyTimerRef.current);
+      }
+      if (recheckTimerRef.current !== null) {
+        window.clearTimeout(recheckTimerRef.current);
+      }
     };
   }, []);
+
+  const handleApplyBinary = async () => {
+    if (applyingBinary || checkingCli) return;
+    setApplyingBinary(true);
+    setApplyFeedback(null);
+    try {
+      const result = await onApplyTypstBinaryPath(binaryPathDraft);
+      if (!mountedRef.current) return;
+      if (!result || result.available) {
+        setApplyFeedback('applied');
+        if (applyTimerRef.current !== null) {
+          window.clearTimeout(applyTimerRef.current);
+        }
+        applyTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current) {
+            setApplyFeedback(null);
+          }
+        }, 1800);
+      }
+    } finally {
+      if (mountedRef.current) {
+        setApplyingBinary(false);
+      }
+    }
+  };
+
+  const handleRefreshCli = async () => {
+    if (checkingCli) return;
+    setRecheckFeedback(null);
+    const result = await onRefreshCli();
+    if (!mountedRef.current) return;
+    if (!result || result.available) {
+      setRecheckFeedback('checked');
+      if (recheckTimerRef.current !== null) {
+        window.clearTimeout(recheckTimerRef.current);
+      }
+      recheckTimerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) {
+          setRecheckFeedback(null);
+        }
+      }, 1400);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -174,11 +238,25 @@ export function TypstCompileDrawer({
               </div>
               <button
                 type="button"
-                onClick={onRefreshCli}
-                className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                data-testid="typst-cli-recheck-btn"
+                disabled={checkingCli}
+                onClick={() => void handleRefreshCli()}
+                className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                <span>{t.typstCliRecheck}</span>
+                {recheckFeedback === 'checked' && !checkingCli ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                    <span>{t.typstCliCheckedBadge}</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw
+                      className={`h-3 w-3 ${checkingCli ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>{checkingCli ? t.typstBinaryCheckingBtn : t.typstCliRecheck}</span>
+                  </>
+                )}
               </button>
             </div>
 
@@ -298,7 +376,7 @@ export function TypstCompileDrawer({
                     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      onApplyTypstBinaryPath(binaryPathDraft);
+                      void handleApplyBinary();
                     }
                   }}
                   placeholder={binaryPlaceholder}
@@ -307,20 +385,38 @@ export function TypstCompileDrawer({
                 <button
                   type="button"
                   data-testid="typst-binary-browse-btn"
+                  disabled={pickingBinary}
                   onClick={onPickTypstBinary}
                   title={t.typstBinaryBrowseBtn}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <FolderOpen className="h-3 w-3" aria-hidden="true" />
-                  <span>{t.typstBinaryBrowseBtn}</span>
+                  {pickingBinary ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{pickingBinary ? t.typstDialogOpeningBtn : t.typstBinaryBrowseBtn}</span>
                 </button>
                 <button
                   type="button"
                   data-testid="typst-binary-apply-btn"
-                  onClick={() => onApplyTypstBinaryPath(binaryPathDraft)}
-                  className="shrink-0 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                  disabled={applyingBinary || checkingCli}
+                  onClick={() => void handleApplyBinary()}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {t.typstBinaryApplyBtn}
+                  {applyingBinary || checkingCli ? (
+                    <>
+                      <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                      <span>{t.typstBinaryCheckingBtn}</span>
+                    </>
+                  ) : applyFeedback === 'applied' ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                      <span>{t.typstBinaryAppliedBtn}</span>
+                    </>
+                  ) : (
+                    <span>{t.typstBinaryApplyBtn}</span>
+                  )}
                 </button>
                 {hasCustomPath && (
                   <button
@@ -360,10 +456,13 @@ export function TypstCompileDrawer({
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-testid="typst-drawer-open-file-btn"
+                disabled={pickingFile}
                 onClick={onPickTypstFile}
-                className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {t.openTypstBtn}
+                {pickingFile && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+                <span>{pickingFile ? t.typstDialogOpeningBtn : t.openTypstBtn}</span>
               </button>
               {watchedPath && (
                 <>

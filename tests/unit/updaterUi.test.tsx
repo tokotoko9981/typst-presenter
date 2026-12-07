@@ -35,7 +35,8 @@ function createFakeUpdateHandle(version = '0.7.0'): AppUpdateHandle {
   return {
     currentVersion: '0.6.3',
     version,
-    downloadAndInstall: vi.fn(async () => {}),
+    download: vi.fn(async () => {}),
+    install: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
   };
 }

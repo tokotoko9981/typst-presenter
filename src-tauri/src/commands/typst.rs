@@ -1,11 +1,12 @@
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{mpsc, Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::{mpsc, Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -20,9 +21,20 @@ const TYPST_EXE_NAME: &str = "typst.exe";
 #[cfg(not(windows))]
 const TYPST_EXE_NAME: &str = "typst";
 
+const SHORT_CMD_TIMEOUT: Duration = Duration::from_secs(10);
+const COMPILE_CMD_TIMEOUT: Duration = Duration::from_secs(60);
+const CMD_POLL_INTERVAL: Duration = Duration::from_millis(25);
+
 const WATCHED_EXTENSIONS: &[&str] = &[
     "typ", "bib", "yml", "yaml", "json", "csv", "toml", "png", "jpg", "jpeg", "svg",
 ];
+
+static VERIFIED_CUSTOM_TYPST_CACHE: OnceLock<Mutex<HashMap<PathBuf, (SystemTime, u64)>>> =
+    OnceLock::new();
+
+fn verified_custom_typst_cache() -> &'static Mutex<HashMap<PathBuf, (SystemTime, u64)>> {
+    VERIFIED_CUSTOM_TYPST_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,11 +79,101 @@ pub struct TypstWatchState {
 
 fn create_hidden_command(program: &std::ffi::OsStr) -> Command {
     let mut cmd = Command::new(program);
+    cmd.stdin(Stdio::null());
     #[cfg(windows)]
     {
         cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
+}
+
+fn format_timeout(timeout: Duration) -> String {
+    if timeout.as_secs() > 0 && timeout.subsec_millis() == 0 {
+        format!("{}s", timeout.as_secs())
+    } else {
+        format!("{}ms", timeout.as_millis())
+    }
+}
+
+fn run_command_with_timeout(
+    cmd: &mut Command,
+    timeout: Duration,
+    stop_flag: Option<&Arc<AtomicBool>>,
+) -> Result<Output, String> {
+    if stop_flag
+        .map(|flag| flag.load(Ordering::SeqCst))
+        .unwrap_or(false)
+    {
+        return Err("Typst command cancelled.".to_string());
+    }
+
+    let mut child = cmd
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn command: {e}"))?;
+
+    let mut stdout_pipe = child.stdout.take();
+    let mut stderr_pipe = child.stderr.take();
+
+    let stdout_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stdout_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let stderr_handle = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(ref mut pipe) = stderr_pipe {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let started = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(exit_status)) => break Ok(exit_status),
+            Ok(None) => {
+                if stop_flag
+                    .map(|flag| flag.load(Ordering::SeqCst))
+                    .unwrap_or(false)
+                {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Err("Typst command cancelled.".to_string());
+                }
+                if started.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break Err(format!(
+                        "Command timed out after {}",
+                        format_timeout(timeout)
+                    ));
+                }
+                std::thread::sleep(CMD_POLL_INTERVAL);
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Err(format!("Failed while waiting for command: {e}"));
+            }
+        }
+    };
+
+    let stdout = stdout_handle.join().unwrap_or_default();
+    let stderr = stderr_handle.join().unwrap_or_default();
+
+    match status {
+        Ok(exit_status) => Ok(Output {
+            status: exit_status,
+            stdout,
+            stderr,
+        }),
+        Err(err) => Err(err),
+    }
 }
 
 pub fn resolve_typst_in_dirs(dirs: &[PathBuf], exe_name: &str) -> Option<PathBuf> {
@@ -102,8 +204,29 @@ pub fn normalize_custom_typst_path(raw: Option<&str>) -> Option<String> {
     }
 }
 
+pub fn validate_windows_exe_extension(path: &Path) -> Result<(), String> {
+    let is_exe = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.eq_ignore_ascii_case("exe"))
+        .unwrap_or(false);
+    if !is_exe {
+        return Err(format!(
+            "Custom Typst binary on Windows must be a .exe file: {}",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_custom_typst_path(raw_path: &str) -> Result<PathBuf, String> {
     let path = PathBuf::from(raw_path);
+    if !path.is_absolute() {
+        return Err(format!(
+            "Custom Typst path must be an absolute path: {}",
+            path.display()
+        ));
+    }
     if !path.exists() {
         return Err(format!("Custom Typst binary not found: {}", path.display()));
     }
@@ -121,19 +244,20 @@ pub fn validate_custom_typst_path(raw_path: &str) -> Result<PathBuf, String> {
             path.display()
         ));
     }
-    if !path.is_file() {
+    let metadata = std::fs::metadata(&path)
+        .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?;
+    if !metadata.is_file() {
         return Err(format!(
             "Custom Typst path is not a regular file: {}",
             path.display()
         ));
     }
+    #[cfg(windows)]
+    validate_windows_exe_extension(&path)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&path)
-            .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?
-            .permissions()
-            .mode();
+        let mode = metadata.permissions().mode();
         if mode & 0o111 == 0 {
             return Err(format!(
                 "Custom Typst binary is not executable (missing +x permission): {}",
@@ -146,6 +270,67 @@ pub fn validate_custom_typst_path(raw_path: &str) -> Result<PathBuf, String> {
 
 pub fn is_valid_typst_version_output(stdout: &str) -> bool {
     stdout.trim().to_ascii_lowercase().starts_with("typst ")
+}
+
+fn verify_custom_typst_binary(path: &Path) -> Result<(), String> {
+    let metadata = std::fs::metadata(path)
+        .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?;
+    let cache_path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let cache_fingerprint = metadata.modified().ok().map(|mtime| (mtime, metadata.len()));
+
+    if let Some(fingerprint) = cache_fingerprint {
+        if let Ok(guard) = verified_custom_typst_cache().lock() {
+            if guard.get(&cache_path) == Some(&fingerprint) {
+                return Ok(());
+            }
+        }
+    }
+
+    let mut cmd = create_hidden_command(path.as_os_str());
+    cmd.arg("--version");
+    let out = match run_command_with_timeout(&mut cmd, SHORT_CMD_TIMEOUT, None) {
+        Ok(out) => out,
+        Err(err) => {
+            if let Ok(mut guard) = verified_custom_typst_cache().lock() {
+                guard.remove(&cache_path);
+            }
+            return Err(format!("Failed to verify custom Typst binary: {err}"));
+        }
+    };
+
+    if !out.status.success() {
+        if let Ok(mut guard) = verified_custom_typst_cache().lock() {
+            guard.remove(&cache_path);
+        }
+        let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if stderr.is_empty() {
+            format!(
+                "Custom Typst binary --version exited with status {}",
+                out.status
+            )
+        } else {
+            format!("Custom Typst binary --version failed: {stderr}")
+        });
+    }
+
+    let version = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !is_valid_typst_version_output(&version) {
+        if let Ok(mut guard) = verified_custom_typst_cache().lock() {
+            guard.remove(&cache_path);
+        }
+        return Err(format!(
+            "Executable did not report a valid Typst version (got: {:?})",
+            version
+        ));
+    }
+
+    if let Some(fingerprint) = cache_fingerprint {
+        if let Ok(mut guard) = verified_custom_typst_cache().lock() {
+            guard.insert(cache_path, fingerprint);
+        }
+    }
+
+    Ok(())
 }
 
 fn push_unique_dir(dirs: &mut Vec<PathBuf>, dir: PathBuf) {
@@ -212,6 +397,7 @@ pub fn resolve_typst_command(
 ) -> Result<(Command, Option<String>, &'static str), String> {
     if let Some(raw) = normalize_custom_typst_path(custom_path) {
         let validated = validate_custom_typst_path(&raw)?;
+        verify_custom_typst_binary(&validated)?;
         let resolved_str = validated.to_string_lossy().to_string();
         let cmd = create_hidden_command(validated.as_os_str());
         return Ok((cmd, Some(resolved_str), "custom"));
@@ -279,6 +465,7 @@ pub fn compile_typst_blocking(
     build_counter: &Arc<AtomicU64>,
     file_path: &Path,
     options: &TypstCompileOptions,
+    stop_flag: Option<&Arc<AtomicBool>>,
 ) -> TypstCompileResultEvent {
     let build_id = build_counter.fetch_add(1, Ordering::SeqCst) + 1;
     let started = Instant::now();
@@ -320,7 +507,7 @@ pub fn compile_typst_blocking(
     append_common_typst_args(&mut compile_cmd, options);
     compile_cmd.arg(file_path).arg(&tmp_pdf);
 
-    let output = match compile_cmd.output() {
+    let output = match run_command_with_timeout(&mut compile_cmd, COMPILE_CMD_TIMEOUT, stop_flag) {
         Ok(out) => out,
         Err(err) => {
             let _ = std::fs::remove_file(&tmp_pdf);
@@ -335,7 +522,12 @@ pub fn compile_typst_blocking(
                 exit_code: None,
                 pdfpc_query_json: None,
             };
-            let _ = app.emit("typst-compile-result", &evt);
+            if !stop_flag
+                .map(|flag| flag.load(Ordering::SeqCst))
+                .unwrap_or(false)
+            {
+                let _ = app.emit("typst-compile-result", &evt);
+            }
             return evt;
         }
     };
@@ -418,15 +610,18 @@ pub fn compile_typst_blocking(
     append_common_typst_args(&mut query_cmd, options);
     query_cmd.arg(file_path).arg("<pdfpc>");
 
-    let pdfpc_query_json = query_cmd.output().ok().and_then(|q_out| {
-        if q_out.status.success() {
-            let text = String::from_utf8_lossy(&q_out.stdout).trim().to_string();
-            if !text.is_empty() && text != "[]" {
-                return Some(text);
-            }
-        }
-        None
-    });
+    let pdfpc_query_json =
+        run_command_with_timeout(&mut query_cmd, COMPILE_CMD_TIMEOUT, stop_flag)
+            .ok()
+            .and_then(|q_out| {
+                if q_out.status.success() {
+                    let text = String::from_utf8_lossy(&q_out.stdout).trim().to_string();
+                    if !text.is_empty() && text != "[]" {
+                        return Some(text);
+                    }
+                }
+                None
+            });
 
     let evt = TypstCompileResultEvent {
         build_id,
@@ -469,7 +664,8 @@ pub async fn check_typst_cli(typst_path: Option<String>) -> Result<TypstCliStatu
                 };
             }
         };
-        let out = cmd.arg("--version").output();
+        cmd.arg("--version");
+        let out = run_command_with_timeout(&mut cmd, SHORT_CMD_TIMEOUT, None);
         match out {
             Ok(res) if res.status.success() => {
                 let version = String::from_utf8_lossy(&res.stdout).trim().to_string();
@@ -513,7 +709,7 @@ pub async fn check_typst_cli(typst_path: Option<String>) -> Result<TypstCliStatu
                 version: None,
                 path: resolved_path,
                 source: Some(source.to_string()),
-                error: Some(err.to_string()),
+                error: Some(err),
             },
         }
     })
@@ -537,7 +733,8 @@ pub async fn list_typst_fonts(
                 }
             }
         }
-        let out = cmd.output().map_err(|e| format!("Failed to run typst fonts: {e}"))?;
+        let out = run_command_with_timeout(&mut cmd, SHORT_CMD_TIMEOUT, None)
+            .map_err(|e| format!("Failed to run typst fonts: {e}"))?;
         if !out.status.success() {
             let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
             return Err(if stderr.is_empty() {
@@ -621,6 +818,7 @@ pub async fn start_typst_watch(
     let opts_init = compile_opts.clone();
     let pdf_init = Arc::clone(&last_good_pdf);
     let counter_init = Arc::clone(&build_counter);
+    let stop_init = Arc::clone(&stop_flag);
     tauri::async_runtime::spawn_blocking(move || {
         compile_typst_blocking(
             &app_init,
@@ -628,10 +826,15 @@ pub async fn start_typst_watch(
             &counter_init,
             &canonical_init,
             &opts_init,
+            Some(&stop_init),
         );
     })
     .await
     .map_err(|e| e.to_string())?;
+
+    if stop_flag.load(Ordering::SeqCst) {
+        return Ok(());
+    }
 
     let parent_dir = canonical
         .parent()
@@ -668,6 +871,9 @@ pub async fn start_typst_watch(
 
     {
         let mut guard = state.watcher.lock().map_err(|e| e.to_string())?;
+        if stop_flag.load(Ordering::SeqCst) {
+            return Ok(());
+        }
         *guard = Some(watcher);
     }
 
@@ -690,6 +896,7 @@ pub async fn start_typst_watch(
                         &build_counter,
                         &canonical,
                         &compile_opts,
+                        Some(&stop_flag),
                     );
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
@@ -806,6 +1013,30 @@ mod tests {
     }
 
     #[test]
+    fn rejects_relative_custom_typst_path() {
+        let err_bare = validate_custom_typst_path("typst").unwrap_err();
+        assert!(err_bare.contains("absolute path"));
+
+        let err_rel = validate_custom_typst_path("./bin/typst").unwrap_err();
+        assert!(err_rel.contains("absolute path"));
+
+        let err_parent = validate_custom_typst_path("../typst").unwrap_err();
+        assert!(err_parent.contains("absolute path"));
+    }
+
+    #[test]
+    fn validates_windows_exe_extension_helper() {
+        assert!(validate_windows_exe_extension(Path::new("/tools/typst.exe")).is_ok());
+        assert!(validate_windows_exe_extension(Path::new("/tools/TYPST.EXE")).is_ok());
+        assert!(validate_windows_exe_extension(Path::new("/tools/Typst.Exe")).is_ok());
+
+        assert!(validate_windows_exe_extension(Path::new("/tools/typst.bat")).is_err());
+        assert!(validate_windows_exe_extension(Path::new("/tools/typst.cmd")).is_err());
+        assert!(validate_windows_exe_extension(Path::new("/tools/typst.txt")).is_err());
+        assert!(validate_windows_exe_extension(Path::new("/tools/typst")).is_err());
+    }
+
+    #[test]
     fn rejects_missing_custom_typst_path_without_fallback() {
         let root = unique_temp_dir("tp-typst-custom-missing");
         let missing = root.join(TYPST_EXE_NAME);
@@ -846,12 +1077,35 @@ mod tests {
             assert!(err.contains("not executable"));
 
             std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+            let (_, resolved, source) =
+                resolve_typst_command(Some(&format!("  \"{}\"  ", binary.to_string_lossy())))
+                    .unwrap();
+            assert_eq!(resolved.as_deref(), Some(binary.to_string_lossy().as_ref()));
+            assert_eq!(source, "custom");
         }
 
-        let (_, resolved, source) =
-            resolve_typst_command(Some(&format!("  \"{}\"  ", binary.to_string_lossy()))).unwrap();
-        assert_eq!(resolved.as_deref(), Some(binary.to_string_lossy().as_ref()));
-        assert_eq!(source, "custom");
+        #[cfg(not(unix))]
+        {
+            let validated = validate_custom_typst_path(&binary.to_string_lossy()).unwrap();
+            assert_eq!(validated, binary);
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_custom_typst_binary_with_invalid_version_output() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = unique_temp_dir("tp-typst-invalid-ver");
+        std::fs::create_dir_all(&dir).unwrap();
+        let binary = dir.join(TYPST_EXE_NAME);
+        std::fs::write(&binary, b"#!/bin/sh\necho 'git version 2.45.0'\n").unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let err = resolve_typst_command(Some(&binary.to_string_lossy())).unwrap_err();
+        assert!(err.contains("valid Typst version"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -878,6 +1132,56 @@ mod tests {
     fn rejects_non_regular_file_custom_typst_path() {
         let err = validate_custom_typst_path("/dev/null").unwrap_err();
         assert!(err.contains("not a regular file"));
+    }
+
+    #[test]
+    fn aborts_immediately_when_stop_flag_already_true() {
+        let stop_flag = Arc::new(AtomicBool::new(true));
+        let mut cmd =
+            create_hidden_command(std::ffi::OsStr::new("nonexistent-binary-for-cancel-test"));
+        let err =
+            run_command_with_timeout(&mut cmd, Duration::from_secs(5), Some(&stop_flag)).unwrap_err();
+        assert!(err.contains("cancelled"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_command_when_timeout_expires() {
+        let mut cmd = create_hidden_command(std::ffi::OsStr::new("sleep"));
+        cmd.arg("5");
+        let started = Instant::now();
+        let err =
+            run_command_with_timeout(&mut cmd, Duration::from_millis(100), None).unwrap_err();
+        assert!(err.contains("timed out"));
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "command should have been killed promptly, elapsed: {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn kills_command_when_stop_flag_is_set() {
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let flag_setter = Arc::clone(&stop_flag);
+        let handle = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(80));
+            flag_setter.store(true, Ordering::SeqCst);
+        });
+
+        let mut cmd = create_hidden_command(std::ffi::OsStr::new("sleep"));
+        cmd.arg("5");
+        let started = Instant::now();
+        let err =
+            run_command_with_timeout(&mut cmd, Duration::from_secs(5), Some(&stop_flag)).unwrap_err();
+        let _ = handle.join();
+        assert!(err.contains("cancelled"));
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "command should have been cancelled promptly, elapsed: {:?}",
+            started.elapsed()
+        );
     }
 
     #[test]

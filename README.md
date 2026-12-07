@@ -30,7 +30,7 @@ Typst で作成した発表用 PDF スライド（Touying や Polylux など）�
 - 発表者側にのみ Markdown 形式の発表者ノートを整形表示します。
 - インライン編集（`E` キー）、文字サイズ調整（`A-` / `A+`）、スライドごとの目標時間（`目標 <秒>`）設定、および原稿文字数からの目標時間自動見積もり（日本語・英語の速度プリセット対応）を備え、ブラウザ内に自動保存します。
 - 外部ノートファイル（`.md` / `.markdown` / `.json` / `.pdfpc` v2）の取り込みと、エクスポートメニューからの書き出し（Markdown `.md` / JSON / `.pdfpc`）、ローカル `.md` への直接上書き保存に対応します。Markdown 書き出し時は先頭 YAML メタデータ（YAML frontmatter: `duration` / `lastMinutes`（分単位）、`noteFontSize`、`qrUrl`、`qrLabel`）を保持します。
-- PDF 埋め込みノート・単一 `.typ` 対応: 同梱の [`typst/presenter-notes.typ`](./typst/presenter-notes.typ)（`#speaker-note` / `#presenter-config`）による `#pdf.attach` 埋め込みや PDF 注釈（`Text` / `FreeText`）を抽出します。デスクトップ版（`typst` CLI 導入時）では `typst query` による Polylux / Touying の `<pdfpc>` ラベル抽出にも対応します。
+- PDF 埋め込みノート・単一 `.typ` 対応: 同梱の [`typst/package/lib.typ`](./typst/package/lib.typ)（リポジトリ内互換 shim: [`typst/presenter-notes.typ`](./typst/presenter-notes.typ)）が提供する `#show: enable-presenter-notes` / `#presenter-config` / `#speaker-note` による `#pdf.attach` 埋め込みや PDF 注釈（`Text` / `FreeText`）を抽出します（自分のスライドフォルダへ単体コピーして使う場合は `typst/package/lib.typ` を利用してください）。デスクトップ版（`typst` CLI 導入時）では `typst query` による Polylux / Touying の `<pdfpc>` ラベル抽出にも対応します。
 - Marp / Slidev 原稿 `.md` のノート抽出: 書き出した PDF と組み合わせて `.md` 原稿を読み込むと、設定行（`paginate:`, `theme:`, `layout:`, `<!--fit-->` 等）を除外し、HTML コメントおよび `<!-- note: ... -->`・`<!-- target: 秒 -->` をノートとして抽出します。元原稿の本文破壊を防ぐため、直接上書き保存はブロックされます。
 
 ### 3. 計器盤型タイマー・学会チャイム・リハーサル時間分析（`R` キー）
@@ -142,7 +142,7 @@ npm run tauri:build
 ## Code signing policy
 
 - **Current status**: Desktop installers published on GitHub Releases are currently unsigned; we are preparing an application to the [SignPath Foundation](https://signpath.org/) free open-source code signing program for Windows installers. See [`docs/SIGNPATH_APPLICATION.md`](./docs/SIGNPATH_APPLICATION.md) for the checklist and planned signing workflow.
-- **Privacy & local-first policy**: This program will not transfer any information to other networked systems unless specifically requested by the user (for example, opening an external link inside a PDF or manually checking GitHub Releases). No telemetry or analytics are collected.
+- **Privacy & local-first policy**: Slides, speaker notes, timer state, and annotations are processed strictly locally; no telemetry, usage analytics, personal data, or presentation content is ever transmitted to external servers. On startup (and when manually triggered by the user), the desktop app only fetches `latest.json` from GitHub Releases to check for available updates; downloading, installing, and restarting for an update only occur after explicit user approval. The Web/PWA build and offline environments perform no update network requests, and no other network connections are made unless explicitly requested by the user (for example, opening an external link inside a PDF).
 - **Security & team roles**: All official release binaries are built cleanly from public source via GitHub Actions (`.github/workflows/release-desktop.yml`) and maintained by `@tokotoko9981`. Vulnerability reporting guidelines are documented in [`SECURITY.md`](./SECURITY.md) and community standards in [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
 
 ---

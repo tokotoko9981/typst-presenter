@@ -20,17 +20,22 @@ function setTauriMock(enabled: boolean) {
   }
 }
 
-function createFakeUpdate(version = '0.7.0'): AppUpdateHandle {
+function createFakeUpdate(version = '0.7.0', callOrder?: string[]): AppUpdateHandle {
   return {
     currentVersion: '0.6.3',
     version,
     body: 'Release notes',
-    downloadAndInstall: vi.fn(async (onProgress) => {
+    download: vi.fn(async (onProgress) => {
+      callOrder?.push('download');
       onProgress?.({ event: 'Started', contentLength: 200 });
       onProgress?.({ event: 'Progress', chunkLength: 100 });
       onProgress?.({ event: 'Progress', chunkLength: 100 });
       onProgress?.({ event: 'Finished' });
     }),
+    install: vi.fn(async () => {
+      callOrder?.push('install');
+    }),
+    close: vi.fn(async () => {}),
   };
 }
 
@@ -169,10 +174,10 @@ describe('useAppUpdater', () => {
     expect(result.current.errorMessage).toBe('network timeout');
   });
 
-  it('blocks installAndRestart while presenting, and runs onBeforeRelaunch before relaunch when safe', async () => {
-    const update = createFakeUpdate('0.7.0');
-    const checkImpl = vi.fn().mockResolvedValue(update);
+  it('blocks installAndRestart while presenting, and runs download -> onBeforeRelaunch -> install -> relaunch when safe', async () => {
     const callOrder: string[] = [];
+    const update = createFakeUpdate('0.7.0', callOrder);
+    const checkImpl = vi.fn().mockResolvedValue(update);
     const onBeforeRelaunch = vi.fn(async () => {
       callOrder.push('before-relaunch');
     });
@@ -206,7 +211,8 @@ describe('useAppUpdater', () => {
     });
     expect(installed).toBe(false);
     expect(result.current.blockedReasons).toEqual(['audience-connected']);
-    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+    expect(update.download).not.toHaveBeenCalled();
+    expect(update.install).not.toHaveBeenCalled();
     expect(relaunchImpl).not.toHaveBeenCalled();
 
     // Safe once audience window disconnects
@@ -217,10 +223,150 @@ describe('useAppUpdater', () => {
     expect(installed).toBe(true);
     expect(result.current.progressPercent).toBe(100);
     expect(result.current.status).toBe('installing');
-    expect(callOrder).toEqual(['before-relaunch', 'relaunch']);
+    expect(callOrder).toEqual(['download', 'before-relaunch', 'install', 'relaunch']);
   });
 
-  it('persists dismissed update version in sessionStorage', async () => {
+  it('aborts install before onBeforeRelaunch/install/relaunch if presentation starts during download (TOCTOU) and skips re-download on retry', async () => {
+    let resolveDownload!: () => void;
+    const callOrder: string[] = [];
+    const update: AppUpdateHandle = {
+      currentVersion: '0.6.3',
+      version: '0.7.0',
+      download: vi.fn(
+        (onProgress) =>
+          new Promise<void>((resolve) => {
+            callOrder.push('download');
+            onProgress?.({ event: 'Started', contentLength: 100 });
+            resolveDownload = () => {
+              onProgress?.({ event: 'Progress', chunkLength: 100 });
+              onProgress?.({ event: 'Finished' });
+              resolve();
+            };
+          }),
+      ),
+      install: vi.fn(async () => {
+        callOrder.push('install');
+      }),
+      close: vi.fn(async () => {}),
+    };
+    const checkImpl = vi.fn().mockResolvedValue(update);
+    const onBeforeRelaunch = vi.fn(async () => {
+      callOrder.push('before-relaunch');
+    });
+    const relaunchImpl = vi.fn(async () => {
+      callOrder.push('relaunch');
+    });
+
+    const { result, rerender } = renderHook(
+      (props: { timerRunning: boolean }) =>
+        useAppUpdater({
+          timerRunning: props.timerRunning,
+          audienceConnected: false,
+          isFullscreen: false,
+          startupDelayMs: 10_000,
+          onBeforeRelaunch,
+          checkImpl,
+          relaunchImpl,
+        }),
+      { initialProps: { timerRunning: false } },
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    let firstAttempt!: Promise<boolean>;
+    act(() => {
+      firstAttempt = result.current.installAndRestart();
+    });
+    expect(result.current.status).toBe('downloading');
+
+    // Presenter starts timer while download is still in flight
+    rerender({ timerRunning: true });
+
+    let firstOk = true;
+    await act(async () => {
+      resolveDownload();
+      firstOk = await firstAttempt;
+    });
+
+    expect(firstOk).toBe(false);
+    expect(result.current.status).toBe('available');
+    expect(result.current.blockedReasons).toEqual(['timer-running']);
+    expect(onBeforeRelaunch).not.toHaveBeenCalled();
+    expect(update.install).not.toHaveBeenCalled();
+    expect(relaunchImpl).not.toHaveBeenCalled();
+
+    // Once timer stops, retrying installAndRestart skips download and runs install/relaunch
+    rerender({ timerRunning: false });
+    let secondOk = false;
+    await act(async () => {
+      secondOk = await result.current.installAndRestart();
+    });
+
+    expect(secondOk).toBe(true);
+    expect(update.download).toHaveBeenCalledTimes(1);
+    expect(callOrder).toEqual(['download', 'before-relaunch', 'install', 'relaunch']);
+  });
+
+  it('invokes onRelaunchFailed rollback when install() or relaunch() throws after onBeforeRelaunch', async () => {
+    const installFailUpdate = createFakeUpdate('0.7.0');
+    installFailUpdate.install = vi.fn().mockRejectedValue(new Error('installer failed'));
+    const relaunchFailUpdate = createFakeUpdate('0.7.1');
+
+    const checkImpl = vi
+      .fn()
+      .mockResolvedValueOnce(installFailUpdate)
+      .mockResolvedValueOnce(relaunchFailUpdate);
+    const onBeforeRelaunch = vi.fn(async () => {});
+    const onRelaunchFailed = vi.fn(async () => {});
+    const relaunchImpl = vi.fn().mockRejectedValue(new Error('relaunch failed'));
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        onBeforeRelaunch,
+        onRelaunchFailed,
+        checkImpl,
+        relaunchImpl,
+      }),
+    );
+
+    // Case 1: install() fails
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.installAndRestart();
+    });
+    expect(ok).toBe(false);
+    expect(onBeforeRelaunch).toHaveBeenCalledTimes(1);
+    expect(onRelaunchFailed).toHaveBeenCalledTimes(1);
+    expect(relaunchImpl).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('error');
+    expect(result.current.errorMessage).toBe('installer failed');
+
+    // Case 2: relaunch() fails
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+    await act(async () => {
+      ok = await result.current.installAndRestart();
+    });
+    expect(ok).toBe(false);
+    expect(onBeforeRelaunch).toHaveBeenCalledTimes(2);
+    expect(relaunchFailUpdate.install).toHaveBeenCalledTimes(1);
+    expect(relaunchImpl).toHaveBeenCalledTimes(1);
+    expect(onRelaunchFailed).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe('error');
+    expect(result.current.errorMessage).toBe('relaunch failed');
+  });
+
+  it('persists dismissed update version in sessionStorage only when status is available', async () => {
     const checkImpl = vi.fn().mockResolvedValue(createFakeUpdate('0.7.0'));
     const { result, unmount } = renderHook(() =>
       useAppUpdater({
@@ -261,19 +407,171 @@ describe('useAppUpdater', () => {
     expect(second.result.current.dismissed).toBe(true);
   });
 
+  it('does not record dismissed version in sessionStorage when dismissing an error banner', async () => {
+    const failingUpdate = createFakeUpdate('0.7.0');
+    failingUpdate.download = vi.fn().mockRejectedValue(new Error('download timeout'));
+    const checkImpl = vi.fn().mockResolvedValue(failingUpdate);
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        checkImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+    await act(async () => {
+      await result.current.installAndRestart();
+    });
+    expect(result.current.status).toBe('error');
+
+    act(() => {
+      result.current.dismissBanner();
+    });
+    expect(result.current.dismissed).toBe(true);
+    expect(sessionStorage.getItem(DISMISSED_UPDATE_VERSION_KEY)).toBeNull();
+  });
+
+  it('prevents concurrent checkForUpdates calls and discards stale startup check results', async () => {
+    let resolveStartup!: (u: AppUpdateHandle | null) => void;
+    let resolveManual!: (u: AppUpdateHandle | null) => void;
+    const staleStartupUpdate = createFakeUpdate('0.7.0-rc1');
+    const manualUpdate = createFakeUpdate('0.7.0');
+
+    const checkImpl = vi
+      .fn<() => Promise<AppUpdateHandle | null>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<AppUpdateHandle | null>((resolve) => {
+            resolveStartup = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<AppUpdateHandle | null>((resolve) => {
+            resolveManual = resolve;
+          }),
+      );
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 50,
+        checkImpl,
+      }),
+    );
+
+    // Trigger silent startup check (in-flight)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(checkImpl).toHaveBeenCalledTimes(1);
+
+    // Manual check starts while startup check is still in-flight; concurrent second manual check is suppressed
+    let firstManual!: Promise<AppUpdateHandle | null>;
+    let secondManualResult: AppUpdateHandle | null = manualUpdate;
+    await act(async () => {
+      firstManual = result.current.checkForUpdates();
+      secondManualResult = await result.current.checkForUpdates();
+    });
+    expect(secondManualResult).toBeNull();
+    expect(checkImpl).toHaveBeenCalledTimes(2);
+
+    // Resolve manual check first
+    await act(async () => {
+      resolveManual(manualUpdate);
+      await firstManual;
+    });
+    expect(result.current.status).toBe('available');
+    expect(result.current.availableUpdate?.version).toBe('0.7.0');
+
+    // Stale startup check resolves later: must be discarded and closed without overwriting state
+    await act(async () => {
+      resolveStartup(staleStartupUpdate);
+      await Promise.resolve();
+    });
+    expect(staleStartupUpdate.close).toHaveBeenCalledTimes(1);
+    expect(result.current.availableUpdate?.version).toBe('0.7.0');
+  });
+
+  it('defers update.close() until finally when unmounted during download', async () => {
+    let resolveDownload!: () => void;
+    const closeMock = vi.fn(async () => {});
+    const update: AppUpdateHandle = {
+      currentVersion: '0.6.3',
+      version: '0.7.0',
+      download: vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveDownload = resolve;
+          }),
+      ),
+      install: vi.fn(async () => {}),
+      close: closeMock,
+    };
+    const checkImpl = vi.fn().mockResolvedValue(update);
+    const onBeforeRelaunch = vi.fn(async () => {});
+    const relaunchImpl = vi.fn(async () => {});
+
+    const { result, unmount } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        onBeforeRelaunch,
+        checkImpl,
+        relaunchImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    let installPromise!: Promise<boolean>;
+    act(() => {
+      installPromise = result.current.installAndRestart();
+    });
+
+    // Unmount while download is in-flight: close() must not be called immediately
+    unmount();
+    expect(closeMock).not.toHaveBeenCalled();
+
+    // Once download settles, finally closes the handle and skips install/relaunch
+    await act(async () => {
+      resolveDownload();
+      const ok = await installPromise;
+      expect(ok).toBe(false);
+    });
+    expect(closeMock).toHaveBeenCalledTimes(1);
+    expect(onBeforeRelaunch).not.toHaveBeenCalled();
+    expect(update.install).not.toHaveBeenCalled();
+    expect(relaunchImpl).not.toHaveBeenCalled();
+  });
+
   it('prevents concurrent installAndRestart calls and surfaces download errors cleanly', async () => {
     let rejectDownload!: (err: Error) => void;
     const update: AppUpdateHandle = {
       currentVersion: '0.6.3',
       version: '0.7.0',
-      downloadAndInstall: vi.fn(
+      download: vi.fn(
         () =>
           new Promise<void>((_resolve, reject) => {
             rejectDownload = reject;
           }),
       ),
+      install: vi.fn(async () => {}),
     };
     const checkImpl = vi.fn().mockResolvedValue(update);
+    const onRelaunchFailed = vi.fn();
     const relaunchImpl = vi.fn();
 
     const { result } = renderHook(() =>
@@ -282,6 +580,7 @@ describe('useAppUpdater', () => {
         audienceConnected: false,
         isFullscreen: false,
         startupDelayMs: 10_000,
+        onRelaunchFailed,
         checkImpl,
         relaunchImpl,
       }),
@@ -298,7 +597,7 @@ describe('useAppUpdater', () => {
       secondResult = await result.current.installAndRestart();
     });
     expect(secondResult).toBe(false);
-    expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(update.download).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       rejectDownload(new Error('signature mismatch'));
@@ -307,6 +606,7 @@ describe('useAppUpdater', () => {
     });
     expect(result.current.status).toBe('error');
     expect(result.current.errorMessage).toBe('signature mismatch');
+    expect(onRelaunchFailed).not.toHaveBeenCalled();
     expect(relaunchImpl).not.toHaveBeenCalled();
   });
 });

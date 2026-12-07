@@ -15,7 +15,7 @@
 | セキュリティ報告窓口 | 充足 | [`SECURITY.md`](../SECURITY.md) |
 | 行動規範（Code of Conduct） | 充足 | [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) |
 | コード署名ポリシーの明示 | 充足 | [`README.md`](../README.md#code-signing-policy)（`## Code signing policy`） |
-| プライバシー・テレメトリ方針 | 充足 | ローカル完結動作・外部送信なし（`README.md` / `SECURITY.md` に明記） |
+| プライバシー・テレメトリ方針 | 充足 | テレメトリ・利用統計・個人データ・プレゼン内容の外部送信なし。デスクトップ版は起動時・手動確認時に GitHub Releases の `latest.json` のみ参照し、更新適用は明示承認後のみ実行（Web/PWA 版・オフライン環境では更新通信なし、`README.md` / `SECURITY.md` に明記） |
 | GitHub Actions からのビルド再現性 | 充足 | `npm ci` + `Cargo.lock` 固定、`windows-latest` 上でクリーンビルド |
 
 ---
@@ -44,7 +44,7 @@ SignPath Foundation 申請フォーム（<https://signpath.org/about/>）へ入�
 - **Code Signing Policy URL**:
   > `https://github.com/tokotoko9981/typst-presenter#code-signing-policy`
 - **Privacy / Telemetry Statement**:
-  > Typst Presenter runs 100% locally and collects zero telemetry, analytics, or user presentation data. It will not transfer any information to other networked systems unless specifically requested by the user (e.g., opening external links in a PDF or checking GitHub Releases for updates).
+  > Typst Presenter processes all slides, speaker notes, and annotations locally and never transmits telemetry, usage analytics, personal data, or presentation content to external servers. On startup (and on manual check), the desktop app only fetches `latest.json` from GitHub Releases to check for the latest version; downloading, installing, and restarting update binaries only run after explicit user approval. The Web/PWA build and offline environments perform no update network requests, and no other network connections are made unless explicitly requested by the user (e.g., opening an external link inside a PDF).
 
 ---
 

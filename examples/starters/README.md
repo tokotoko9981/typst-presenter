@@ -16,4 +16,6 @@ typst compile --root . examples/starters/polylux-starter.typ polylux-starter.pdf
 typst compile --root . examples/starters/touying-starter.typ touying-starter.pdf
 ```
 
-Tauri デスクトップ版で直接開く場合は、Typst ライブコンパイルドロワーの `--root` にリポジトリルート（または `presenter-notes.typ` を含む共通親ディレクトリ）を指定してください。
+Tauri デスクトップ版でリポジトリ内のスターターを直接開く場合は、Typst ライブコンパイルドロワーの `--root` にリポジトリルート（`typst/presenter-notes.typ` とその参照先 `typst/package/lib.typ` を含む親ディレクトリ）を指定してください。
+
+スターターを自分のスライドフォルダへ単体コピーして使う場合は、リポジトリ内互換 shim である `typst/presenter-notes.typ`（内部で `#import "package/lib.typ"` を参照）ではなく、本体ファイルの **`typst/package/lib.typ`** を同じフォルダへコピーし、`#import "lib.typ": ...` のように読み込んでください。

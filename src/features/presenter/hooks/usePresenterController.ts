@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import type { SyncBridge } from '../../../core/sync/SyncBridge.ts';
 import type { PointerTool, SyncMessage } from '../../../core/sync/types.ts';
-import { setCloseGuard } from '../../../core/platform/DesktopBridge.ts';
+import {
+  isAnyWindowFullscreen,
+  listenWindowFullscreenChanged,
+  setCloseGuard,
+} from '../../../core/platform/DesktopBridge.ts';
 import { useTheme } from '../../../core/theme/ThemeContext.tsx';
 import { useAppUpdater } from './useAppUpdater.ts';
 import { useAudienceSync, type AudienceRemoteCommand } from './useAudienceSync.ts';
@@ -247,14 +251,16 @@ export function usePresenterController() {
 
   tauriModeRef.current = desktop.tauriMode;
 
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(
+  const [domFullscreen, setDomFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
+  const [nativeFullscreen, setNativeFullscreen] = useState<boolean>(false);
+  const isFullscreen = domFullscreen || nativeFullscreen;
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const handleFullscreenChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      setDomFullscreen(Boolean(document.fullscreenElement));
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => {
@@ -262,7 +268,50 @@ export function usePresenterController() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!desktop.tauriMode) return;
+    let active = true;
+    let unlisten: (() => void) | null = null;
+
+    const refreshNativeFullscreen = () => {
+      void isAnyWindowFullscreen().then((fs) => {
+        if (active) {
+          setNativeFullscreen(fs);
+        }
+      });
+    };
+
+    refreshNativeFullscreen();
+
+    void listenWindowFullscreenChanged((fs) => {
+      if (active) {
+        setNativeFullscreen(fs);
+      }
+    }).then((fn) => {
+      if (active) {
+        unlisten = fn;
+      } else {
+        fn();
+      }
+    });
+
+    window.addEventListener('resize', refreshNativeFullscreen);
+    window.addEventListener('focus', refreshNativeFullscreen);
+
+    return () => {
+      active = false;
+      unlisten?.();
+      window.removeEventListener('resize', refreshNativeFullscreen);
+      window.removeEventListener('focus', refreshNativeFullscreen);
+    };
+  }, [desktop.tauriMode]);
+
+  const guardEnabledRef = useRef<boolean>(desktop.guardEnabled);
+  guardEnabledRef.current = desktop.guardEnabled;
+  const preRelaunchGuardRef = useRef<boolean>(false);
+
   const handleBeforeUpdaterRelaunch = useCallback(async () => {
+    preRelaunchGuardRef.current = guardEnabledRef.current;
     desktop.setGuardEnabled(false);
     await Promise.allSettled([
       setCloseGuard(false),
@@ -270,11 +319,18 @@ export function usePresenterController() {
     ]);
   }, [desktop.setGuardEnabled, deck.typstLive.stopWatch]);
 
+  const handleUpdaterRelaunchFailed = useCallback(async () => {
+    const prev = preRelaunchGuardRef.current;
+    desktop.setGuardEnabled(prev);
+    await setCloseGuard(prev);
+  }, [desktop.setGuardEnabled]);
+
   const updater = useAppUpdater({
     timerRunning: timer.timerRunning,
     audienceConnected: sync.audienceConnected,
     isFullscreen,
     onBeforeRelaunch: handleBeforeUpdaterRelaunch,
+    onRelaunchFailed: handleUpdaterRelaunchFailed,
   });
 
   deckBridgeRef.current = {

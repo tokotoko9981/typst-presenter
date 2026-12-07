@@ -41,7 +41,8 @@ note: Speaker note for this slide.
 -->
 <!-- target: 45 -->`;
 
-const SNIPPET_TYPST = `#import "presenter-notes.typ": *
+const SNIPPET_TYPST = `// Copy typst/package/lib.typ into your slide folder
+#import "lib.typ": *
 #show: enable-presenter-notes
 #presenter-config(
   duration: 10, last-minutes: 2,
@@ -303,13 +304,13 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
       points: isJa
         ? [
             <>
-              同梱ヘルパー <Code>typst/presenter-notes.typ</Code> の <Code>#show: enable-presenter-notes</Code>・<Code>#presenter-config(...)</Code>・<Code>#speaker-note(target:)[...]</Code> を使うと <Code>pdf.attach</Code> 経由で PDF に埋め込まれます
+              同梱ヘルパー <Code>typst/package/lib.typ</Code>（自分のスライドフォルダへ単体コピーして利用。<Code>typst/presenter-notes.typ</Code> はリポジトリ内互換 shim）の <Code>#show: enable-presenter-notes</Code>・<Code>#presenter-config(...)</Code>・<Code>#speaker-note(target:)[...]</Code> を使うと <Code>pdf.attach</Code> 経由で PDF に埋め込まれます
             </>,
             <>デスクトップ版（<Code>typst</Code> CLI 導入時）では <Code>typst query</Code> による Polylux / Touying の <Code>&lt;pdfpc&gt;</Code> ラベル抽出にも対応します。PDF 注釈（Text / FreeText）は Web・デスクトップ両対応です</>,
           ]
         : [
             <>
-              Bundled helper <Code>typst/presenter-notes.typ</Code> embeds <Code>#presenter-config(...)</Code> and <Code>#speaker-note(target:)[...]</Code> into the PDF via <Code>pdf.attach</Code>
+              Bundled helper <Code>typst/package/lib.typ</Code> (copy standalone into your slide folder; <Code>typst/presenter-notes.typ</Code> is an in-repo compatibility shim) embeds <Code>#show: enable-presenter-notes</Code>, <Code>#presenter-config(...)</Code>, and <Code>#speaker-note(target:)[...]</Code> into the PDF via <Code>pdf.attach</Code>
             </>,
             <>Desktop (<Code>typst</Code> CLI required) also extracts Polylux / Touying <Code>&lt;pdfpc&gt;</Code> labels via <Code>typst query</Code>; Text/FreeText PDF annotations work on both Web and Desktop</>,
           ],

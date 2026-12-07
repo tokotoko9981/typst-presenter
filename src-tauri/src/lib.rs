@@ -41,7 +41,8 @@ pub fn run() {
         .manage(TypstWatchState::default())
         .manage(LaunchFileState::from_env_args())
         .on_window_event(|window, event| {
-            if window.label() == "main" {
+            let label = window.label();
+            if label == "main" {
                 match event {
                     tauri::WindowEvent::CloseRequested { api, .. } => {
                         let guard_enabled = window
@@ -66,6 +67,14 @@ pub fn run() {
                     _ => {}
                 }
             }
+            if (label == "main" || label == "audience")
+                && matches!(
+                    event,
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Destroyed
+                )
+            {
+                commands::window::emit_window_fullscreen_changed(window.app_handle());
+            }
         })
         .invoke_handler(tauri::generate_handler![
             commands::window::list_monitors,
@@ -73,6 +82,7 @@ pub fn run() {
             commands::window::close_audience_window,
             commands::window::set_audience_fullscreen,
             commands::window::is_audience_fullscreen,
+            commands::window::is_any_window_fullscreen,
             commands::window::get_platform_info,
             commands::window::set_close_guard,
             commands::window::force_close_app,

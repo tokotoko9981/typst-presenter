@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::window::Monitor;
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, State, WebviewUrl,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Position, Size, State, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder,
 };
 
@@ -29,6 +29,25 @@ pub struct PlatformInfo {
     pub os: String,
     pub arch: String,
     pub version: String,
+}
+
+pub fn compute_any_window_fullscreen(app: &AppHandle) -> bool {
+    let main_fullscreen = app
+        .get_webview_window("main")
+        .and_then(|w| w.is_fullscreen().ok())
+        .unwrap_or(false);
+    let audience_fullscreen = app
+        .get_webview_window("audience")
+        .and_then(|w| w.is_fullscreen().ok())
+        .unwrap_or(false);
+    main_fullscreen || audience_fullscreen
+}
+
+pub fn emit_window_fullscreen_changed(app: &AppHandle) {
+    let _ = app.emit(
+        "window-fullscreen-changed",
+        compute_any_window_fullscreen(app),
+    );
 }
 
 fn monitors_match(a: &Monitor, b: &Monitor) -> bool {
@@ -99,6 +118,7 @@ fn apply_monitor_and_fullscreen(
     let _ = window.unminimize();
     let _ = window.show();
     window.set_focus().map_err(|e| e.to_string())?;
+    emit_window_fullscreen_changed(window.app_handle());
 
     Ok(())
 }
@@ -169,6 +189,7 @@ pub async fn close_audience_window(app: AppHandle) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("audience") {
         window.close().map_err(|e| e.to_string())?;
     }
+    emit_window_fullscreen_changed(&app);
     Ok(())
 }
 
@@ -178,6 +199,7 @@ pub async fn set_audience_fullscreen(app: AppHandle, fullscreen: bool) -> Result
         .get_webview_window("audience")
         .ok_or_else(|| "Audience window is not open".to_string())?;
     window.set_fullscreen(fullscreen).map_err(|e| e.to_string())?;
+    emit_window_fullscreen_changed(&app);
     Ok(())
 }
 
@@ -187,6 +209,11 @@ pub async fn is_audience_fullscreen(app: AppHandle) -> Result<bool, String> {
         .get_webview_window("audience")
         .and_then(|w| w.is_fullscreen().ok())
         .unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn is_any_window_fullscreen(app: AppHandle) -> Result<bool, String> {
+    Ok(compute_any_window_fullscreen(&app))
 }
 
 #[tauri::command]

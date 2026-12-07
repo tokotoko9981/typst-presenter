@@ -128,6 +128,7 @@ npm run tauri:build
 
 ## 主な変更履歴
 
+- **v0.7.0（Phase 6B Typst 連携拡充 ＆ 手動承認式自動更新）**: カスタム `typst` バイナリパス指定・OS 別インストールコマンドコピー、Plain / Polylux / Touying の単一ファイルスターター雛形 3 種、`@preview/presenter-notes` パッケージ構造整備（後方互換 shim 付き）、SignPath OSS 署名申請準備、および Tauri v2 `tauri-plugin-updater` による発表中保護付き手動承認式自動更新（非侵襲更新バナー・手動確認 UI・minisign 署名配信）を追加。
 - **v0.6.3（操作性・ファイル保護パッチ）**: 日本語 IME 変換中の `Escape`/`Enter` 誤動作防止、`Escape` 段階解除とモーダル表示中の背後ショートカット貫通防止、右下通知バナーとノート下部ボタンの重なり解消、別デッキ切替時のノート誤上書き防止、設定のみサイドカー／同時ドロップ時のノート保護、および Desktop 版 `.typ` 監視フィルタ・Freeze 中ズーム維持の改善。
 - **v0.6.2（Phase 6A 品質・保守性強化）**: マスターバーのテーマ／言語切替昇格とタリー色統一、GitHub Actions フル CI 化（Frontend / Rust / Playwright E2E・Node 24 対応）、未使用翻訳キー整理・遅延読込・Vite チャンク分割、および `PresenterConsole.tsx` のコンポーネント／フック分割（5,055 行 → 422 行・`PresenterCommandDispatcher` 導入）。
 - **v0.6.0〜v0.6.1（UI 全面刷新・[DESIGN.md](./DESIGN.md)）**: 放送スイッチャー／ステージ計器盤型の 1px タイリング構成（40px 単段マスターバー、Standby 画面、非侵襲トースト、PGM タリー帯、36px ステージ制御ドック、計器盤タイマー、モノクロ HUD 型 UI 操作ガイド、技術リファレンス型ヘルプ）へ刷新。

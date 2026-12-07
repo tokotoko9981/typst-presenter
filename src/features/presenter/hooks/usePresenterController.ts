@@ -1,8 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import type { SyncBridge } from '../../../core/sync/SyncBridge.ts';
 import type { PointerTool, SyncMessage } from '../../../core/sync/types.ts';
+import { setCloseGuard } from '../../../core/platform/DesktopBridge.ts';
 import { useTheme } from '../../../core/theme/ThemeContext.tsx';
+import { useAppUpdater } from './useAppUpdater.ts';
 import { useAudienceSync, type AudienceRemoteCommand } from './useAudienceSync.ts';
 import { useDeckLoader, type DeckLoaderBridge } from './useDeckLoader.ts';
 import { useDesktopPlatform } from './useDesktopPlatform.ts';
@@ -245,6 +247,36 @@ export function usePresenterController() {
 
   tauriModeRef.current = desktop.tauriMode;
 
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(
+    () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
+
+  const handleBeforeUpdaterRelaunch = useCallback(async () => {
+    desktop.setGuardEnabled(false);
+    await Promise.allSettled([
+      setCloseGuard(false),
+      deck.typstLive.stopWatch(),
+    ]);
+  }, [desktop.setGuardEnabled, deck.typstLive.stopWatch]);
+
+  const updater = useAppUpdater({
+    timerRunning: timer.timerRunning,
+    audienceConnected: sync.audienceConnected,
+    isFullscreen,
+    onBeforeRelaunch: handleBeforeUpdaterRelaunch,
+  });
+
   deckBridgeRef.current = {
     t,
     frozen: stage.frozen,
@@ -406,6 +438,7 @@ export function usePresenterController() {
     timer,
     sync,
     desktop,
+    updater,
     dispatchCommand,
     handleOpenStatsModal,
     handleToggleLaserColorMenu,

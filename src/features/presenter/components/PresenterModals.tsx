@@ -11,6 +11,7 @@ import {
 } from '../../../core/timer/RehearsalTracker.ts';
 import type { HelpModalTab } from '../HelpModal.tsx';
 import type { PresenterModalKind } from '../hooks/usePresenterShortcuts.ts';
+import type { AppUpdaterController } from '../hooks/useAppUpdater.ts';
 import type { useTypstLiveCompile } from '../hooks/useTypstLiveCompile.ts';
 
 const HelpModal = lazy(() =>
@@ -42,6 +43,8 @@ export interface PresenterModalsProps {
   slideRegion: CropRegion;
   qrOverlay: QrOverlayState;
   rehearsalReport: RehearsalReport | null;
+  tauriMode?: boolean;
+  updater?: AppUpdaterController;
   typstLive: ReturnType<typeof useTypstLiveCompile>;
   closeGuardModalOpen: boolean;
   onCloseModal: () => void;
@@ -68,6 +71,8 @@ export function PresenterModals({
   slideRegion,
   qrOverlay,
   rehearsalReport,
+  tauriMode = false,
+  updater,
   typstLive,
   closeGuardModalOpen,
   onCloseModal,
@@ -221,7 +226,12 @@ export function PresenterModals({
         )}
 
         {activeModal === 'help' && (
-          <HelpModal initialTab={helpInitialTab} onClose={onCloseModal} />
+          <HelpModal
+            initialTab={helpInitialTab}
+            tauriMode={tauriMode}
+            updater={updater}
+            onClose={onCloseModal}
+          />
         )}
 
         {activeModal === 'ui-guide' && <UiGuideOverlay onClose={onCloseModal} />}

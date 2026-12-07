@@ -341,6 +341,21 @@ export interface TranslationDict {
   helpShortcutsCatTools: string;
   helpCopySnippet: string;
   helpCopiedSnippet: string;
+  updaterSectionLabel: string;
+  updaterCheckBtn: string;
+  updaterChecking: string;
+  updaterUpToDate: string;
+  updaterAvailableTitle: string;
+  updaterInstallRestartBtn: string;
+  updaterDownloading: string;
+  updaterInstalling: string;
+  updaterLaterBtn: string;
+  updaterRetryBtn: string;
+  updaterErrorPrefix: string;
+  updaterBlockedPrefix: string;
+  updaterBlockTimerRunning: string;
+  updaterBlockAudienceConnected: string;
+  updaterBlockFullscreen: string;
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
@@ -669,6 +684,21 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpShortcutsCatTools: 'Notes & Tools',
     helpCopySnippet: 'Copy',
     helpCopiedSnippet: 'Copied',
+    updaterSectionLabel: 'App updates',
+    updaterCheckBtn: 'Check for updates',
+    updaterChecking: 'Checking for updates...',
+    updaterUpToDate: 'Up to date',
+    updaterAvailableTitle: 'Update available',
+    updaterInstallRestartBtn: 'Download & Restart',
+    updaterDownloading: 'Downloading update...',
+    updaterInstalling: 'Installing & restarting...',
+    updaterLaterBtn: 'Later',
+    updaterRetryBtn: 'Retry',
+    updaterErrorPrefix: 'Update failed:',
+    updaterBlockedPrefix: 'Restart paused while presenting:',
+    updaterBlockTimerRunning: 'Timer running',
+    updaterBlockAudienceConnected: 'Audience display connected',
+    updaterBlockFullscreen: 'Fullscreen active',
   },
 
   ja: {
@@ -996,5 +1026,20 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     helpShortcutsCatTools: 'ノート・ツール',
     helpCopySnippet: 'コピー',
     helpCopiedSnippet: 'コピー済',
+    updaterSectionLabel: 'アプリのアップデート',
+    updaterCheckBtn: 'アップデートを確認',
+    updaterChecking: 'アップデートを確認中...',
+    updaterUpToDate: '最新バージョンです',
+    updaterAvailableTitle: '新しいバージョンがあります',
+    updaterInstallRestartBtn: 'ダウンロードして再起動',
+    updaterDownloading: 'アップデートをダウンロード中...',
+    updaterInstalling: 'インストールして再起動中...',
+    updaterLaterBtn: '後で',
+    updaterRetryBtn: '再試行',
+    updaterErrorPrefix: 'アップデートエラー:',
+    updaterBlockedPrefix: '発表中のため再起動を保留中:',
+    updaterBlockTimerRunning: 'タイマー計測中',
+    updaterBlockAudienceConnected: '聴衆画面が接続中',
+    updaterBlockFullscreen: 'フルスクリーン中',
   },
 };

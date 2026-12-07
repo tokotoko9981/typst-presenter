@@ -185,15 +185,13 @@ export function useAppUpdater({
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return null;
     } finally {
-      if (seq === checkSeqRef.current) {
-        checkingRef.current = false;
-      }
+      checkingRef.current = false;
     }
   }, [replaceAvailableUpdate]);
 
   const installAndRestart = useCallback(async () => {
     const update = availableUpdateRef.current;
-    if (!update || !isTauriRuntime() || installingRef.current) return false;
+    if (!update || !isTauriRuntime() || installingRef.current || checkingRef.current) return false;
 
     const initialSafety = evaluateUpdateSafety(safetyRef.current);
     if (!initialSafety.safe) {

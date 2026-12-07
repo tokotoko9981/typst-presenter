@@ -634,7 +634,12 @@ pub fn compile_typst_blocking(
         exit_code,
         pdfpc_query_json,
     };
-    let _ = app.emit("typst-compile-result", &evt);
+    if !stop_flag
+        .map(|flag| flag.load(Ordering::SeqCst))
+        .unwrap_or(false)
+    {
+        let _ = app.emit("typst-compile-result", &evt);
+    }
     evt
 }
 

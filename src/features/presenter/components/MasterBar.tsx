@@ -24,6 +24,7 @@ import type { CropMode, LoadedDeckMeta } from '../../../core/pdf/types.ts';
 import type { MonitorDescriptor } from '../../../core/platform/types.ts';
 import type { Theme } from '../../../core/theme/ThemeContext.tsx';
 import type { PresenterModalKind } from '../hooks/usePresenterShortcuts.ts';
+import type { AppUpdaterStatus } from '../hooks/useAppUpdater.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 
 const ICON_BTN_CLASS =
@@ -79,6 +80,9 @@ export interface MasterBarProps {
   onToggleGuard: () => void;
   onToggleUiGuide: () => void;
   onToggleHelp: () => void;
+  updaterStatus?: AppUpdaterStatus;
+  updaterAvailableVersion?: string | null;
+  onCheckForUpdates?: () => void;
   onToggleTheme: () => void;
   onToggleLocale: () => void;
 }
@@ -130,6 +134,9 @@ export function MasterBar({
   onToggleGuard,
   onToggleUiGuide,
   onToggleHelp,
+  updaterStatus = 'idle',
+  updaterAvailableVersion = null,
+  onCheckForUpdates,
   onToggleTheme,
   onToggleLocale,
 }: MasterBarProps) {
@@ -289,6 +296,58 @@ export function MasterBar({
                 >
                   <FileCode2 className="h-3.5 w-3.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                   <span>{t.typstDrawerTitle}</span>
+                </button>
+              )}
+
+              {tauriMode && onCheckForUpdates && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-check-updates-button"
+                  disabled={
+                    updaterStatus === 'checking' ||
+                    updaterStatus === 'downloading' ||
+                    updaterStatus === 'installing'
+                  }
+                  onClick={() => onCheckForUpdates()}
+                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)] ${
+                        updaterStatus === 'checking' ||
+                        updaterStatus === 'downloading' ||
+                        updaterStatus === 'installing'
+                          ? 'animate-spin'
+                          : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">
+                      {updaterStatus === 'checking'
+                        ? t.updaterChecking
+                        : updaterStatus === 'downloading'
+                          ? t.updaterDownloading
+                          : updaterStatus === 'installing'
+                            ? t.updaterInstalling
+                            : t.updaterCheckBtn}
+                    </span>
+                  </span>
+                  {updaterStatus === 'available' && updaterAvailableVersion && (
+                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-emerald-500">
+                      v{updaterAvailableVersion}
+                    </span>
+                  )}
+                  {updaterStatus === 'up-to-date' && (
+                    <span className="shrink-0 font-mono text-[10px] text-[var(--tp-text-muted)]">
+                      {t.updaterUpToDate}
+                    </span>
+                  )}
+                  {updaterStatus === 'error' && (
+                    <span className="shrink-0 font-mono text-[10px] font-semibold text-red-500">
+                      ERR
+                    </span>
+                  )}
                 </button>
               )}
             </div>

@@ -1,11 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Copy, Download, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
+import { formatUpdateBlockReasons } from './components/PresenterNotifications.tsx';
+import type { AppUpdaterController } from './hooks/useAppUpdater.ts';
 
 export type HelpModalTab = 'quickstart' | 'shortcuts' | 'formats';
 
 export interface HelpModalProps {
   initialTab?: HelpModalTab;
+  tauriMode?: boolean;
+  updater?: AppUpdaterController;
   onClose: () => void;
 }
 
@@ -73,7 +77,7 @@ function Code({ children }: { children: ReactNode }) {
   );
 }
 
-export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps) {
+export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater, onClose }: HelpModalProps) {
   const { locale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<HelpModalTab>(initialTab);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -509,6 +513,110 @@ export function HelpModal({ initialTab = 'shortcuts', onClose }: HelpModalProps)
             </div>
           )}
         </div>
+
+        {tauriMode && updater && (
+          <div
+            data-testid="help-updater-section"
+            className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-5 py-2.5 text-xs"
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex items-center gap-2">
+                {updater.status === 'error' ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-500" aria-hidden="true" />
+                ) : updater.status === 'up-to-date' ? (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+                ) : updater.status === 'available' ? (
+                  <Download className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
+                ) : (
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)] ${
+                      updater.status === 'checking' ||
+                      updater.status === 'downloading' ||
+                      updater.status === 'installing'
+                        ? 'animate-spin'
+                        : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="min-w-0 break-words text-[var(--tp-text-primary)]">
+                  {updater.status === 'checking' && t.updaterChecking}
+                  {updater.status === 'up-to-date' && t.updaterUpToDate}
+                  {updater.status === 'available' && updater.availableUpdate && (
+                    <>
+                      {t.updaterAvailableTitle}{' '}
+                      <span className="font-mono font-semibold tabular-nums">
+                        v{updater.availableUpdate.version}
+                      </span>
+                    </>
+                  )}
+                  {updater.status === 'downloading' && (
+                    <>
+                      {t.updaterDownloading}
+                      {updater.progressPercent !== null ? (
+                        <span className="ml-1.5 font-mono tabular-nums text-[var(--tp-text-muted)]">
+                          {updater.progressPercent}%
+                        </span>
+                      ) : null}
+                    </>
+                  )}
+                  {updater.status === 'installing' && t.updaterInstalling}
+                  {updater.status === 'error' && (
+                    <span className="text-red-600 dark:text-red-400">
+                      {t.updaterErrorPrefix} {updater.errorMessage ?? ''}
+                    </span>
+                  )}
+                  {updater.status === 'idle' && (
+                    <span className="text-[var(--tp-text-muted)]">{t.updaterSectionLabel}</span>
+                  )}
+                </span>
+              </div>
+
+              {updater.status === 'available' && !updater.canInstallNow && updater.safetyReasons.length > 0 && (
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                  <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.updaterBlockedPrefix} {formatUpdateBlockReasons(updater.safetyReasons, t)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {updater.status === 'available' && updater.availableUpdate && (
+                <button
+                  type="button"
+                  data-testid="help-install-update-button"
+                  disabled={!updater.canInstallNow}
+                  onClick={() => void updater.installAndRestart()}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  <span>{t.updaterInstallRestartBtn}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="help-check-updates-button"
+                disabled={
+                  updater.status === 'checking' ||
+                  updater.status === 'downloading' ||
+                  updater.status === 'installing'
+                }
+                onClick={() => void updater.checkForUpdates()}
+                className="inline-flex h-7 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 text-[var(--tp-text-muted)] ${
+                    updater.status === 'checking' ? 'animate-spin' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{t.updaterCheckBtn}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

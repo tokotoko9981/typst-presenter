@@ -27,6 +27,7 @@ export function PresenterConsole() {
     timer,
     sync,
     desktop,
+    updater,
     dispatchCommand,
     handleOpenStatsModal,
     handleToggleLaserColorMenu,
@@ -123,6 +124,9 @@ export function PresenterConsole() {
           ui.setHelpInitialTab('shortcuts');
           ui.setActiveModal((prev) => (prev === 'help' ? 'none' : 'help'));
         }}
+        updaterStatus={updater.status}
+        updaterAvailableVersion={updater.availableUpdate?.version ?? null}
+        onCheckForUpdates={() => void updater.checkForUpdates()}
         onToggleTheme={toggleTheme}
         onToggleLocale={toggleLocale}
       />
@@ -173,6 +177,7 @@ export function PresenterConsole() {
         infoMessage={ui.infoMessage}
         popupBlockedUrl={ui.popupBlockedUrl}
         showSplitSuggestionBanner={deck.showSplitSuggestionBanner}
+        updater={desktop.tauriMode ? updater : undefined}
         onDismissError={() => ui.setErrorMessage(null)}
         onDismissInfo={() => ui.setInfoMessage(null)}
         onDismissPopupBlocked={() => ui.setPopupBlockedUrl(null)}
@@ -398,6 +403,8 @@ export function PresenterConsole() {
         slideRegion={deck.slideRegion}
         qrOverlay={stage.qrOverlay}
         rehearsalReport={timer.rehearsalReport}
+        tauriMode={desktop.tauriMode}
+        updater={updater}
         typstLive={deck.typstLive}
         closeGuardModalOpen={ui.closeGuardModalOpen}
         onCloseModal={() => ui.setActiveModal('none')}

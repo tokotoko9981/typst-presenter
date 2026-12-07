@@ -237,3 +237,5 @@ export function useAppUpdater({
     dismissBanner,
   };
 }
+
+export type AppUpdaterController = ReturnType<typeof useAppUpdater>;

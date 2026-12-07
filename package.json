@@ -23,6 +23,8 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "lucide-react": "^1.74.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

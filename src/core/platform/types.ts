@@ -61,3 +61,18 @@ export interface LaunchFileRequest {
   path: string;
   kind: 'typ' | 'pdf';
 }
+
+export interface AppUpdateProgress {
+  event: 'Started' | 'Progress' | 'Finished';
+  contentLength?: number;
+  chunkLength?: number;
+}
+
+export interface AppUpdateHandle {
+  currentVersion: string;
+  version: string;
+  date?: string;
+  body?: string;
+  downloadAndInstall: (onProgress?: (progress: AppUpdateProgress) => void) => Promise<void>;
+  close?: () => Promise<void>;
+}

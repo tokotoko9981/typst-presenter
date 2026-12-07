@@ -359,6 +359,19 @@ export async function getAudienceWindowFullscreen(): Promise<boolean | null> {
   }
 }
 
+export async function isAnyWindowFullscreen(): Promise<boolean> {
+  const invoke = getTauriInvoke();
+  if (!invoke) {
+    return false;
+  }
+  try {
+    const result = await invoke<boolean>('is_any_window_fullscreen');
+    return Boolean(result);
+  } catch {
+    return false;
+  }
+}
+
 export async function getPlatformInfo(): Promise<PlatformInfo | null> {
   const invoke = getTauriInvoke();
   if (!invoke) {
@@ -567,6 +580,14 @@ export function onOpenLaunchFile(handler: (payload: LaunchFileRequest) => void):
   return subscribeTauriEvent<LaunchFileRequest>('open-launch-file', handler);
 }
 
+export function listenWindowFullscreenChanged(
+  handler: (isFullscreen: boolean) => void,
+): Promise<() => void> {
+  return subscribeTauriEvent<boolean>('window-fullscreen-changed', (payload) => {
+    handler(Boolean(payload));
+  });
+}
+
 export async function checkForAppUpdate(): Promise<AppUpdateHandle | null> {
   if (!isTauriRuntime()) return null;
   const { check } = await import('@tauri-apps/plugin-updater');
@@ -577,8 +598,8 @@ export async function checkForAppUpdate(): Promise<AppUpdateHandle | null> {
     version: update.version,
     date: update.date,
     body: update.body,
-    downloadAndInstall: async (onProgress) => {
-      await update.downloadAndInstall((ev) => {
+    download: async (onProgress) => {
+      await update.download((ev) => {
         if (!onProgress) return;
         if (ev.event === 'Started') {
           onProgress({ event: 'Started', contentLength: ev.data.contentLength });
@@ -588,6 +609,9 @@ export async function checkForAppUpdate(): Promise<AppUpdateHandle | null> {
           onProgress({ event: 'Finished' });
         }
       });
+    },
+    install: async () => {
+      await update.install();
     },
     close: typeof update.close === 'function' ? () => update.close() : undefined,
   };

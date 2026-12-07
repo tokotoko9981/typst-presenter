@@ -73,6 +73,7 @@ export interface AppUpdateHandle {
   version: string;
   date?: string;
   body?: string;
-  downloadAndInstall: (onProgress?: (progress: AppUpdateProgress) => void) => Promise<void>;
+  download: (onProgress?: (progress: AppUpdateProgress) => void) => Promise<void>;
+  install: () => Promise<void>;
   close?: () => Promise<void>;
 }

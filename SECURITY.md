@@ -6,8 +6,8 @@ Security fixes are provided for the latest minor release line of **Typst Present
 
 | Version | Supported |
 | --- | --- |
-| `0.6.x` (latest) | Yes |
-| `< 0.6.0` | No |
+| `0.7.x` (latest) | Yes |
+| `< 0.7.0` | No |
 
 ## Reporting a Vulnerability
 
@@ -30,6 +30,6 @@ When reporting, please include:
 
 ## Security & Privacy Architecture
 
-- **Local-only execution**: Typst Presenter processes slides, speaker notes, timer state, and annotations strictly locally in the browser (`IndexedDB` / `BroadcastChannel`) or on the local desktop machine. No telemetry, analytics, or user presentation data is transmitted to external servers.
+- **Local-only execution & update checks**: Typst Presenter processes slides, speaker notes, timer state, and annotations strictly locally in the browser (`IndexedDB` / `BroadcastChannel`) or on the local desktop machine, and never transmits telemetry, usage analytics, personal data, or user presentation content to external servers. On startup (and when manually requested), the desktop app only reads `latest.json` from GitHub Releases to check for updates; downloading, installing, and restarting update binaries occur only after explicit user approval. The Web/PWA build and offline environments make no update network requests.
 - **Minimal Tauri permissions**: Desktop capabilities (`src-tauri/capabilities/`) follow least privilege and restrict native dialog and filesystem access to explicit user actions.
 - **Code signing policy**: See the [Code signing policy](./README.md#code-signing-policy) section in `README.md` and [docs/SIGNPATH_APPLICATION.md](./docs/SIGNPATH_APPLICATION.md).

@@ -26,6 +26,7 @@ export interface UseAppUpdaterOptions {
   audienceConnected: boolean;
   isFullscreen: boolean;
   onBeforeRelaunch?: () => Promise<void> | void;
+  onRelaunchFailed?: () => Promise<void> | void;
   startupDelayMs?: number;
   checkImpl?: () => Promise<AppUpdateHandle | null>;
   relaunchImpl?: () => Promise<void>;
@@ -56,6 +57,7 @@ export function useAppUpdater({
   audienceConnected,
   isFullscreen,
   onBeforeRelaunch,
+  onRelaunchFailed,
   startupDelayMs = 3000,
   checkImpl = checkForAppUpdate,
   relaunchImpl = relaunchApp,
@@ -68,12 +70,20 @@ export function useAppUpdater({
   const [dismissed, setDismissed] = useState<boolean>(false);
 
   const mountedRef = useRef(true);
+  const checkingRef = useRef(false);
+  const checkSeqRef = useRef(0);
   const installingRef = useRef(false);
   const manualInteractedRef = useRef(false);
+  const downloadedHandleRef = useRef<AppUpdateHandle | null>(null);
+  const dismissedVersionRef = useRef<string | null>(readDismissedVersion());
+  const statusRef = useRef<AppUpdaterStatus>(status);
+  statusRef.current = status;
   const safetyRef = useRef({ timerRunning, audienceConnected, isFullscreen });
   safetyRef.current = { timerRunning, audienceConnected, isFullscreen };
   const onBeforeRelaunchRef = useRef(onBeforeRelaunch);
   onBeforeRelaunchRef.current = onBeforeRelaunch;
+  const onRelaunchFailedRef = useRef(onRelaunchFailed);
+  onRelaunchFailedRef.current = onRelaunchFailed;
   const checkImplRef = useRef(checkImpl);
   checkImplRef.current = checkImpl;
   const relaunchImplRef = useRef(relaunchImpl);
@@ -84,7 +94,13 @@ export function useAppUpdater({
   const replaceAvailableUpdate = useCallback((next: AppUpdateHandle | null) => {
     const prev = availableUpdateRef.current;
     if (prev && prev !== next) {
+      if (downloadedHandleRef.current === prev) {
+        downloadedHandleRef.current = null;
+      }
       void prev.close?.().catch(() => {});
+    }
+    if (!next) {
+      downloadedHandleRef.current = null;
     }
     availableUpdateRef.current = next;
     setAvailableUpdate(next);
@@ -94,7 +110,9 @@ export function useAppUpdater({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      void availableUpdateRef.current?.close?.().catch(() => {});
+      if (!installingRef.current) {
+        void availableUpdateRef.current?.close?.().catch(() => {});
+      }
     };
   }, []);
 
@@ -102,20 +120,24 @@ export function useAppUpdater({
   useEffect(() => {
     if (!isTauriRuntime()) return;
     const timer = window.setTimeout(() => {
-      if (!mountedRef.current || manualInteractedRef.current) return;
+      if (!mountedRef.current || manualInteractedRef.current || checkingRef.current || installingRef.current) {
+        return;
+      }
       const safety = evaluateUpdateSafety(safetyRef.current);
       if (!safety.safe) return;
 
+      const seq = ++checkSeqRef.current;
       void (async () => {
         try {
           const found = await checkImplRef.current();
-          if (!mountedRef.current || manualInteractedRef.current) {
+          if (!mountedRef.current || manualInteractedRef.current || seq !== checkSeqRef.current) {
             void found?.close?.().catch(() => {});
             return;
           }
           if (!found) return;
-          const previouslyDismissed = readDismissedVersion();
+          const previouslyDismissed = readDismissedVersion() ?? dismissedVersionRef.current;
           replaceAvailableUpdate(found);
+          statusRef.current = 'available';
           setStatus('available');
           setDismissed(previouslyDismissed === found.version);
         } catch {
@@ -130,8 +152,11 @@ export function useAppUpdater({
   }, [startupDelayMs, replaceAvailableUpdate]);
 
   const checkForUpdates = useCallback(async () => {
-    if (!isTauriRuntime() || installingRef.current) return null;
+    if (!isTauriRuntime() || installingRef.current || checkingRef.current) return null;
+    checkingRef.current = true;
     manualInteractedRef.current = true;
+    const seq = ++checkSeqRef.current;
+    statusRef.current = 'checking';
     setStatus('checking');
     setErrorMessage(null);
     setBlockedReasons([]);
@@ -139,84 +164,127 @@ export function useAppUpdater({
 
     try {
       const found = await checkImplRef.current();
-      if (!mountedRef.current) {
+      if (!mountedRef.current || seq !== checkSeqRef.current) {
         void found?.close?.().catch(() => {});
         return null;
       }
       if (found) {
         replaceAvailableUpdate(found);
+        statusRef.current = 'available';
         setStatus('available');
         return found;
       }
       replaceAvailableUpdate(null);
+      statusRef.current = 'up-to-date';
       setStatus('up-to-date');
       return null;
     } catch (err) {
-      if (!mountedRef.current) return null;
+      if (!mountedRef.current || seq !== checkSeqRef.current) return null;
+      statusRef.current = 'error';
       setStatus('error');
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return null;
+    } finally {
+      checkingRef.current = false;
     }
   }, [replaceAvailableUpdate]);
 
   const installAndRestart = useCallback(async () => {
     const update = availableUpdateRef.current;
-    if (!update || !isTauriRuntime() || installingRef.current) return false;
+    if (!update || !isTauriRuntime() || installingRef.current || checkingRef.current) return false;
 
-    const safety = evaluateUpdateSafety(safetyRef.current);
-    if (!safety.safe) {
-      setBlockedReasons(safety.reasons);
+    const initialSafety = evaluateUpdateSafety(safetyRef.current);
+    if (!initialSafety.safe) {
+      setBlockedReasons(initialSafety.reasons);
       return false;
     }
 
     installingRef.current = true;
     manualInteractedRef.current = true;
+    checkSeqRef.current += 1;
     setBlockedReasons([]);
     setErrorMessage(null);
-    setStatus('downloading');
-    setProgressPercent(0);
 
-    let totalBytes = 0;
-    let downloadedBytes = 0;
+    let beforeRelaunchRan = false;
 
     try {
-      await update.downloadAndInstall((progress) => {
-        if (!mountedRef.current) return;
-        if (progress.event === 'Started') {
-          totalBytes = progress.contentLength ?? 0;
-          downloadedBytes = 0;
-          setProgressPercent(totalBytes > 0 ? 0 : null);
-        } else if (progress.event === 'Progress') {
-          downloadedBytes += progress.chunkLength ?? 0;
-          if (totalBytes > 0) {
-            setProgressPercent(Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)));
+      if (downloadedHandleRef.current !== update) {
+        statusRef.current = 'downloading';
+        setStatus('downloading');
+        setProgressPercent(0);
+
+        let totalBytes = 0;
+        let downloadedBytes = 0;
+
+        await update.download((progress) => {
+          if (!mountedRef.current) return;
+          if (progress.event === 'Started') {
+            totalBytes = progress.contentLength ?? 0;
+            downloadedBytes = 0;
+            setProgressPercent(totalBytes > 0 ? 0 : null);
+          } else if (progress.event === 'Progress') {
+            downloadedBytes += progress.chunkLength ?? 0;
+            if (totalBytes > 0) {
+              setProgressPercent(Math.min(100, Math.round((downloadedBytes / totalBytes) * 100)));
+            }
+          } else if (progress.event === 'Finished') {
+            setProgressPercent(100);
           }
-        } else if (progress.event === 'Finished') {
-          setProgressPercent(100);
-        }
-      });
+        });
+
+        downloadedHandleRef.current = update;
+      }
 
       if (!mountedRef.current) return false;
-      setStatus('installing');
 
-      // Disable CloseGuardState & stop Typst file watch BEFORE relaunching so CloseRequested never blocks restart.
+      // Re-evaluate safety after download completes to prevent TOCTOU races if presentation started mid-download.
+      const postDownloadSafety = evaluateUpdateSafety(safetyRef.current);
+      if (!postDownloadSafety.safe) {
+        statusRef.current = 'available';
+        setStatus('available');
+        setBlockedReasons(postDownloadSafety.reasons);
+        return false;
+      }
+
+      statusRef.current = 'installing';
+      setStatus('installing');
+      setProgressPercent(100);
+
+      // Disable CloseGuardState & stop Typst file watch BEFORE install() so Windows NSIS passive exit never blocks.
       await onBeforeRelaunchRef.current?.();
+      beforeRelaunchRan = true;
+
+      await update.install();
       await relaunchImplRef.current();
       return true;
     } catch (err) {
+      if (beforeRelaunchRan) {
+        try {
+          await onRelaunchFailedRef.current?.();
+        } catch {
+          // Ignore rollback failure so original install/relaunch error is still surfaced
+        }
+      }
       if (!mountedRef.current) return false;
+      statusRef.current = 'error';
       setStatus('error');
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return false;
     } finally {
       installingRef.current = false;
+      if (!mountedRef.current) {
+        void update.close?.().catch(() => {});
+      }
     }
   }, []);
 
   const dismissBanner = useCallback(() => {
-    const ver = availableUpdateRef.current?.version;
-    if (ver) {
-      writeDismissedVersion(ver);
+    if (statusRef.current === 'available') {
+      const ver = availableUpdateRef.current?.version;
+      if (ver) {
+        dismissedVersionRef.current = ver;
+        writeDismissedVersion(ver);
+      }
     }
     setDismissed(true);
   }, []);

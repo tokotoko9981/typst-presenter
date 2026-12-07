@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mockUpdaterCheck = vi.fn();
+
+vi.mock('@tauri-apps/plugin-updater', () => ({
+  check: (...args: unknown[]) => mockUpdaterCheck(...args),
+}));
+
 import {
+  checkForAppUpdate,
   closeAudienceDisplay,
   getAudienceWindowFullscreen,
   checkTypstCli,
   getPlatformInfo,
+  isAnyWindowFullscreen,
   isTauriRuntime,
+  listenWindowFullscreenChanged,
   listTypstFonts,
   pickTypstBinary,
   launchAudienceDisplay,
@@ -494,5 +504,99 @@ describe('DesktopBridge', () => {
     const picked = await pickTypstBinary();
     expect(picked).toBe('/custom/bin/typst');
     expect(invokeMock).toHaveBeenNthCalledWith(3, 'pick_typst_binary');
+  });
+
+  it('wraps checkForAppUpdate with separated download() and install() and maps progress events', async () => {
+    mockUpdaterCheck.mockReset();
+    expect(await checkForAppUpdate()).toBeNull();
+    expect(mockUpdaterCheck).not.toHaveBeenCalled();
+
+    const mockDownload = vi.fn(
+      async (
+        onEvent?: (
+          ev:
+            | { event: 'Started'; data: { contentLength?: number } }
+            | { event: 'Progress'; data: { chunkLength: number } }
+            | { event: 'Finished' },
+        ) => void,
+      ) => {
+        onEvent?.({ event: 'Started', data: { contentLength: 1024 } });
+        onEvent?.({ event: 'Progress', data: { chunkLength: 512 } });
+        onEvent?.({ event: 'Progress', data: { chunkLength: 512 } });
+        onEvent?.({ event: 'Finished' });
+      },
+    );
+    const mockInstall = vi.fn(async () => {});
+    const mockClose = vi.fn(async () => {});
+
+    mockUpdaterCheck.mockResolvedValueOnce({
+      currentVersion: '0.6.3',
+      version: '0.7.0',
+      date: '2026-12-07',
+      body: 'Release notes',
+      download: mockDownload,
+      install: mockInstall,
+      close: mockClose,
+    });
+
+    getMutableWindow().__TAURI_INTERNALS__ = { invoke: vi.fn() };
+    const handle = await checkForAppUpdate();
+    expect(handle).not.toBeNull();
+    expect(handle?.currentVersion).toBe('0.6.3');
+    expect(handle?.version).toBe('0.7.0');
+
+    const progressEvents: Array<{ event: string; contentLength?: number; chunkLength?: number }> = [];
+    await handle?.download((ev) => progressEvents.push(ev));
+    expect(mockDownload).toHaveBeenCalledTimes(1);
+    expect(mockInstall).not.toHaveBeenCalled();
+    expect(progressEvents).toEqual([
+      { event: 'Started', contentLength: 1024 },
+      { event: 'Progress', chunkLength: 512 },
+      { event: 'Progress', chunkLength: 512 },
+      { event: 'Finished' },
+    ]);
+
+    await handle?.install();
+    expect(mockInstall).toHaveBeenCalledTimes(1);
+
+    await handle?.close?.();
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('checks isAnyWindowFullscreen and subscribes to window-fullscreen-changed in Tauri and non-Tauri runtimes', async () => {
+    expect(await isAnyWindowFullscreen()).toBe(false);
+
+    const events: boolean[] = [];
+    const noopUnlisten = await listenWindowFullscreenChanged((fs) => events.push(fs));
+    window.dispatchEvent(
+      new CustomEvent('tauri-mock:window-fullscreen-changed', { detail: true }),
+    );
+    expect(events).toEqual([]);
+    noopUnlisten();
+
+    const invokeMock = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new Error('IPC error'));
+    getMutableWindow().__TAURI_INTERNALS__ = { invoke: invokeMock };
+
+    expect(await isAnyWindowFullscreen()).toBe(true);
+    expect(invokeMock).toHaveBeenCalledWith('is_any_window_fullscreen');
+    expect(await isAnyWindowFullscreen()).toBe(false);
+
+    const unlisten = await listenWindowFullscreenChanged((fs) => events.push(fs));
+    window.dispatchEvent(
+      new CustomEvent('tauri-mock:window-fullscreen-changed', { detail: true }),
+    );
+    window.dispatchEvent(
+      new CustomEvent('tauri-mock:window-fullscreen-changed', { detail: false }),
+    );
+    expect(events).toEqual([true, false]);
+
+    unlisten();
+    window.dispatchEvent(
+      new CustomEvent('tauri-mock:window-fullscreen-changed', { detail: true }),
+    );
+    expect(events).toEqual([true, false]);
   });
 });

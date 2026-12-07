@@ -243,7 +243,11 @@ export interface TranslationDict {
   typstBinaryPathLabel: string;
   typstBinaryBrowseBtn: string;
   typstBinaryApplyBtn: string;
+  typstBinaryAppliedBtn: string;
+  typstBinaryCheckingBtn: string;
   typstBinaryClearBtn: string;
+  typstDialogOpeningBtn: string;
+  typstCliCheckedBadge: string;
   typstInstallCopyBtn: string;
   typstInstallCopiedBtn: string;
   typstInstallOtherOptions: string;
@@ -584,7 +588,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryPathLabel: 'Custom typst binary path (optional)',
     typstBinaryBrowseBtn: 'Browse',
     typstBinaryApplyBtn: 'Apply',
+    typstBinaryAppliedBtn: 'Applied',
+    typstBinaryCheckingBtn: 'Checking...',
     typstBinaryClearBtn: 'Clear',
+    typstDialogOpeningBtn: 'Opening...',
+    typstCliCheckedBadge: 'Verified',
     typstInstallCopyBtn: 'Copy',
     typstInstallCopiedBtn: 'Copied',
     typstInstallOtherOptions: 'Other install commands',
@@ -926,7 +934,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryPathLabel: 'typst バイナリパス（任意）',
     typstBinaryBrowseBtn: '参照',
     typstBinaryApplyBtn: '適用',
+    typstBinaryAppliedBtn: '適用済',
+    typstBinaryCheckingBtn: '確認中...',
     typstBinaryClearBtn: 'クリア',
+    typstDialogOpeningBtn: '開いています...',
+    typstCliCheckedBadge: '確認済',
     typstInstallCopyBtn: 'コピー',
     typstInstallCopiedBtn: 'コピー済',
     typstInstallOtherOptions: 'その他のインストール方法',

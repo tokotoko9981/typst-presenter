@@ -75,12 +75,13 @@ npm run tauri:build
 
 | ファイル | 役割 |
 | --- | --- |
-| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.6.3`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`（デスクトップ）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
+| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.6.3`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`・`tauri-plugin-updater` v2・`tauri-plugin-process` v2（デスクトップ限定）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
 | [`src-tauri/build.rs`](../src-tauri/build.rs) | `tauri_build::build()` によるビルド時スキーマ・リソース生成 |
-| [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1440x900`・最小 `1024x680`）、`frontendDist: "../dist"`、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（Nullsoft Scriptable Install System、`installMode: "currentUser"`, `English` / `Japanese`） |
+| [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1440x900`・最小 `1024x680`）、`frontendDist: "../dist"`、`bundle.createUpdaterArtifacts: true`、`plugins.updater`（GitHub Releases `latest.json` エンドポイント + minisign 公開鍵）、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（`installMode: "currentUser"`, `English` / `Japanese`） |
 | [`src-tauri/capabilities/default.json`](../src-tauri/capabilities/default.json) | `main` および `audience` ウィンドウに対する最小権限セット（`core:default`, `core:window:default`, `allow-set-fullscreen`, `allow-set-position`, `allow-set-size`, `allow-set-focus`, `allow-close`, `core:webview:allow-create-webview-window`, `dialog:default`） |
+| [`src-tauri/capabilities/updater.json`](../src-tauri/capabilities/updater.json) | `main` ウィンドウのみに限定した Updater / 再起動権限（`updater:default`, `process:allow-restart`）。聴衆ウィンドウ（`audience`）へは付与しない |
 | [`src-tauri/src/main.rs`](../src-tauri/src/main.rs) | エントリーポイント。Release ビルド時の Windows コンソール非表示設定と `typst_presenter_lib::run()` 呼び出し |
-| [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) | 単一インスタンス制御（`tauri-plugin-single-instance`）・`CloseGuardState`・`TypstWatchState`・`LaunchFileState` 初期化とコマンド登録 |
+| [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) | 単一インスタンス制御（`tauri-plugin-single-instance`）・`tauri-plugin-updater`・`tauri-plugin-process`・`CloseGuardState`・`TypstWatchState`・`LaunchFileState` 初期化とコマンド登録 |
 | `src-tauri/src/commands/*` | `window.rs`（マルチディスプレイ・聴衆ウィンドウ制御・終了ガード）、`typst.rs`（OS 標準パス補完付き `typst` CLI 検出・監視・ライブコンパイル）、`files.rs`（起動引数・ローカル `.md`/バイナリ読み書き） |
 | `src-tauri/icons/*` | `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.png`, `icon.ico` |
 
@@ -105,19 +106,34 @@ npm run tauri:build
 
 ワークフロー内では `npx --yes @tauri-apps/cli@2 icon public/icon-512.png` を実行して各 OS 向けアイコン（macOS `.icns` 等を含む）を生成し、`tauri-apps/tauri-action@v0`（`projectPath: '.'`）で `Typst Presenter v__VERSION__` のリリースを作成・添付します。
 
-#### Draft リリース（`releaseDraft: true`）による初回検証フロー
+#### 自動更新（`tauri-plugin-updater`）の署名・`latest.json` 生成
 
-初回 CI（継続的インテグレーション）検証時の誤公開を防ぐため、ワークフローのデフォルトは **`releaseDraft: true`** に設定されています。
+`src-tauri/tauri.conf.json` で `bundle.createUpdaterArtifacts: true` と `plugins.updater.pubkey`（minisign 公開鍵）を有効化しており、リリースビルド時は秘密鍵で生成された署名ファイル（`.sig`）と更新マニフェスト `latest.json` が各プラットフォーム向けインストーラーとともにアップロードされます。
 
-1. [`package.json`](../package.json)・[`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json)・[`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) の `version`（例: `0.6.3`）が公開したいバージョンと一致していることを確認し、必要なら更新してコミットします。
+- **必須 GitHub Repository Secrets**（Settings → Secrets and variables → Actions）:
+  - `TAURI_SIGNING_PRIVATE_KEY`: minisign 秘密鍵（`~/.tauri/typst-presenter.key` の内容）
+  - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: 鍵生成時に設定したパスワード
+- **鍵ペアの生成（初回または鍵ローテーション時のみ、リポジトリ外に保存）**:
+  ```bash
+  npx --yes @tauri-apps/cli@2 signer generate -w ~/.tauri/typst-presenter.key
+  ```
+  生成された `.key.pub` の内容を `src-tauri/tauri.conf.json` の `plugins.updater.pubkey` に設定し、`.key` 本体（秘密鍵）は絶対にリポジトリへコミットしないでください。なお、ローカル環境で `npm run tauri:build` を実行する際も環境変数 `TAURI_SIGNING_PRIVATE_KEY`（および必要に応じて `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`）の指定が必要です。
+- **将来の Authenticode 署名（SignPath）との併用順序**:
+  Windows コード署名を組み込む場合は、必ず **未署名ビルド → Authenticode 署名 → 署名済みバイナリに対する Tauri Updater 署名（`.sig` / `latest.json`）生成** の順序を厳守してください。
+
+#### Draft リリース（`releaseDraft: true`）による検証フロー
+
+初回検証時の誤公開を防ぐため、ワークフローのデフォルトは **`releaseDraft: true`** に設定されています。
+
+1. [`package.json`](../package.json)・[`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json)・[`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) の `version`（例: `0.7.0`）が公開したいバージョンと一致していることを確認し、必要なら更新してコミットします。
 2. 対応する `v*` タグを作成してプッシュします（または Actions タブから `workflow_dispatch` を手動実行します）。
    ```bash
-   git tag -a v0.6.3 -m "Release v0.6.3"
-   git push origin v0.6.3
+   git tag -a v0.7.0 -m "Release v0.7.0"
+   git push origin v0.7.0
    ```
 3. GitHub の Actions タブで `Release Desktop App`（`publish-tauri`）の 4 ターゲットすべてが成功したことを確認します。
-4. Releases ページに作成された Draft（下書き）リリースを開き、Windows / macOS（arm64 & x64）/ Linux のインストーラーが揃っていることと実機で起動できることを確認したうえで、「Publish release」をクリックして公開します。
-5. 自動公開へ切り替えたい場合は、初回検証の完了後に `.github/workflows/release-desktop.yml` の `releaseDraft: true` を `releaseDraft: false` へ変更してください。
+4. Releases ページに作成された Draft（下書き）リリースを開き、Windows / macOS（arm64 & x64）/ Linux のインストーラー、対応する `.sig` ファイル、および `latest.json` が揃っていることと実機で起動・更新検証できることを確認したうえで、「Publish release」をクリックして公開します。
+5. 自動公開へ切り替えたい場合は、検証完了後に `.github/workflows/release-desktop.yml` の `releaseDraft: true` を `releaseDraft: false` へ変更してください。
 
 ---
 

@@ -7,10 +7,129 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: 'release-desktop-${{ github.ref }}'
+  cancel-in-progress: false
 
 jobs:
+  verify:
+    name: Verify Release Readiness
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Verify version consistency across manifests and tag
+        env:
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+
+          const pkgVersion = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+          const tauriVersion = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8')).version;
+          const cargoToml = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
+
+          let inPackage = false;
+          let cargoVersion = null;
+          for (const rawLine of cargoToml.split(/\r?\n/)) {
+            const line = rawLine.replace(/#.*$/, '').trim();
+            if (!line) continue;
+            if (line.startsWith('[')) {
+              inPackage = line === '[package]';
+              continue;
+            }
+            if (inPackage) {
+              const match = line.match(/^version\s*=\s*"([^"]+)"$/);
+              if (match) {
+                cargoVersion = match[1];
+                break;
+              }
+            }
+          }
+
+          if (!pkgVersion || !tauriVersion || !cargoVersion) {
+            console.error('Failed to extract version:', { pkgVersion, tauriVersion, cargoVersion });
+            process.exit(1);
+          }
+
+          if (pkgVersion !== tauriVersion || pkgVersion !== cargoVersion) {
+            console.error(
+              `Version mismatch: package.json=${pkgVersion}, tauri.conf.json=${tauriVersion}, Cargo.toml=${cargoVersion}`
+            );
+            process.exit(1);
+          }
+
+          const refType = process.env.GITHUB_REF_TYPE;
+          const refName = process.env.GITHUB_REF_NAME;
+          if (refType === 'tag') {
+            const expectedTag = `v${pkgVersion}`;
+            if (refName !== expectedTag) {
+              console.error(`Tag mismatch: GITHUB_REF_NAME=${refName}, expected=${expectedTag}`);
+              process.exit(1);
+            }
+          }
+
+          console.log(`Version check passed: ${pkgVersion}${refType === 'tag' ? ` (tag ${refName})` : ''}`);
+          EOF
+
+      - name: Verify Tauri signing secret is configured
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY secret is not set or empty."
+            exit 1
+          fi
+          echo "TAURI_SIGNING_PRIVATE_KEY is configured."
+
+      - name: Setup Typst CLI
+        uses: typst-community/setup-typst@fbac17edf51dfb2f55acc53e0519c58fc4c9f597 # v5
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck and run frontend unit tests
+        run: npm run typecheck && npm test
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: 'src-tauri -> target'
+
+      - name: Install Linux system dependencies (Ubuntu 22.04)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+
   publish-tauri:
+    needs: verify
     permissions:
       contents: write
     strategy:
@@ -33,26 +152,27 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: 'npm'
           cache-dependency-path: package-lock.json
 
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
 
       - name: Add macOS cross-compilation target
         if: matrix.rust_target != ''
         run: rustup target add ${{ matrix.rust_target }}
 
       - name: Rust cache
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: 'src-tauri -> target'
+          key: ${{ matrix.rust_target || matrix.platform }}
 
       - name: Install Linux system dependencies (Ubuntu 22.04)
         if: matrix.platform == 'ubuntu-22.04'
@@ -74,17 +194,17 @@ jobs:
         run: npm ci
 
       - name: Generate Tauri desktop icons
-        run: npx --yes @tauri-apps/cli@2 icon public/icon-512.png
+        run: npx --no-install tauri icon public/icon-512.png
 
       - name: Build and publish desktop release
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: '.'
-          tauriScript: npx --yes @tauri-apps/cli@2
+          tauriScript: npx --no-install tauri
           tagName: v__VERSION__
           releaseName: 'Typst Presenter v__VERSION__'
           releaseBody: 'Desktop release for Typst Presenter (Windows, macOS Apple Silicon & Intel, Linux).'

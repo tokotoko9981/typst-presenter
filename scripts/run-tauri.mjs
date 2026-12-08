@@ -73,11 +73,27 @@ async function isPortInUse(port) {
   return !v4Free || !v6Free;
 }
 
-function quoteWinArg(arg) {
-  if (/^[A-Za-z0-9_./:=+-]+$/.test(arg)) {
-    return arg;
+function resolveTauriCliEntry() {
+  const pkgDir = path.join(projectRoot, 'node_modules', '@tauri-apps', 'cli');
+  const pkgJsonPath = path.join(pkgDir, 'package.json');
+  if (!existsSync(pkgJsonPath)) {
+    return null;
   }
-  return `"${arg.replace(/"/g, '\\"')}"`;
+
+  let pkg;
+  try {
+    pkg = JSON.parse(readFileSync(pkgJsonPath, 'utf8'));
+  } catch {
+    return null;
+  }
+
+  const binRel = typeof pkg?.bin === 'string' ? pkg.bin : pkg?.bin?.tauri;
+  if (typeof binRel !== 'string' || !binRel.trim()) {
+    return null;
+  }
+
+  const entryPath = path.resolve(pkgDir, binRel);
+  return existsSync(entryPath) ? entryPath : null;
 }
 
 async function main() {
@@ -114,19 +130,20 @@ async function main() {
     process.exit(1);
   }
 
-  const child =
-    process.platform === 'win32'
-      ? spawn(`npx --yes @tauri-apps/cli@2 ${args.map(quoteWinArg).join(' ')}`, {
-          cwd: projectRoot,
-          stdio: 'inherit',
-          shell: true,
-          env: process.env,
-        })
-      : spawn('npx', ['--yes', '@tauri-apps/cli@2', ...args], {
-          cwd: projectRoot,
-          stdio: 'inherit',
-          env: process.env,
-        });
+  const tauriCliEntry = resolveTauriCliEntry();
+  if (!tauriCliEntry) {
+    console.error(
+      '[run-tauri] Local @tauri-apps/cli was not found in node_modules. Run `npm ci` (or `npm install`) to install project dependencies.',
+    );
+    process.exit(1);
+  }
+
+  const child = spawn(process.execPath, [tauriCliEntry, ...args], {
+    cwd: projectRoot,
+    stdio: 'inherit',
+    shell: false,
+    env: process.env,
+  });
 
   child.on('exit', (code, signal) => {
     if (signal) {

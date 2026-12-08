@@ -91,6 +91,16 @@ export function ThumbnailCanvas({
     };
   }, [engine, deckId, pageNumber, cropRegion, renderTargetWidth, renderTargetHeight]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!engine || !canvas) {
+      return;
+    }
+    return () => {
+      engine.releaseCanvas(canvas);
+    };
+  }, [engine]);
+
   return (
     <canvas
       ref={canvasRef}

@@ -243,6 +243,15 @@ export class PdfEngine {
     }
   }
 
+  private async abortInFlightLoadingTask(): Promise<void> {
+    const inFlight = this.inFlightLoadingTask;
+    if (!inFlight) {
+      return;
+    }
+    this.inFlightLoadingTask = null;
+    await inFlight.destroy().catch(() => {});
+  }
+
   private async waitForCleanupSettlement(): Promise<void> {
     while (this.inFlightCleanupPromise) {
       await this.inFlightCleanupPromise.catch(() => {});
@@ -285,6 +294,7 @@ export class PdfEngine {
   async loadDeckFromUrl(url: string | URL, fileName?: string): Promise<LoadedDeckMeta> {
     const fetchGen = (this.loadGeneration += 1);
     this.abortInFlightFetch();
+    void this.abortInFlightLoadingTask();
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     this.inFlightFetchController = controller;
@@ -327,6 +337,7 @@ export class PdfEngine {
   async loadDeck(bytes: ArrayBuffer | ArrayBufferView, fileName: string): Promise<LoadedDeckMeta> {
     const myGen = (this.loadGeneration += 1);
     this.abortInFlightFetch();
+    void this.abortInFlightLoadingTask();
     return this.loadDeckWithGeneration(bytes, fileName, myGen);
   }
 
@@ -346,7 +357,7 @@ export class PdfEngine {
       throw new Error('PdfEngine: loadDeck aborted or superseded.');
     }
 
-    await this.teardownResources();
+    await this.abortInFlightLoadingTask();
     if (myGen !== this.loadGeneration) {
       throw new Error('PdfEngine: loadDeck aborted or superseded.');
     }
@@ -385,10 +396,11 @@ export class PdfEngine {
     try {
       localDoc = await localTask.promise;
     } catch (err) {
-      if (this.inFlightLoadingTask === localTask) {
+      const wasCurrentInFlight = this.inFlightLoadingTask === localTask;
+      if (wasCurrentInFlight) {
         this.inFlightLoadingTask = null;
+        await localTask.destroy().catch(() => {});
       }
-      await localTask.destroy().catch(() => {});
       if (myGen !== this.loadGeneration) {
         throw new Error('PdfEngine: loadDeck aborted or superseded.');
       }
@@ -410,6 +422,7 @@ export class PdfEngine {
       }
     };
 
+    let meta: LoadedDeckMeta;
     try {
       assertCurrentGeneration();
 
@@ -473,7 +486,7 @@ export class PdfEngine {
 
       assertCurrentGeneration();
 
-      const meta: LoadedDeckMeta = {
+      meta = {
         deckId,
         fileName,
         byteLength,
@@ -486,15 +499,38 @@ export class PdfEngine {
         ...(extractedSlideTargets ? { extractedSlideTargets } : {}),
         ...(pdfpcConfig ? { extractedPdfpcConfig: pdfpcConfig } : {}),
       };
-
-      this.doc = localDoc;
-      this.activeTask = localTask;
-      this.meta = meta;
-      return meta;
     } catch (err) {
       await cleanupLocal();
       throw err;
     }
+
+    const prevDoc = this.doc;
+    const prevActiveTask = this.activeTask;
+
+    this.clearPrefetchCache();
+    for (const canvas of Array.from(this.trackedCanvases)) {
+      this.releaseCanvas(canvas);
+    }
+    this.trackedCanvases.clear();
+
+    this.doc = localDoc;
+    this.activeTask = localTask;
+    this.meta = meta;
+
+    await Promise.all([
+      prevDoc && prevDoc !== localDoc
+        ? Promise.resolve()
+            .then(() => prevDoc.destroy?.())
+            .catch(() => {})
+        : Promise.resolve(),
+      prevActiveTask && prevActiveTask !== localTask
+        ? Promise.resolve()
+            .then(() => prevActiveTask.destroy())
+            .catch(() => {})
+        : Promise.resolve(),
+    ]);
+
+    return meta;
   }
 
   async renderPageToCanvas(

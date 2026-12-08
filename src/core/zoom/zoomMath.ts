@@ -94,11 +94,20 @@ export function computeRelativeZoomTransform(
   live: ZoomState,
   rendered: ZoomState,
 ): RelativeZoomTransform {
+  const safeLiveScale = Number.isFinite(live.scale) && live.scale > 0 ? live.scale : 1;
+  const safeLivePanX = Number.isFinite(live.panX) ? live.panX : 0;
+  const safeLivePanY = Number.isFinite(live.panY) ? live.panY : 0;
   const safeRenderedScale =
-    rendered.scale > 0 && Number.isFinite(rendered.scale) ? rendered.scale : 1;
-  const relScale = live.scale / safeRenderedScale;
-  const deltaPanX = live.panX - relScale * rendered.panX;
-  const deltaPanY = live.panY - relScale * rendered.panY;
+    Number.isFinite(rendered.scale) && rendered.scale > 0 ? rendered.scale : 1;
+  const safeRenderedPanX = Number.isFinite(rendered.panX) ? rendered.panX : 0;
+  const safeRenderedPanY = Number.isFinite(rendered.panY) ? rendered.panY : 0;
+
+  const rawRelScale = safeLiveScale / safeRenderedScale;
+  const relScale = Number.isFinite(rawRelScale) && rawRelScale > 0 ? rawRelScale : 1;
+  const rawDeltaPanX = safeLivePanX - relScale * safeRenderedPanX;
+  const rawDeltaPanY = safeLivePanY - relScale * safeRenderedPanY;
+  const deltaPanX = Number.isFinite(rawDeltaPanX) ? rawDeltaPanX : 0;
+  const deltaPanY = Number.isFinite(rawDeltaPanY) ? rawDeltaPanY : 0;
   const isExact =
     Math.abs(relScale - 1) < 1e-4 &&
     Math.abs(deltaPanX) < 1e-4 &&

@@ -7,7 +7,16 @@ import {
   normalizeReadingSpeedPreset,
 } from '../notes/readingTime.ts';
 import type { CropMode } from '../pdf/types.ts';
-import type { DeckNotesBundle, PresenterPrefs, StoredDeckRecord } from './types.ts';
+import {
+  formatDisplayPath,
+  normalizePathForStorageKey,
+} from '../typst/typstPathUtils.ts';
+import type {
+  DeckNotesBundle,
+  PresenterPrefs,
+  StoredDeckRecord,
+  TypstCompileOptionPreset,
+} from './types.ts';
 
 const DB_NAME = 'typst-presenter-db';
 const DB_VERSION = 1;
@@ -16,6 +25,7 @@ const STORE_NOTES = 'notes';
 const STORE_PREFS = 'prefs';
 const STORE_SESSIONS = 'sessions';
 export const MAX_STORED_DECKS = 5;
+export const MAX_TYPST_COMPILE_OPTION_ENTRIES = 50;
 
 export interface StoredSessionSnapshot {
   sessionId: string;
@@ -29,6 +39,62 @@ export interface StoredSessionSnapshot {
   frozen: boolean;
   audienceProgressBar?: boolean;
   updatedAt: number;
+}
+
+const DEFAULT_TYPST_COMPILE_OPTIONS: TypstCompileOptionPreset = {
+  rootDir: '',
+  inputsText: '',
+  fontPathsText: '',
+  updatedAt: 0,
+};
+
+export function sanitizeTypstCompileOptionPreset(raw: unknown): TypstCompileOptionPreset {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_TYPST_COMPILE_OPTIONS };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rootDir = typeof obj.rootDir === 'string' ? formatDisplayPath(obj.rootDir).trim() : '';
+  const inputsText = typeof obj.inputsText === 'string' ? obj.inputsText.trim() : '';
+  const fontPathsText = typeof obj.fontPathsText === 'string' ? obj.fontPathsText.trim() : '';
+  const updatedAt =
+    typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) && obj.updatedAt >= 0
+      ? obj.updatedAt
+      : 0;
+  return {
+    rootDir,
+    inputsText,
+    fontPathsText,
+    updatedAt,
+  };
+}
+
+export function sanitizeTypstCompileOptionsByFile(
+  raw: unknown,
+): Record<string, TypstCompileOptionPreset> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {};
+  }
+
+  const deduped = new Map<string, TypstCompileOptionPreset>();
+  for (const [rawKey, rawVal] of Object.entries(raw as Record<string, unknown>)) {
+    const key = normalizePathForStorageKey(rawKey);
+    if (!key) continue;
+    const preset = sanitizeTypstCompileOptionPreset(rawVal);
+    const existing = deduped.get(key);
+    if (!existing || preset.updatedAt >= existing.updatedAt) {
+      deduped.set(key, preset);
+    }
+  }
+
+  const sorted = Array.from(deduped.entries())
+    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+    .slice(0, MAX_TYPST_COMPILE_OPTION_ENTRIES);
+
+  const result: Record<string, TypstCompileOptionPreset> = {};
+  for (const [key, preset] of sorted) {
+    result[key] = preset;
+  }
+  return result;
 }
 
 export const DEFAULT_PREFS: PresenterPrefs = {
@@ -49,6 +115,8 @@ export const DEFAULT_PREFS: PresenterPrefs = {
   paneSplitRatio: DEFAULT_PANE_SPLIT_RATIO,
   readingSpeedPreset: DEFAULT_READING_SPEED_PRESET,
   typstBinaryPath: '',
+  typstCompileOptions: { ...DEFAULT_TYPST_COMPILE_OPTIONS },
+  typstCompileOptionsByFile: {},
 };
 
 export function clampNoteFontSize(px: number): number {
@@ -56,11 +124,19 @@ export function clampNoteFontSize(px: number): number {
   return Math.max(12, Math.min(40, Math.round(px)));
 }
 
+function clonePrefs(prefs: PresenterPrefs): PresenterPrefs {
+  return {
+    ...prefs,
+    typstCompileOptions: sanitizeTypstCompileOptionPreset(prefs.typstCompileOptions),
+    typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(prefs.typstCompileOptionsByFile),
+  };
+}
+
 export class StorageService {
   private dbPromise: Promise<IDBDatabase | null> | null = null;
   private readonly memDecks = new Map<string, StoredDeckRecord>();
   private readonly memNotes = new Map<string, DeckNotesBundle>();
-  private memPrefs: PresenterPrefs = { ...DEFAULT_PREFS };
+  private memPrefs: PresenterPrefs = clonePrefs(DEFAULT_PREFS);
   private readonly memSessions = new Map<string, StoredSessionSnapshot>();
 
   private openDb(): Promise<IDBDatabase | null> {
@@ -346,11 +422,21 @@ export class StorageService {
         typeof patch.typstBinaryPath === 'string'
           ? patch.typstBinaryPath.trim()
           : (current.typstBinaryPath ?? '').trim(),
+      typstCompileOptions: sanitizeTypstCompileOptionPreset(
+        patch.typstCompileOptions !== undefined
+          ? patch.typstCompileOptions
+          : current.typstCompileOptions,
+      ),
+      typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(
+        patch.typstCompileOptionsByFile !== undefined
+          ? patch.typstCompileOptionsByFile
+          : current.typstCompileOptionsByFile,
+      ),
     };
-    this.memPrefs = updated;
+    this.memPrefs = clonePrefs(updated);
 
     const db = await this.openDb();
-    if (!db) return updated;
+    if (!db) return clonePrefs(updated);
 
     await new Promise<void>((resolve) => {
       try {
@@ -363,12 +449,12 @@ export class StorageService {
         resolve();
       }
     });
-    return updated;
+    return clonePrefs(updated);
   }
 
   async getPrefs(): Promise<PresenterPrefs> {
     const db = await this.openDb();
-    if (!db) return { ...this.memPrefs };
+    if (!db) return clonePrefs(this.memPrefs);
 
     return new Promise<PresenterPrefs>((resolve) => {
       try {
@@ -387,15 +473,21 @@ export class StorageService {
             merged.readingSpeedPreset = normalizeReadingSpeedPreset(merged.readingSpeedPreset);
             merged.typstBinaryPath =
               typeof merged.typstBinaryPath === 'string' ? merged.typstBinaryPath.trim() : '';
-            this.memPrefs = merged;
-            resolve(merged);
+            merged.typstCompileOptions = sanitizeTypstCompileOptionPreset(
+              merged.typstCompileOptions,
+            );
+            merged.typstCompileOptionsByFile = sanitizeTypstCompileOptionsByFile(
+              merged.typstCompileOptionsByFile,
+            );
+            this.memPrefs = clonePrefs(merged);
+            resolve(clonePrefs(merged));
           } else {
-            resolve({ ...this.memPrefs });
+            resolve(clonePrefs(this.memPrefs));
           }
         };
-        req.onerror = () => resolve({ ...this.memPrefs });
+        req.onerror = () => resolve(clonePrefs(this.memPrefs));
       } catch {
-        resolve({ ...this.memPrefs });
+        resolve(clonePrefs(this.memPrefs));
       }
     });
   }

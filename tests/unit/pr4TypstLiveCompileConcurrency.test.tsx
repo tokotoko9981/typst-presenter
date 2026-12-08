@@ -41,6 +41,7 @@ vi.mock('../../src/core/platform/DesktopBridge.ts', () => ({
     mockState.compileListener = handler;
     return Promise.resolve(mockState.unlistenMock);
   },
+  pickDirectory: vi.fn().mockResolvedValue(null),
   pickTypstBinary: (...args: unknown[]) => mockState.pickTypstBinary(...args),
   pickTypstFile: (...args: unknown[]) => mockState.pickTypstFile(...args),
   readCompiledPdf: (...args: unknown[]) => mockState.readCompiledPdf(...args),

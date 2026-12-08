@@ -1,3 +1,5 @@
+import { formatDisplayPath } from './typstPathUtils.ts';
+
 export interface TypstDiagnostic {
   file?: string;
   line?: number;
@@ -8,7 +10,7 @@ export interface TypstDiagnostic {
 }
 
 function normalizeDiagnosticFile(rawPath: string): string {
-  return rawPath.replace(/^\\\\\?\\/, '').trim();
+  return formatDisplayPath(rawPath).trim();
 }
 
 /**

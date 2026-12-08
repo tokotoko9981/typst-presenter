@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   checkTypstCli,
   getPlatformInfo,
   isTauriRuntime,
   listTypstFonts,
   onTypstCompileResult,
+  pickDirectory,
   pickTypstBinary,
   pickTypstFile,
   readCompiledPdf,
@@ -14,6 +15,7 @@ import {
   type TypstCompileOptions,
 } from '../../../core/platform/DesktopBridge.ts';
 import { storageService } from '../../../core/storage/StorageService.ts';
+import type { TypstCompileOptionPreset } from '../../../core/storage/types.ts';
 import {
   parseTypstDiagnostics,
   type TypstDiagnostic,
@@ -23,9 +25,18 @@ import {
   type TypstHostOs,
 } from '../../../core/typst/typstInstallCommands.ts';
 import {
+  formatDisplayPath,
+  getParentDirectory,
+  normalizePathForStorageKey,
+} from '../../../core/typst/typstPathUtils.ts';
+import {
   parseTypstPdfpcQueryJson,
   type TypstPdfpcQueryResult,
 } from '../../../core/typst/typstPdfpcParser.ts';
+import {
+  suggestTypstRootForDiagnostics,
+  type TypstRootSuggestion,
+} from '../../../core/typst/typstRootSuggestion.ts';
 
 export type TypstBuildStatus = 'idle' | 'compiling' | 'ok' | 'error';
 
@@ -37,11 +48,24 @@ export interface UseTypstLiveCompileOptions {
   ) => Promise<void> | void;
 }
 
+interface CompileOptionValues {
+  rootDir: string;
+  inputsText: string;
+  fontPathsText: string;
+}
+
 function parseOptionLines(raw: string): string[] {
   return raw
     .split(/[\n,;]+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
+}
+
+function formatCliStatus(status: TypstCliStatus | null): TypstCliStatus | null {
+  if (!status) return null;
+  if (!status.path) return status;
+  const formatted = formatDisplayPath(status.path);
+  return formatted === status.path ? status : { ...status, path: formatted };
 }
 
 export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOptions) {
@@ -56,14 +80,16 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const [diagnostics, setDiagnostics] = useState<TypstDiagnostic[]>([]);
   const [rawStderr, setRawStderr] = useState<string>('');
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [rootDir, setRootDir] = useState<string>('');
-  const [inputsText, setInputsText] = useState<string>('');
-  const [fontPathsText, setFontPathsText] = useState<string>('');
+  const [rootDir, setRootDirState] = useState<string>('');
+  const [inputsText, setInputsTextState] = useState<string>('');
+  const [fontPathsText, setFontPathsTextState] = useState<string>('');
   const [fonts, setFonts] = useState<string[]>([]);
   const [loadingFonts, setLoadingFonts] = useState<boolean>(false);
   const [checkingCli, setCheckingCli] = useState<boolean>(false);
   const [pickingBinary, setPickingBinary] = useState<boolean>(false);
   const [pickingFile, setPickingFile] = useState<boolean>(false);
+  const [pickingRootDir, setPickingRootDir] = useState<boolean>(false);
+  const [pickingFontPath, setPickingFontPath] = useState<boolean>(false);
 
   const mountedRef = useRef(true);
   const latestBuildIdRef = useRef(0);
@@ -79,8 +105,18 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   typstBinaryPathRef.current = typstBinaryPath;
   const watchedPathRef = useRef(watchedPath);
   watchedPathRef.current = watchedPath;
+  const rootDirRef = useRef(rootDir);
+  rootDirRef.current = rootDir;
+  const inputsTextRef = useRef(inputsText);
+  inputsTextRef.current = inputsText;
+  const fontPathsTextRef = useRef(fontPathsText);
+  fontPathsTextRef.current = fontPathsText;
+  const optionsByFileRef = useRef<Record<string, TypstCompileOptionPreset>>({});
+  const optionsTouchedRef = useRef(false);
+
   const pickingBinaryRef = useRef(false);
   const pickingFileRef = useRef(false);
+  const pickingDirectoryRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -94,16 +130,93 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     };
   }, []);
 
+  const persistCompileOptions = useCallback(
+    (next: CompileOptionValues, filePathOverride?: string | null) => {
+      const preset: TypstCompileOptionPreset = {
+        rootDir: formatDisplayPath(next.rootDir).trim(),
+        inputsText: next.inputsText.trim(),
+        fontPathsText: next.fontPathsText.trim(),
+        updatedAt: Date.now(),
+      };
+      const targetPath = filePathOverride !== undefined ? filePathOverride : watchedPathRef.current;
+      const storageKey = targetPath ? normalizePathForStorageKey(targetPath) : '';
+      if (storageKey) {
+        const nextMap: Record<string, TypstCompileOptionPreset> = {
+          ...optionsByFileRef.current,
+          [storageKey]: preset,
+        };
+        optionsByFileRef.current = nextMap;
+        void Promise.resolve(
+          storageService.savePrefs({
+            typstCompileOptions: preset,
+            typstCompileOptionsByFile: nextMap,
+          }),
+        ).catch(() => {});
+      } else {
+        void Promise.resolve(
+          storageService.savePrefs({
+            typstCompileOptions: preset,
+          }),
+        ).catch(() => {});
+      }
+    },
+    [],
+  );
+
+  const setRootDir = useCallback(
+    (nextRootDir: string) => {
+      optionsTouchedRef.current = true;
+      const formatted = formatDisplayPath(nextRootDir);
+      rootDirRef.current = formatted;
+      setRootDirState(formatted);
+      persistCompileOptions({
+        rootDir: formatted,
+        inputsText: inputsTextRef.current,
+        fontPathsText: fontPathsTextRef.current,
+      });
+    },
+    [persistCompileOptions],
+  );
+
+  const setInputsText = useCallback(
+    (nextInputsText: string) => {
+      optionsTouchedRef.current = true;
+      inputsTextRef.current = nextInputsText;
+      setInputsTextState(nextInputsText);
+      persistCompileOptions({
+        rootDir: rootDirRef.current,
+        inputsText: nextInputsText,
+        fontPathsText: fontPathsTextRef.current,
+      });
+    },
+    [persistCompileOptions],
+  );
+
+  const setFontPathsText = useCallback(
+    (nextFontPathsText: string) => {
+      optionsTouchedRef.current = true;
+      fontPathsTextRef.current = nextFontPathsText;
+      setFontPathsTextState(nextFontPathsText);
+      persistCompileOptions({
+        rootDir: rootDirRef.current,
+        inputsText: inputsTextRef.current,
+        fontPathsText: nextFontPathsText,
+      });
+    },
+    [persistCompileOptions],
+  );
+
   const refreshCliStatus = useCallback(async (overridePath?: string) => {
     if (!isTauriRuntime()) return null;
     const seq = ++cliCheckSeqRef.current;
     setCheckingCli(true);
     try {
       const effectivePath = (overridePath ?? typstBinaryPathRef.current).trim();
-      const status = await checkTypstCli(effectivePath || undefined);
+      const rawStatus = await checkTypstCli(effectivePath || undefined);
       if (!mountedRef.current || cliCheckSeqRef.current !== seq) {
         return null;
       }
+      const status = formatCliStatus(rawStatus);
       cliStatusRef.current = status;
       setCliStatus(status);
       return status;
@@ -129,12 +242,41 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
           detectHostOs(platform.os, typeof navigator !== 'undefined' ? navigator.userAgent : null),
         );
       }
+      if (prefs?.typstCompileOptionsByFile && typeof prefs.typstCompileOptionsByFile === 'object') {
+        const normalizedLoaded: Record<string, TypstCompileOptionPreset> = {};
+        for (const [rawKey, preset] of Object.entries(prefs.typstCompileOptionsByFile)) {
+          const key = normalizePathForStorageKey(rawKey);
+          if (!key || !preset) continue;
+          normalizedLoaded[key] = {
+            rootDir: formatDisplayPath(preset.rootDir ?? '').trim(),
+            inputsText: (preset.inputsText ?? '').trim(),
+            fontPathsText: (preset.fontPathsText ?? '').trim(),
+            updatedAt: preset.updatedAt ?? 0,
+          };
+        }
+        optionsByFileRef.current = {
+          ...normalizedLoaded,
+          ...optionsByFileRef.current,
+        };
+      }
+      if (!optionsTouchedRef.current && prefs?.typstCompileOptions) {
+        const restoredRoot = formatDisplayPath(prefs.typstCompileOptions.rootDir ?? '').trim();
+        const restoredInputs = (prefs.typstCompileOptions.inputsText ?? '').trim();
+        const restoredFontPaths = (prefs.typstCompileOptions.fontPathsText ?? '').trim();
+        rootDirRef.current = restoredRoot;
+        inputsTextRef.current = restoredInputs;
+        fontPathsTextRef.current = restoredFontPaths;
+        setRootDirState(restoredRoot);
+        setInputsTextState(restoredInputs);
+        setFontPathsTextState(restoredFontPaths);
+      }
       if (cliCheckSeqRef.current !== seq) return;
-      const restoredPath = (prefs?.typstBinaryPath ?? '').trim();
+      const restoredPath = formatDisplayPath((prefs?.typstBinaryPath ?? '').trim());
       typstBinaryPathRef.current = restoredPath;
       setTypstBinaryPath(restoredPath);
-      const status = await checkTypstCli(restoredPath || undefined);
+      const rawStatus = await checkTypstCli(restoredPath || undefined);
       if (!active || !mountedRef.current || cliCheckSeqRef.current !== seq) return;
+      const status = formatCliStatus(rawStatus);
       cliStatusRef.current = status;
       setCliStatus(status);
     })();
@@ -158,8 +300,9 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
       if (eventBuildId <= latestBuildIdRef.current) return;
       latestBuildIdRef.current = eventBuildId;
 
-      watchedPathRef.current = event.filePath;
-      setWatchedPath(event.filePath);
+      const displayFilePath = formatDisplayPath(event.filePath);
+      watchedPathRef.current = displayFilePath;
+      setWatchedPath(displayFilePath);
       setLastDurationMs(event.durationMs);
 
       if (!event.ok) {
@@ -223,10 +366,15 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   }, []);
 
   const buildCompileOptions = useCallback(
-    (overrideTypstPath?: string): TypstCompileOptions => {
-      const root = rootDir.trim();
-      const inputs = parseOptionLines(inputsText);
-      const fontPaths = parseOptionLines(fontPathsText);
+    (
+      overrideTypstPath?: string,
+      overrideOptions?: Partial<CompileOptionValues>,
+    ): TypstCompileOptions => {
+      const root = formatDisplayPath(overrideOptions?.rootDir ?? rootDirRef.current).trim();
+      const inputs = parseOptionLines(overrideOptions?.inputsText ?? inputsTextRef.current);
+      const fontPaths = parseOptionLines(
+        overrideOptions?.fontPathsText ?? fontPathsTextRef.current,
+      );
       const customTypstPath = (overrideTypstPath ?? typstBinaryPathRef.current).trim();
       return {
         ...(root ? { root } : {}),
@@ -235,13 +383,23 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         ...(customTypstPath ? { typstPath: customTypstPath } : {}),
       };
     },
-    [rootDir, inputsText, fontPathsText],
+    [],
   );
 
   const startWatchPath = useCallback(
-    async (filePath: string, overrideTypstPath?: string) => {
+    async (
+      filePath: string,
+      overrideTypstPath?: string,
+      explicitOptions?: Partial<CompileOptionValues>,
+    ) => {
       const session = ++watchSessionRef.current;
       watchStoppedRef.current = true;
+      const displayFilePath = formatDisplayPath(filePath);
+      const prevKey = watchedPathRef.current
+        ? normalizePathForStorageKey(watchedPathRef.current)
+        : '';
+      const nextKey = normalizePathForStorageKey(displayFilePath);
+      const isSwitchingFile = nextKey.length > 0 && nextKey !== prevKey;
 
       const status = await refreshCliStatus(overrideTypstPath);
       if (!mountedRef.current || watchSessionRef.current !== session) {
@@ -251,12 +409,38 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         setDrawerOpen(true);
         return false;
       }
-      watchedPathRef.current = filePath;
-      setWatchedPath(filePath);
+
+      let effectiveOverride = explicitOptions;
+      if (!explicitOptions && isSwitchingFile) {
+        const savedPreset = optionsByFileRef.current[nextKey];
+        if (savedPreset) {
+          optionsTouchedRef.current = true;
+          const restoredRoot = formatDisplayPath(savedPreset.rootDir ?? '').trim();
+          const restoredInputs = (savedPreset.inputsText ?? '').trim();
+          const restoredFontPaths = (savedPreset.fontPathsText ?? '').trim();
+          rootDirRef.current = restoredRoot;
+          inputsTextRef.current = restoredInputs;
+          fontPathsTextRef.current = restoredFontPaths;
+          setRootDirState(restoredRoot);
+          setInputsTextState(restoredInputs);
+          setFontPathsTextState(restoredFontPaths);
+          effectiveOverride = {
+            rootDir: restoredRoot,
+            inputsText: restoredInputs,
+            fontPathsText: restoredFontPaths,
+          };
+        }
+      }
+
+      watchedPathRef.current = displayFilePath;
+      setWatchedPath(displayFilePath);
       setBuildStatus('compiling');
       watchStoppedRef.current = false;
       try {
-        await startTypstWatch(filePath, buildCompileOptions(overrideTypstPath));
+        await startTypstWatch(
+          displayFilePath,
+          buildCompileOptions(overrideTypstPath, effectiveOverride),
+        );
         if (!mountedRef.current || watchSessionRef.current !== session || watchStoppedRef.current) {
           return false;
         }
@@ -277,11 +461,11 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
 
   const applyTypstBinaryPath = useCallback(
     async (nextPath: string) => {
-      const trimmed = nextPath.trim();
+      const trimmed = formatDisplayPath(nextPath).trim();
       const applySeq = ++cliCheckSeqRef.current;
       typstBinaryPathRef.current = trimmed;
       setTypstBinaryPath(trimmed);
-      await storageService.savePrefs({ typstBinaryPath: trimmed }).catch(() => {});
+      await Promise.resolve(storageService.savePrefs({ typstBinaryPath: trimmed })).catch(() => {});
       if (!mountedRef.current || cliCheckSeqRef.current !== applySeq) {
         return null;
       }
@@ -319,6 +503,66 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     return await applyTypstBinaryPath('');
   }, [applyTypstBinaryPath]);
 
+  const pickRootDir = useCallback(async () => {
+    if (pickingDirectoryRef.current) return null;
+    pickingDirectoryRef.current = true;
+    setPickingRootDir(true);
+    try {
+      const defaultPath =
+        rootDirRef.current.trim() ||
+        getParentDirectory(watchedPathRef.current ?? '') ||
+        undefined;
+      const picked = await pickDirectory({ defaultPath });
+      if (!picked || !mountedRef.current) {
+        return null;
+      }
+      const formatted = formatDisplayPath(picked).trim();
+      if (!formatted) {
+        return null;
+      }
+      setRootDir(formatted);
+      return formatted;
+    } finally {
+      pickingDirectoryRef.current = false;
+      if (mountedRef.current) {
+        setPickingRootDir(false);
+      }
+    }
+  }, [setRootDir]);
+
+  const pickFontPath = useCallback(async () => {
+    if (pickingDirectoryRef.current) return null;
+    pickingDirectoryRef.current = true;
+    setPickingFontPath(true);
+    try {
+      const defaultPath = getParentDirectory(watchedPathRef.current ?? '') || undefined;
+      const picked = await pickDirectory({ defaultPath });
+      if (!picked || !mountedRef.current) {
+        return null;
+      }
+      const formatted = formatDisplayPath(picked).trim();
+      if (!formatted) {
+        return null;
+      }
+      const existing = parseOptionLines(fontPathsTextRef.current);
+      const pickedKey = normalizePathForStorageKey(formatted);
+      const alreadyIncluded = existing.some(
+        (entry) => normalizePathForStorageKey(entry) === pickedKey,
+      );
+      if (!alreadyIncluded) {
+        const currentRaw = fontPathsTextRef.current.trim();
+        const nextText = currentRaw.length > 0 ? `${currentRaw}, ${formatted}` : formatted;
+        setFontPathsText(nextText);
+      }
+      return formatted;
+    } finally {
+      pickingDirectoryRef.current = false;
+      if (mountedRef.current) {
+        setPickingFontPath(false);
+      }
+    }
+  }, [setFontPathsText]);
+
   const pickAndStartWatch = useCallback(async () => {
     if (pickingFileRef.current) return false;
     pickingFileRef.current = true;
@@ -348,9 +592,38 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   }, [refreshCliStatus, startWatchPath]);
 
   const recompileNow = useCallback(async () => {
-    if (!watchedPath) return;
-    await startWatchPath(watchedPath);
-  }, [watchedPath, startWatchPath]);
+    const target = watchedPathRef.current;
+    if (!target) return;
+    await startWatchPath(target);
+  }, [startWatchPath]);
+
+  const rootSuggestion = useMemo<TypstRootSuggestion | null>(() => {
+    if (buildStatus !== 'error') return null;
+    return suggestTypstRootForDiagnostics(diagnostics, rawStderr, watchedPath, rootDir);
+  }, [buildStatus, diagnostics, rawStderr, watchedPath, rootDir]);
+
+  const applySuggestedRootAndRecompile = useCallback(
+    async (suggestedRoot: string) => {
+      const formatted = formatDisplayPath(suggestedRoot).trim();
+      if (!formatted) return false;
+      optionsTouchedRef.current = true;
+      rootDirRef.current = formatted;
+      setRootDirState(formatted);
+      persistCompileOptions({
+        rootDir: formatted,
+        inputsText: inputsTextRef.current,
+        fontPathsText: fontPathsTextRef.current,
+      });
+      const target = watchedPathRef.current;
+      if (!target) return false;
+      return await startWatchPath(target, undefined, {
+        rootDir: formatted,
+        inputsText: inputsTextRef.current,
+        fontPathsText: fontPathsTextRef.current,
+      });
+    },
+    [persistCompileOptions, startWatchPath],
+  );
 
   const stopWatch = useCallback(async () => {
     watchStoppedRef.current = true;
@@ -370,7 +643,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     try {
       const customPath = typstBinaryPathRef.current.trim();
       const list = await listTypstFonts(
-        parseOptionLines(fontPathsText),
+        parseOptionLines(fontPathsTextRef.current),
         customPath || undefined,
       );
       if (mountedRef.current) {
@@ -385,7 +658,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         setLoadingFonts(false);
       }
     }
-  }, [fontPathsText]);
+  }, []);
 
   return {
     cliStatus,
@@ -396,6 +669,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     lastDurationMs,
     diagnostics,
     rawStderr,
+    rootSuggestion,
     drawerOpen,
     setDrawerOpen,
     rootDir,
@@ -409,13 +683,18 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     checkingCli,
     pickingBinary,
     pickingFile,
+    pickingRootDir,
+    pickingFontPath,
     refreshCliStatus,
     applyTypstBinaryPath,
     pickTypstBinaryPath,
     clearTypstBinaryPath,
+    pickRootDir,
+    pickFontPath,
     pickAndStartWatch,
     startWatchPath,
     recompileNow,
+    applySuggestedRootAndRecompile,
     stopWatch,
     refreshFonts,
   };

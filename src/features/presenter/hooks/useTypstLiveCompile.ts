@@ -65,6 +65,12 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const [pickingBinary, setPickingBinary] = useState<boolean>(false);
   const [pickingFile, setPickingFile] = useState<boolean>(false);
 
+  const mountedRef = useRef(true);
+  const latestBuildIdRef = useRef(0);
+  const watchSessionRef = useRef(0);
+  const watchStoppedRef = useRef(false);
+  const cliCheckSeqRef = useRef(0);
+
   const onCompiledPdfRef = useRef(onCompiledPdf);
   onCompiledPdfRef.current = onCompiledPdf;
   const cliStatusRef = useRef(cliStatus);
@@ -76,41 +82,61 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const pickingBinaryRef = useRef(false);
   const pickingFileRef = useRef(false);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    watchStoppedRef.current = false;
+    return () => {
+      mountedRef.current = false;
+      watchStoppedRef.current = true;
+      watchSessionRef.current += 1;
+      cliCheckSeqRef.current += 1;
+      void Promise.resolve(stopTypstWatch()).catch(() => {});
+    };
+  }, []);
+
   const refreshCliStatus = useCallback(async (overridePath?: string) => {
     if (!isTauriRuntime()) return null;
+    const seq = ++cliCheckSeqRef.current;
     setCheckingCli(true);
     try {
       const effectivePath = (overridePath ?? typstBinaryPathRef.current).trim();
       const status = await checkTypstCli(effectivePath || undefined);
+      if (!mountedRef.current || cliCheckSeqRef.current !== seq) {
+        return null;
+      }
       cliStatusRef.current = status;
       setCliStatus(status);
       return status;
     } finally {
-      setCheckingCli(false);
+      if (mountedRef.current && cliCheckSeqRef.current === seq) {
+        setCheckingCli(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let active = true;
+    const seq = ++cliCheckSeqRef.current;
     void (async () => {
       const [prefs, platform] = await Promise.all([
         storageService.getPrefs().catch(() => null),
         getPlatformInfo().catch(() => null),
       ]);
-      if (!active) return;
+      if (!active || !mountedRef.current) return;
       if (platform?.os) {
         setHostOs(
           detectHostOs(platform.os, typeof navigator !== 'undefined' ? navigator.userAgent : null),
         );
       }
+      if (cliCheckSeqRef.current !== seq) return;
       const restoredPath = (prefs?.typstBinaryPath ?? '').trim();
       typstBinaryPathRef.current = restoredPath;
       setTypstBinaryPath(restoredPath);
       const status = await checkTypstCli(restoredPath || undefined);
-      if (active) {
-        setCliStatus(status);
-      }
+      if (!active || !mountedRef.current || cliCheckSeqRef.current !== seq) return;
+      cliStatusRef.current = status;
+      setCliStatus(status);
     })();
     return () => {
       active = false;
@@ -123,7 +149,16 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     let unlisten: (() => void) | null = null;
 
     void onTypstCompileResult(async (event) => {
-      if (!active) return;
+      if (!active || !mountedRef.current || watchStoppedRef.current) return;
+      const eventSession = watchSessionRef.current;
+      const eventBuildId =
+        typeof event.buildId === 'number' && Number.isFinite(event.buildId)
+          ? event.buildId
+          : latestBuildIdRef.current + 1;
+      if (eventBuildId <= latestBuildIdRef.current) return;
+      latestBuildIdRef.current = eventBuildId;
+
+      watchedPathRef.current = event.filePath;
       setWatchedPath(event.filePath);
       setLastDurationMs(event.durationMs);
 
@@ -140,13 +175,29 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
 
       try {
         const pdfBytes = await readCompiledPdf();
-        if (!active) return;
+        if (
+          !active ||
+          !mountedRef.current ||
+          watchStoppedRef.current ||
+          watchSessionRef.current !== eventSession ||
+          latestBuildIdRef.current !== eventBuildId
+        ) {
+          return;
+        }
         const queryResult = event.pdfpcQueryJson
           ? parseTypstPdfpcQueryJson(event.pdfpcQueryJson)
           : null;
         await onCompiledPdfRef.current(pdfBytes, event.fileName, queryResult);
       } catch (err) {
-        if (!active) return;
+        if (
+          !active ||
+          !mountedRef.current ||
+          watchStoppedRef.current ||
+          watchSessionRef.current !== eventSession ||
+          latestBuildIdRef.current !== eventBuildId
+        ) {
+          return;
+        }
         setBuildStatus('error');
         const msg = err instanceof Error ? err.message : String(err);
         setDiagnostics([
@@ -189,17 +240,31 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
 
   const startWatchPath = useCallback(
     async (filePath: string, overrideTypstPath?: string) => {
+      const session = ++watchSessionRef.current;
+      watchStoppedRef.current = true;
+
       const status = await refreshCliStatus(overrideTypstPath);
+      if (!mountedRef.current || watchSessionRef.current !== session) {
+        return false;
+      }
       if (status && !status.available) {
         setDrawerOpen(true);
         return false;
       }
+      watchedPathRef.current = filePath;
       setWatchedPath(filePath);
       setBuildStatus('compiling');
+      watchStoppedRef.current = false;
       try {
         await startTypstWatch(filePath, buildCompileOptions(overrideTypstPath));
+        if (!mountedRef.current || watchSessionRef.current !== session || watchStoppedRef.current) {
+          return false;
+        }
         return true;
       } catch (err) {
+        if (!mountedRef.current || watchSessionRef.current !== session || watchStoppedRef.current) {
+          return false;
+        }
         const msg = err instanceof Error ? err.message : String(err);
         setBuildStatus('error');
         setDiagnostics([{ severity: 'error', message: msg, raw: msg }]);
@@ -213,11 +278,18 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const applyTypstBinaryPath = useCallback(
     async (nextPath: string) => {
       const trimmed = nextPath.trim();
+      const applySeq = ++cliCheckSeqRef.current;
       typstBinaryPathRef.current = trimmed;
       setTypstBinaryPath(trimmed);
       await storageService.savePrefs({ typstBinaryPath: trimmed }).catch(() => {});
+      if (!mountedRef.current || cliCheckSeqRef.current !== applySeq) {
+        return null;
+      }
       const status = await refreshCliStatus(trimmed);
-      if (status?.available && watchedPathRef.current) {
+      if (!mountedRef.current || !status) {
+        return status;
+      }
+      if (status.available && watchedPathRef.current) {
         await startWatchPath(watchedPathRef.current, trimmed);
       }
       return status;
@@ -231,13 +303,15 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     setPickingBinary(true);
     try {
       const picked = await pickTypstBinary();
-      if (!picked) {
+      if (!picked || !mountedRef.current) {
         return null;
       }
       return await applyTypstBinaryPath(picked);
     } finally {
       pickingBinaryRef.current = false;
-      setPickingBinary(false);
+      if (mountedRef.current) {
+        setPickingBinary(false);
+      }
     }
   }, [applyTypstBinaryPath]);
 
@@ -252,19 +326,24 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     try {
       if (!cliStatusRef.current?.available) {
         const status = await refreshCliStatus();
+        if (!mountedRef.current) {
+          return false;
+        }
         if (status && !status.available) {
           setDrawerOpen(true);
           return false;
         }
       }
       const picked = await pickTypstFile();
-      if (!picked) {
+      if (!picked || !mountedRef.current) {
         return false;
       }
       return await startWatchPath(picked);
     } finally {
       pickingFileRef.current = false;
-      setPickingFile(false);
+      if (mountedRef.current) {
+        setPickingFile(false);
+      }
     }
   }, [refreshCliStatus, startWatchPath]);
 
@@ -274,11 +353,16 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   }, [watchedPath, startWatchPath]);
 
   const stopWatch = useCallback(async () => {
+    watchStoppedRef.current = true;
+    watchSessionRef.current += 1;
+    watchedPathRef.current = null;
+    if (mountedRef.current) {
+      setWatchedPath(null);
+      setBuildStatus('idle');
+      setDiagnostics([]);
+      setRawStderr('');
+    }
     await stopTypstWatch();
-    setWatchedPath(null);
-    setBuildStatus('idle');
-    setDiagnostics([]);
-    setRawStderr('');
   }, []);
 
   const refreshFonts = useCallback(async () => {
@@ -289,11 +373,17 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         parseOptionLines(fontPathsText),
         customPath || undefined,
       );
-      setFonts(list);
+      if (mountedRef.current) {
+        setFonts(list);
+      }
     } catch {
-      setFonts([]);
+      if (mountedRef.current) {
+        setFonts([]);
+      }
     } finally {
-      setLoadingFonts(false);
+      if (mountedRef.current) {
+        setLoadingFonts(false);
+      }
     }
   }, [fontPathsText]);
 

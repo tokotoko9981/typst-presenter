@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QrCodeSvg } from '../../components/QrCodeSvg.tsx';
 import { SlideStage } from '../../components/SlideStage.tsx';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { PdfEngine } from '../../core/pdf/PdfEngine.ts';
@@ -9,7 +10,7 @@ import {
   isTauriRuntime,
   setAudienceWindowFullscreen,
 } from '../../core/platform/DesktopBridge.ts';
-import { generateQrSvg } from '../../core/qr/qrSvg.ts';
+import { sanitizeQrUrl } from '../../core/qr/qrUrl.ts';
 import { storageService } from '../../core/storage/StorageService.ts';
 import { SyncBridge } from '../../core/sync/SyncBridge.ts';
 import type {
@@ -508,11 +509,11 @@ export function AudienceView() {
   }, [sessionId, toggleFullscreen, exitFullscreen, loadDeckFromStorage, updateDisplayedPage]);
 
   const { slideRegion } = resolveSplitCropRegions(cropMode, swapSplitHalves);
-  const qrSvgMarkup = useMemo(() => {
-    if (!qrOverlay.visible || qrOverlay.url.trim().length === 0) {
-      return '';
+  const validQrUrl = useMemo(() => {
+    if (!qrOverlay.visible) {
+      return null;
     }
-    return generateQrSvg(qrOverlay.url);
+    return sanitizeQrUrl(qrOverlay.url);
   }, [qrOverlay.visible, qrOverlay.url]);
 
   const progressPct =
@@ -584,7 +585,7 @@ export function AudienceView() {
       )}
 
       {/* Q&A QR Code Instant Overlay */}
-      {curtainMode === 'none' && qrOverlay.visible && qrSvgMarkup && (
+      {curtainMode === 'none' && qrOverlay.visible && validQrUrl && (
         <div
           data-testid="audience-qr-overlay"
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-6"
@@ -593,15 +594,16 @@ export function AudienceView() {
             <div
               data-testid="audience-qr-svg"
               className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full"
-              dangerouslySetInnerHTML={{ __html: qrSvgMarkup }}
-            />
+            >
+              <QrCodeSvg value={validQrUrl} />
+            </div>
             {qrOverlay.label && qrOverlay.label.trim().length > 0 && (
               <div className="mt-3 text-center text-sm font-semibold text-slate-900">
                 {qrOverlay.label}
               </div>
             )}
             <div className="mt-1.5 max-w-xs break-all text-center font-mono text-xs text-slate-600">
-              {qrOverlay.url}
+              {validQrUrl}
             </div>
           </div>
         </div>

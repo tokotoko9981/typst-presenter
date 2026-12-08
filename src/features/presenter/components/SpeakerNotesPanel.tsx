@@ -9,8 +9,60 @@ import {
   Save,
   Upload,
 } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components } from 'react-markdown';
 import type { Locale, TranslationDict } from '../../../core/i18n/translations.ts';
+
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
+function sanitizeMarkdownHref(rawHref: string): string {
+  const trimmed = rawHref.trim();
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) {
+    return '';
+  }
+  if (trimmed.startsWith('#')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.protocol === 'http:' ||
+      parsed.protocol === 'https:' ||
+      parsed.protocol === 'mailto:'
+    ) {
+      return trimmed;
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeMarkdownUrl(url: string, key: string): string {
+  if (key === 'src') {
+    return '';
+  }
+  return sanitizeMarkdownHref(url);
+}
+
+const SAFE_MARKDOWN_COMPONENTS: Components = {
+  img: ({ alt }) => {
+    const label = typeof alt === 'string' ? alt.trim() : '';
+    return label ? (
+      <span className="italic text-[var(--tp-text-muted)]">[{label}]</span>
+    ) : null;
+  },
+  a: ({ href, children, node: _node, ...rest }) => {
+    const safeHref = typeof href === 'string' ? sanitizeMarkdownHref(href) : '';
+    if (!safeHref) {
+      return <span>{children}</span>;
+    }
+    return (
+      <a {...rest} href={safeHref} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    );
+  },
+};
 
 export interface SpeakerNotesPanelProps {
   locale: Locale;
@@ -312,7 +364,12 @@ export function SpeakerNotesPanel({
           className="prose prose-sm max-w-none flex-1 overflow-y-auto leading-relaxed text-[var(--tp-text-primary)] [overflow-wrap:anywhere] dark:prose-invert"
         >
           {currentSlideMarkdown.trim().length > 0 ? (
-            <ReactMarkdown>{currentSlideMarkdown}</ReactMarkdown>
+            <ReactMarkdown
+              urlTransform={sanitizeMarkdownUrl}
+              components={SAFE_MARKDOWN_COMPONENTS}
+            >
+              {currentSlideMarkdown}
+            </ReactMarkdown>
           ) : (
             <div className="flex flex-col items-start gap-2.5 py-2">
               <p

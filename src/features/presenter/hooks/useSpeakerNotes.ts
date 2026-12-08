@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { pickNotesFileHandle } from '../../../core/files/FileWatchService.ts';
+import { sanitizeQrUrl } from '../../../core/qr/qrUrl.ts';
 import {
   detectNotesSourceFormat,
   evaluateDirectOverwrite,
@@ -238,23 +239,24 @@ export function useSpeakerNotes({
 
       const mergedSlides =
         slideNums.length > 0 ? parsed.slides : (notesBundleRef.current?.slides ?? {});
+      const safeParsedQrUrl = sanitizeQrUrl(parsed.qrUrl);
       const updatedBundle: DeckNotesBundle = {
         version: 1,
         deckId: targetDeckId,
         fileName: targetFileName,
         globalTargetSeconds: nextDuration * 60,
         lastMinutesWarning: nextWarning,
-        ...(parsed.qrUrl ? { qrUrl: parsed.qrUrl } : {}),
+        ...(safeParsedQrUrl ? { qrUrl: safeParsedQrUrl } : {}),
         ...(parsed.qrLabel ? { qrLabel: parsed.qrLabel } : {}),
         noteFontSizePx: nextFont,
         slides: mergedSlides,
       };
       setNotesBundle(updatedBundle);
       await storageService.saveNotes(updatedBundle);
-      if (parsed.qrUrl) {
+      if (safeParsedQrUrl) {
         setQrOverlay((prev) => ({
           visible: prev.visible,
-          url: parsed.qrUrl!,
+          url: safeParsedQrUrl,
           label: parsed.qrLabel ?? prev.label ?? '',
         }));
       }

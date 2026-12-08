@@ -12,6 +12,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: [
         'favicon.svg',
+        'theme-init.js',
         'icon.svg',
         'icon-192.png',
         'icon-512.png',

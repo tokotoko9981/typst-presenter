@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { clampChimeVolume } from '../../../core/audio/ChimeEngine.ts';
 import { DEFAULT_PREFS, storageService } from '../../../core/storage/StorageService.ts';
 import type { PresenterPrefs } from '../../../core/storage/types.ts';
 import { RehearsalTracker } from '../../../core/timer/RehearsalTracker.ts';
 import { computeTimerSnapshot } from '../../../core/timer/TimerEngine.ts';
 import { useChimeAlerts } from './useChimeAlerts.ts';
+
+export interface TimerClockState {
+  running: boolean;
+  accumulatedElapsedMs: number;
+  lastResumeTimestampMs: number | null;
+  slideAccumulatedElapsedMs: number;
+  slideLastResumeTimestampMs: number | null;
+  countdownMinutes: number;
+  lastMinutesWarning: number;
+  slideTargetSeconds: number | undefined;
+}
 
 export interface UseTimerAndRehearsalOptions {
   currentPage: number;
@@ -41,6 +52,8 @@ export function useTimerAndRehearsal({
     String(DEFAULT_PREFS.lastMinutesWarning),
   );
   const [autoStartTimerOnFirstNav, setAutoStartTimerOnFirstNav] = useState<boolean>(false);
+  // Updated only on discrete timer events (start/pause/reset/navigate/refreshNowTick)
+  // rather than a 200ms root interval, eliminating PresenterConsole re-renders while running.
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [primaryTimerView, setPrimaryTimerView] = useState<'remaining' | 'elapsed'>('remaining');
   const [chimeEnabled, setChimeEnabled] = useState<boolean>(false);
@@ -54,21 +67,14 @@ export function useTimerAndRehearsal({
   const onGlobalTargetSecondsChangeRef = useRef(onGlobalTargetSecondsChange);
   onGlobalTargetSecondsChangeRef.current = onGlobalTargetSecondsChange;
 
-  // Interval tick for timer & wall clock
-  useEffect(() => {
-    const intervalMs = timerRunning ? 200 : 1000;
-    const id = setInterval(() => {
-      setNowTick(Date.now());
-    }, intervalMs);
-    return () => clearInterval(id);
-  }, [timerRunning]);
-
   const applyCountdownMinutes = useCallback((minutes: number) => {
+    setNowTick(Date.now());
     setCountdownMinutes(minutes);
     setCountdownInputText(String(minutes));
   }, []);
 
   const applyLastMinutesWarning = useCallback((minutes: number) => {
+    setNowTick(Date.now());
     setLastMinutesWarning(minutes);
     setLastMinutesInputText(String(minutes));
   }, []);
@@ -181,19 +187,17 @@ export function useTimerAndRehearsal({
     rehearsalTrackerRef.current.reset(page);
   }, []);
 
-  const timerSnapshot = useMemo(
-    () =>
-      computeTimerSnapshot({
-        running: timerRunning,
-        accumulatedElapsedMs,
-        lastResumeTimestampMs: lastResumeMs,
-        slideAccumulatedElapsedMs: slideAccumulatedMs,
-        slideLastResumeTimestampMs: slideLastResumeMs,
-        countdownMinutes,
-        lastMinutesWarning,
-        slideTargetSeconds: currentSlideTargetSeconds,
-        nowMs: nowTick,
-      }),
+  const timerClockState = useMemo<TimerClockState>(
+    () => ({
+      running: timerRunning,
+      accumulatedElapsedMs,
+      lastResumeTimestampMs: lastResumeMs,
+      slideAccumulatedElapsedMs: slideAccumulatedMs,
+      slideLastResumeTimestampMs: slideLastResumeMs,
+      countdownMinutes,
+      lastMinutesWarning,
+      slideTargetSeconds: currentSlideTargetSeconds,
+    }),
     [
       timerRunning,
       accumulatedElapsedMs,
@@ -203,8 +207,28 @@ export function useTimerAndRehearsal({
       countdownMinutes,
       lastMinutesWarning,
       currentSlideTargetSeconds,
-      nowTick,
     ],
+  );
+
+  const timerClockStateRef = useRef<TimerClockState>(timerClockState);
+  timerClockStateRef.current = timerClockState;
+
+  const timerSnapshot = useMemo(
+    () =>
+      computeTimerSnapshot({
+        ...timerClockState,
+        nowMs: nowTick,
+      }),
+    [timerClockState, nowTick],
+  );
+
+  const getLiveRemainingMs = useCallback(
+    () =>
+      computeTimerSnapshot({
+        ...timerClockStateRef.current,
+        nowMs: Date.now(),
+      }).remainingMs,
+    [],
   );
 
   const { ringManual, lastBell } = useChimeAlerts({
@@ -212,6 +236,7 @@ export function useTimerAndRehearsal({
     volume: chimeVolume,
     running: timerRunning,
     remainingMs: timerSnapshot.remainingMs,
+    getRemainingMs: getLiveRemainingMs,
     lastMinutesWarning,
     countdownMinutes,
     resetToken: chimeResetToken,
@@ -219,7 +244,7 @@ export function useTimerAndRehearsal({
 
   const rehearsalReport = useMemo(() => {
     if (!statsModalOpen || numPages <= 0) return null;
-    return rehearsalTrackerRef.current.buildReport(numPages, targetSecondsByPage, nowTick);
+    return rehearsalTrackerRef.current.buildReport(numPages, targetSecondsByPage, Date.now());
   }, [statsModalOpen, numPages, targetSecondsByPage, nowTick]);
 
   const commitDurationInput = useCallback(
@@ -227,6 +252,7 @@ export function useTimerAndRehearsal({
       const parsed = Number.parseFloat(raw);
       if (Number.isFinite(parsed) && parsed > 0) {
         const clamped = Math.min(600, Math.max(1, Math.round(parsed)));
+        setNowTick(Date.now());
         setCountdownMinutes(clamped);
         setCountdownInputText(String(clamped));
         void storageService.savePrefs({ countdownMinutes: clamped });
@@ -243,6 +269,7 @@ export function useTimerAndRehearsal({
       const parsed = Number.parseFloat(raw);
       if (Number.isFinite(parsed) && parsed >= 0) {
         const clamped = Math.min(120, Math.max(0, Math.round(parsed)));
+        setNowTick(Date.now());
         setLastMinutesWarning(clamped);
         setLastMinutesInputText(String(clamped));
         void storageService.savePrefs({ lastMinutesWarning: clamped });
@@ -266,6 +293,7 @@ export function useTimerAndRehearsal({
     primaryTimerView,
     chimeEnabled,
     chimeVolume,
+    timerClockState,
     timerSnapshot,
     ringManual,
     lastBell,

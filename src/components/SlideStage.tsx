@@ -26,6 +26,9 @@ export const LASER_COLOR_SWATCHES = [
   { id: 'blue', label: 'Blue', hex: '#3b82f6' },
 ] as const;
 
+const LASER_TRAIL_TTL_MS = 150;
+const STROKE_LIVE_THROTTLE_MS = 40;
+
 export function parseHexRgb(hex: string): [number, number, number] {
   const clean = hex.trim().replace(/^#/, '');
   if (/^[0-9a-fA-F]{6}$/.test(clean)) {
@@ -136,7 +139,11 @@ export function SlideStage({
   const zoomDetailCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const laserTrailRef = useRef<Array<{ x: number; y: number; ts: number }>>([]);
-  const [trailTick, setTrailTick] = useState<number>(0);
+  const laserTrailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const localLaserPointRef = useRef<NormalizedPoint | null>(laserPoint);
+  const localSpotlightPointRef = useRef<NormalizedPoint | null>(spotlightPoint);
+  const lastHoverPointRef = useRef<NormalizedPoint | null>(null);
+  const overlayRafIdRef = useRef<number | null>(null);
   const [spotlightPinned, setSpotlightPinned] = useState<boolean>(false);
   const [settledZoom, setSettledZoom] = useState<ZoomState | null>(null);
   const [detailRendered, setDetailRendered] = useState<{
@@ -154,7 +161,11 @@ export function SlideStage({
     height: 360,
   });
   const [links, setLinks] = useState<PdfLinkAnnotation[]>([]);
-  const [activeDraftStroke, setActiveDraftStroke] = useState<InkStroke | null>(null);
+  const [isDrawingStroke, setIsDrawingStroke] = useState<boolean>(false);
+  const activeDraftStrokeRef = useRef<InkStroke | null>(null);
+  const strokeLiveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastStrokeLiveTsRef = useRef<number>(-Infinity);
+  const pendingStrokeLiveRef = useRef<boolean>(false);
 
   const touchStartRef = useRef<{ startX: number; lastX: number; startY: number; lastY: number } | null>(
     null,
@@ -179,6 +190,12 @@ export function SlideStage({
   onZoomChangeRef.current = onZoomChange;
   const onSpotlightRadiusDeltaRef = useRef(onSpotlightRadiusDelta);
   onSpotlightRadiusDeltaRef.current = onSpotlightRadiusDelta;
+  const onStrokeLiveUpdateRef = useRef(onStrokeLiveUpdate);
+  onStrokeLiveUpdateRef.current = onStrokeLiveUpdate;
+  const onStrokeCommitRef = useRef(onStrokeCommit);
+  onStrokeCommitRef.current = onStrokeCommit;
+  const propLaserPointRef = useRef(laserPoint);
+  propLaserPointRef.current = laserPoint;
   const isPanningRef = useRef(isPanning);
   isPanningRef.current = isPanning;
   const detailRenderedRef = useRef(detailRendered);
@@ -391,10 +408,18 @@ export function SlideStage({
     }
   }, []);
 
-  // Re-apply imperative DOM transform & attributes after any React render
+  // Re-apply imperative DOM transform & attributes only when layout/canvas inputs change
   useLayoutEffect(() => {
     applyDisplayZoom(displayZoomRef.current);
-  });
+  }, [
+    applyDisplayZoom,
+    renderKey,
+    renderedSize.width,
+    renderedSize.height,
+    detailRendered,
+    showLinks,
+    links,
+  ]);
 
   // Sync external zoomState prop changes (HUD buttons, Reset '0', Audience sync) without rolling back local gestures
   useEffect(() => {
@@ -453,6 +478,20 @@ export function SlideStage({
       if (settleTimerRef.current !== null) {
         clearTimeout(settleTimerRef.current);
       }
+      if (overlayRafIdRef.current !== null) {
+        cancelAnimationFrame(overlayRafIdRef.current);
+        overlayRafIdRef.current = null;
+      }
+      if (laserTrailTimerRef.current !== null) {
+        clearTimeout(laserTrailTimerRef.current);
+        laserTrailTimerRef.current = null;
+      }
+      if (strokeLiveTimerRef.current !== null) {
+        clearTimeout(strokeLiveTimerRef.current);
+        strokeLiveTimerRef.current = null;
+      }
+      pendingStrokeLiveRef.current = false;
+      activeDraftStrokeRef.current = null;
     };
   }, []);
 
@@ -633,60 +672,193 @@ export function SlideStage({
     };
   }, [showLinks, engine, deckId, pageNumber, cropRegion]);
 
-  // Clear laser trail and spotlight pin when switching deck, slide, or tool
-  useEffect(() => {
-    laserTrailRef.current = [];
-  }, [deckId, pageNumber]);
-
-  useEffect(() => {
-    if (pointerTool !== 'spotlight') {
-      setSpotlightPinned(false);
-    }
-    if (pointerTool !== 'laser') {
-      laserTrailRef.current = [];
-    }
-  }, [pointerTool]);
-
-  // Track short time-decaying laser trail points while laser is active
-  const LASER_TRAIL_TTL_MS = 150;
-  useEffect(() => {
-    const laserActive = Boolean(laserPoint && (pointerTool === 'laser' || !interactive));
-    if (!laserActive || !laserPoint) {
-      laserTrailRef.current = [];
+  const scheduleOverlayDraw = useCallback(() => {
+    if (overlayRafIdRef.current !== null) {
       return;
     }
+    overlayRafIdRef.current = requestAnimationFrame(() => {
+      overlayRafIdRef.current = null;
+      drawOverlayRef.current(displayZoomRef.current);
+    });
+  }, []);
 
-    const now = performance.now();
-    const pt = {
-      x: clamp01(laserPoint.x),
-      y: clamp01(laserPoint.y),
-      ts: now,
-    };
-    const fresh = laserTrailRef.current.filter((item) => now - item.ts <= LASER_TRAIL_TTL_MS);
-    const last = fresh[fresh.length - 1];
+  const cancelPendingStrokeLiveUpdate = useCallback(() => {
+    if (strokeLiveTimerRef.current !== null) {
+      clearTimeout(strokeLiveTimerRef.current);
+      strokeLiveTimerRef.current = null;
+    }
+    pendingStrokeLiveRef.current = false;
+  }, []);
 
-    // If pointer jumped a long distance (e.g. re-entering slide), start a fresh trail without warp line
-    if (last && Math.hypot(pt.x - last.x, pt.y - last.y) > 0.16) {
-      laserTrailRef.current = [pt];
-    } else if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.0015) {
-      const next = [...fresh, pt];
-      laserTrailRef.current = next.length > 10 ? next.slice(next.length - 10) : next;
+  const emitThrottledStrokeLiveUpdate = useCallback(
+    (immediate = false) => {
+      const sendSnapshot = () => {
+        const draft = activeDraftStrokeRef.current;
+        const cb = onStrokeLiveUpdateRef.current;
+        if (!draft || !cb) return;
+        lastStrokeLiveTsRef.current = Date.now();
+        cb({ ...draft, points: [...draft.points] });
+      };
+
+      if (immediate) {
+        cancelPendingStrokeLiveUpdate();
+        sendSnapshot();
+        return;
+      }
+
+      const now = Date.now();
+      const elapsed = now - lastStrokeLiveTsRef.current;
+      if (elapsed >= STROKE_LIVE_THROTTLE_MS && strokeLiveTimerRef.current === null) {
+        sendSnapshot();
+        return;
+      }
+
+      pendingStrokeLiveRef.current = true;
+      if (strokeLiveTimerRef.current === null) {
+        const delay = Math.max(1, STROKE_LIVE_THROTTLE_MS - Math.max(0, elapsed));
+        strokeLiveTimerRef.current = setTimeout(() => {
+          strokeLiveTimerRef.current = null;
+          if (pendingStrokeLiveRef.current) {
+            pendingStrokeLiveRef.current = false;
+            sendSnapshot();
+          }
+        }, delay);
+      }
+    },
+    [cancelPendingStrokeLiveUpdate],
+  );
+
+  const finalizeActiveDraftStroke = useCallback(
+    (commit = true) => {
+      cancelPendingStrokeLiveUpdate();
+      const draft = activeDraftStrokeRef.current;
+      if (!draft) {
+        return;
+      }
+      activeDraftStrokeRef.current = null;
+      setIsDrawingStroke(false);
+      if (commit && draft.points.length > 0) {
+        onStrokeCommitRef.current?.({ ...draft, points: [...draft.points] });
+      }
+      scheduleOverlayDraw();
+    },
+    [cancelPendingStrokeLiveUpdate, scheduleOverlayDraw],
+  );
+
+  const clearLaserTrailTimer = useCallback(() => {
+    if (laserTrailTimerRef.current !== null) {
+      clearTimeout(laserTrailTimerRef.current);
+      laserTrailTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleLaserTrailDecay = useCallback(() => {
+    clearLaserTrailTimer();
+    if (laserTrailRef.current.length <= 1) {
+      return;
+    }
+    laserTrailTimerRef.current = setTimeout(() => {
+      laserTrailTimerRef.current = null;
+      const tNow = performance.now();
+      laserTrailRef.current = laserTrailRef.current.filter(
+        (item) => tNow - item.ts <= LASER_TRAIL_TTL_MS,
+      );
+      scheduleOverlayDraw();
+      if (laserTrailRef.current.length > 1) {
+        scheduleLaserTrailDecay();
+      }
+    }, 32);
+  }, [clearLaserTrailTimer, scheduleOverlayDraw]);
+
+  const recordLaserTrailPoint = useCallback(
+    (point: NormalizedPoint | null) => {
+      if (!point) {
+        laserTrailRef.current = [];
+        clearLaserTrailTimer();
+        return;
+      }
+
+      const now = performance.now();
+      const pt = {
+        x: clamp01(point.x),
+        y: clamp01(point.y),
+        ts: now,
+      };
+      const fresh = laserTrailRef.current.filter((item) => now - item.ts <= LASER_TRAIL_TTL_MS);
+      const last = fresh[fresh.length - 1];
+
+      // If pointer jumped a long distance (e.g. re-entering slide), start a fresh trail without warp line
+      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) > 0.16) {
+        laserTrailRef.current = [pt];
+      } else if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.0015) {
+        const next = [...fresh, pt];
+        laserTrailRef.current = next.length > 10 ? next.slice(next.length - 10) : next;
+      } else {
+        laserTrailRef.current = fresh;
+      }
+
+      if (laserTrailRef.current.length > 1) {
+        scheduleLaserTrailDecay();
+      } else {
+        clearLaserTrailTimer();
+      }
+    },
+    [clearLaserTrailTimer, scheduleLaserTrailDecay],
+  );
+
+  // Clear laser trail and finalize any active pen draft when switching deck or slide
+  useEffect(() => {
+    laserTrailRef.current = [];
+    clearLaserTrailTimer();
+    finalizeActiveDraftStroke(true);
+  }, [deckId, pageNumber, clearLaserTrailTimer, finalizeActiveDraftStroke]);
+
+  // Keep external prop-driven laserPoint / spotlightPoint working (Audience view & tests)
+  useEffect(() => {
+    localLaserPointRef.current = laserPoint;
+    const laserActive = Boolean(laserPoint && (pointerToolRef.current === 'laser' || !interactive));
+    recordLaserTrailPoint(laserActive ? laserPoint : null);
+    drawOverlayRef.current(displayZoomRef.current);
+  }, [laserPoint, interactive, recordLaserTrailPoint]);
+
+  useEffect(() => {
+    localSpotlightPointRef.current = spotlightPoint;
+    drawOverlayRef.current(displayZoomRef.current);
+  }, [spotlightPoint]);
+
+  // Synchronize local pointer Refs and finalize pen draft when switching pointer tools on interactive stage
+  useEffect(() => {
+    if (pointerTool !== 'pen') {
+      finalizeActiveDraftStroke(true);
+    }
+
+    if (pointerTool === 'laser') {
+      if (interactive) {
+        localLaserPointRef.current = lastHoverPointRef.current ?? propLaserPointRef.current;
+        recordLaserTrailPoint(localLaserPointRef.current);
+      }
     } else {
-      laserTrailRef.current = fresh;
+      if (interactive) {
+        localLaserPointRef.current = null;
+      }
+      laserTrailRef.current = [];
+      clearLaserTrailTimer();
     }
 
-    if (laserTrailRef.current.length > 1) {
-      const timer = setTimeout(() => {
-        const tNow = performance.now();
-        laserTrailRef.current = laserTrailRef.current.filter(
-          (item) => tNow - item.ts <= LASER_TRAIL_TTL_MS,
-        );
-        setTrailTick((v) => v + 1);
-      }, 32);
-      return () => clearTimeout(timer);
+    if (pointerTool === 'spotlight') {
+      if (interactive) {
+        localSpotlightPointRef.current =
+          lastHoverPointRef.current ?? localSpotlightPointRef.current ?? { x: 0.5, y: 0.5 };
+      }
+    } else {
+      setSpotlightPinned(false);
+      if (interactive) {
+        localSpotlightPointRef.current = null;
+      }
     }
-    return undefined;
-  }, [laserPoint, pointerTool, interactive, trailTick]);
+
+    drawOverlayRef.current(displayZoomRef.current);
+  }, [pointerTool, interactive, recordLaserTrailPoint, clearLaserTrailTimer, finalizeActiveDraftStroke]);
 
   // Adjust spotlight radius or zoom level with mouse wheel (stable listener, no re-registration on zoom)
   useEffect(() => {
@@ -746,13 +918,16 @@ export function SlideStage({
       if (overlay.width !== pixelW) overlay.width = pixelW;
       if (overlay.height !== pixelH) overlay.height = pixelH;
 
+      const liveSpotlightPoint = localSpotlightPointRef.current;
+      const liveLaserPoint = localLaserPointRef.current;
+      const draftStroke = activeDraftStrokeRef.current;
       const activeSpotlight =
-        pointerTool === 'spotlight' ? (spotlightPoint ?? { x: 0.5, y: 0.5 }) : spotlightPoint;
+        pointerTool === 'spotlight' ? (liveSpotlightPoint ?? { x: 0.5, y: 0.5 }) : liveSpotlightPoint;
       const hasSpotlight = Boolean(
-        activeSpotlight && (pointerTool === 'spotlight' || spotlightPoint !== null),
+        activeSpotlight && (pointerTool === 'spotlight' || liveSpotlightPoint !== null),
       );
-      const hasInk = inkVisible && (strokes.length > 0 || activeDraftStroke !== null);
-      const hasLaser = Boolean(laserPoint && (pointerTool === 'laser' || !interactive));
+      const hasInk = inkVisible && (strokes.length > 0 || draftStroke !== null);
+      const hasLaser = Boolean(liveLaserPoint && (pointerTool === 'laser' || !interactive));
 
       if (!hasSpotlight && !hasInk && !hasLaser) {
         if (!overlayDirtyRef.current) {
@@ -817,9 +992,8 @@ export function SlideStage({
 
       // 2. Pen strokes
       if (hasInk) {
-        const allStrokes = activeDraftStroke ? [...strokes, activeDraftStroke] : strokes;
-        for (const stroke of allStrokes) {
-          if (!stroke.points || stroke.points.length === 0) continue;
+        const drawStroke = (stroke: InkStroke) => {
+          if (!stroke.points || stroke.points.length === 0) return;
           ctx.save();
           ctx.strokeStyle = stroke.color || '#ef4444';
           ctx.fillStyle = stroke.color || '#ef4444';
@@ -846,13 +1020,19 @@ export function SlideStage({
             ctx.stroke();
           }
           ctx.restore();
+        };
+        for (const stroke of strokes) {
+          drawStroke(stroke);
+        }
+        if (draftStroke) {
+          drawStroke(draftStroke);
         }
       }
 
       // 3. Laser pointer with auto-fading trail & borderless radial glow
-      if (hasLaser && laserPoint) {
-        const lx = clamp01(laserPoint.x) * w;
-        const ly = clamp01(laserPoint.y) * h;
+      if (hasLaser && liveLaserPoint) {
+        const lx = clamp01(liveLaserPoint.x) * w;
+        const ly = clamp01(liveLaserPoint.y) * h;
         const coreR = Math.max(7, Math.round(Math.min(w, h) * 0.016));
         const glowR = Math.max(18, Math.round(coreR * 2.25));
         const innerGlowR = coreR * 0.15;
@@ -924,15 +1104,11 @@ export function SlideStage({
       renderedSize.width,
       renderedSize.height,
       strokes,
-      activeDraftStroke,
       inkVisible,
       pointerTool,
-      laserPoint,
       laserColor,
-      spotlightPoint,
       spotlightRadius,
       interactive,
-      trailTick,
     ],
   );
 
@@ -955,39 +1131,41 @@ export function SlideStage({
   };
 
   // Interactive Pen drag on window so dragging outside canvas clamps cleanly
+  // Depends only on boolean isDrawingStroke so listeners never re-register per frame
   useEffect(() => {
-    if (!interactive || !activeDraftStroke) return;
+    if (!interactive || !isDrawingStroke) return;
 
     const handleWindowMouseMove = (e: MouseEvent) => {
+      const draft = activeDraftStrokeRef.current;
+      if (!draft) return;
       const pt = getNormalizedPoint(e.clientX, e.clientY);
       if (!pt) return;
-      setActiveDraftStroke((prev) => {
-        if (!prev) return null;
-        const updated: InkStroke = {
-          ...prev,
-          points: [...prev.points, pt],
-        };
-        onStrokeLiveUpdate?.(updated);
-        return updated;
-      });
+      draft.points.push(pt);
+      scheduleOverlayDraw();
+      emitThrottledStrokeLiveUpdate(false);
     };
 
-    const handleWindowMouseUp = () => {
-      setActiveDraftStroke((prev) => {
-        if (prev && prev.points.length > 0) {
-          onStrokeCommit?.(prev);
-        }
-        return null;
-      });
+    const handleWindowStrokeEnd = () => {
+      finalizeActiveDraftStroke(true);
     };
 
     window.addEventListener('mousemove', handleWindowMouseMove);
-    window.addEventListener('mouseup', handleWindowMouseUp);
+    window.addEventListener('mouseup', handleWindowStrokeEnd);
+    window.addEventListener('pointercancel', handleWindowStrokeEnd);
+    window.addEventListener('blur', handleWindowStrokeEnd);
     return () => {
       window.removeEventListener('mousemove', handleWindowMouseMove);
-      window.removeEventListener('mouseup', handleWindowMouseUp);
+      window.removeEventListener('mouseup', handleWindowStrokeEnd);
+      window.removeEventListener('pointercancel', handleWindowStrokeEnd);
+      window.removeEventListener('blur', handleWindowStrokeEnd);
     };
-  }, [interactive, activeDraftStroke, onStrokeCommit, onStrokeLiveUpdate]);
+  }, [
+    interactive,
+    isDrawingStroke,
+    scheduleOverlayDraw,
+    emitThrottledStrokeLiveUpdate,
+    finalizeActiveDraftStroke,
+  ]);
 
   // Drag-to-pan on window when zoomed (1:1 immediate tracking, throttled parent sync)
   useEffect(() => {
@@ -1036,16 +1214,17 @@ export function SlideStage({
         width: penWidth,
         points: [pt],
       };
-      setActiveDraftStroke(newStroke);
-      onStrokeLiveUpdate?.(newStroke);
+      activeDraftStrokeRef.current = newStroke;
+      setIsDrawingStroke(true);
+      scheduleOverlayDraw();
+      emitThrottledStrokeLiveUpdate(true);
     } else if (pointerTool === 'spotlight') {
       const pt = getNormalizedPoint(e.clientX, e.clientY);
       if (!pt) return;
-      setSpotlightPinned((prev) => {
-        const nextPinned = !prev;
-        onSpotlightMove?.(pt);
-        return nextPinned;
-      });
+      localSpotlightPointRef.current = pt;
+      scheduleOverlayDraw();
+      setSpotlightPinned((prev) => !prev);
+      onSpotlightMove?.(pt);
     } else if (isZoomed(targetZoomRef.current) && onZoomChangeRef.current) {
       panDragRef.current = {
         lastX: e.clientX,
@@ -1059,18 +1238,32 @@ export function SlideStage({
   const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!interactive) return;
     const pt = getNormalizedPoint(e.clientX, e.clientY);
+    lastHoverPointRef.current = pt;
     onHoverPointChange?.(pt);
     if (pointerTool === 'laser') {
-      if (pt) onLaserMove?.(pt);
+      if (pt) {
+        localLaserPointRef.current = pt;
+        recordLaserTrailPoint(pt);
+        scheduleOverlayDraw();
+        onLaserMove?.(pt);
+      }
     } else if (pointerTool === 'spotlight' && !spotlightPinned) {
-      if (pt) onSpotlightMove?.(pt);
+      if (pt) {
+        localSpotlightPointRef.current = pt;
+        scheduleOverlayDraw();
+        onSpotlightMove?.(pt);
+      }
     }
   };
 
   const handleStageMouseLeave = () => {
     if (!interactive) return;
+    lastHoverPointRef.current = null;
     onHoverPointChange?.(null);
     if (pointerTool === 'laser') {
+      localLaserPointRef.current = null;
+      recordLaserTrailPoint(null);
+      scheduleOverlayDraw();
       onLaserMove?.(null);
     }
   };

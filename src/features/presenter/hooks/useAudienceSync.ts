@@ -25,6 +25,8 @@ export interface PresenterSnapshotState {
   laserColor: string;
   laserPoint: NormalizedPoint | null;
   spotlightPoint: NormalizedPoint | null;
+  laserPointRef?: MutableRefObject<NormalizedPoint | null>;
+  spotlightPointRef?: MutableRefObject<NormalizedPoint | null>;
   spotlightRadius: number;
   zoomState: ZoomState;
   qrOverlay: QrOverlayState;
@@ -64,6 +66,18 @@ export function useAudienceSync({
         : snapshotRef.current;
       const bridge = syncBridgeRef.current;
       const pageStrokes = s.strokesByPage[s.currentPage] ?? [];
+      const resolvedLaserPoint =
+        override && 'laserPoint' in override
+          ? (override.laserPoint ?? null)
+          : s.laserPointRef
+            ? s.laserPointRef.current
+            : s.laserPoint;
+      const resolvedSpotlightPoint =
+        override && 'spotlightPoint' in override
+          ? (override.spotlightPoint ?? null)
+          : s.spotlightPointRef
+            ? s.spotlightPointRef.current
+            : s.spotlightPoint;
       if (bridge) {
         bridge.post({
           type: 'STATE_SNAPSHOT',
@@ -79,8 +93,8 @@ export function useAudienceSync({
           inkVisible: s.inkVisible,
           pointerTool: s.pointerTool,
           laserColor: s.laserColor,
-          laserPoint: s.laserPoint,
-          spotlightPoint: s.spotlightPoint,
+          laserPoint: resolvedLaserPoint,
+          spotlightPoint: resolvedSpotlightPoint,
           spotlightRadius: s.spotlightRadius,
           zoomState: s.zoomState,
           qrOverlay: s.qrOverlay,

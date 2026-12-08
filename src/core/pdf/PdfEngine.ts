@@ -555,48 +555,6 @@ export class PdfEngine {
     const nextGen = (this.canvasRenderGeneration.get(canvas) ?? 0) + 1;
     this.canvasRenderGeneration.set(canvas, nextGen);
 
-    const hasZoomView = Boolean(
-      options.zoomView && Number.isFinite(options.zoomView.scale) && options.zoomView.scale > 1.001,
-    );
-    const cacheKey = this.buildPrefetchKey(pageNumber, options);
-    const cached = !hasZoomView ? this.prefetchCache.get(cacheKey) : undefined;
-    if (cached && cached.canvas !== canvas && cached.canvas.width > 0 && cached.canvas.height > 0) {
-      const ctx = canvas.getContext('2d');
-      if (ctx && typeof ctx.drawImage === 'function') {
-        const active = this.activeRenderTasks.get(canvas);
-        if (active) {
-          this.activeRenderTasks.delete(canvas);
-          this.activeRenderTaskSet.delete(active);
-          try {
-            active.cancel();
-          } catch {
-            // Ignore cancel errors
-          }
-        }
-        canvas.width = cached.canvas.width;
-        canvas.height = cached.canvas.height;
-        canvas.style.width = `${cached.cssWidth}px`;
-        canvas.style.height = `${cached.cssHeight}px`;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(cached.canvas, 0, 0);
-        // Touch LRU order
-        this.prefetchCache.delete(cacheKey);
-        this.prefetchCache.set(cacheKey, cached);
-        return {
-          cssWidth: cached.cssWidth,
-          cssHeight: cached.cssHeight,
-          pageNumber: cached.pageNumber,
-        };
-      }
-    }
-
-    this.inFlightRenderCount += 1;
-    this.preRenderTaskCount += 1;
-    let markedPreRender = true;
-    this.acquirePageUse(doc, pageNumber);
-    let page: PdfPageLike | null = null;
-    let renderCompleted = false;
-
     const waitForPriorRenderSettlement = async (): Promise<boolean> => {
       while (this.activeRenderTasks.has(canvas) || this.settlingRenderTasks.has(canvas)) {
         const prevTask = this.activeRenderTasks.get(canvas);
@@ -625,6 +583,56 @@ export class PdfEngine {
       }
       return true;
     };
+
+    const hasZoomView = Boolean(
+      options.zoomView && Number.isFinite(options.zoomView.scale) && options.zoomView.scale > 1.001,
+    );
+    const cacheKey = this.buildPrefetchKey(pageNumber, options);
+    const initialCached = !hasZoomView ? this.prefetchCache.get(cacheKey) : undefined;
+    if (
+      initialCached &&
+      initialCached.canvas !== canvas &&
+      initialCached.canvas.width > 0 &&
+      initialCached.canvas.height > 0
+    ) {
+      const ctx = canvas.getContext('2d');
+      if (ctx && typeof ctx.drawImage === 'function') {
+        if (this.activeRenderTasks.has(canvas) || this.settlingRenderTasks.has(canvas)) {
+          if (!(await waitForPriorRenderSettlement())) {
+            return null;
+          }
+        }
+        const cached = this.prefetchCache.get(cacheKey);
+        if (
+          cached &&
+          cached.canvas !== canvas &&
+          cached.canvas.width > 0 &&
+          cached.canvas.height > 0
+        ) {
+          canvas.width = cached.canvas.width;
+          canvas.height = cached.canvas.height;
+          canvas.style.width = `${cached.cssWidth}px`;
+          canvas.style.height = `${cached.cssHeight}px`;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(cached.canvas, 0, 0);
+          // Touch LRU order
+          this.prefetchCache.delete(cacheKey);
+          this.prefetchCache.set(cacheKey, cached);
+          return {
+            cssWidth: cached.cssWidth,
+            cssHeight: cached.cssHeight,
+            pageNumber: cached.pageNumber,
+          };
+        }
+      }
+    }
+
+    this.inFlightRenderCount += 1;
+    this.preRenderTaskCount += 1;
+    let markedPreRender = true;
+    this.acquirePageUse(doc, pageNumber);
+    let page: PdfPageLike | null = null;
+    let renderCompleted = false;
 
     try {
       if (this.inFlightCleanupPromise) {
@@ -924,8 +932,12 @@ export class PdfEngine {
   }
 
   private setPrefetchEntry(key: string, entry: PrefetchEntry): void {
-    if (this.prefetchCache.has(key)) {
+    const existing = this.prefetchCache.get(key);
+    if (existing) {
       this.prefetchCache.delete(key);
+      if (existing.canvas !== entry.canvas) {
+        this.releaseCanvas(existing.canvas);
+      }
     }
     this.prefetchCache.set(key, entry);
     while (this.prefetchCache.size > MAX_PREFETCH_ENTRIES) {

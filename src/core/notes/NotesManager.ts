@@ -851,13 +851,37 @@ export function mergeHotReloadNotesBundle(
   };
 }
 
-export function exportNotesToMarkdown(bundle: DeckNotesBundle, numPages: number): string {
-  const maxPage = Math.max(
-    numPages,
-    ...Object.keys(bundle.slides).map((k) => Number.parseInt(k, 10) || 0),
+export const MAX_EXPORT_SLIDE_PAGES = 10_000;
+
+function collectExportPages(bundle: DeckNotesBundle, numPages: number): number[] {
+  const safeNumPages = Math.min(
+    MAX_EXPORT_SLIDE_PAGES,
+    Math.max(0, Math.floor(Number.isFinite(numPages) ? numPages : 0)),
   );
+  const pages: number[] = [];
+  for (let p = 1; p <= safeNumPages; p += 1) {
+    pages.push(p);
+  }
+
+  const extraPageSet = new Set<number>();
+  for (const key of Object.keys(bundle.slides)) {
+    const p = Number.parseInt(key, 10);
+    if (Number.isInteger(p) && p > safeNumPages && p <= MAX_EXPORT_SLIDE_PAGES) {
+      extraPageSet.add(p);
+    }
+  }
+  const extraPages = Array.from(extraPageSet).sort((a, b) => a - b);
+
+  for (const p of extraPages) {
+    pages.push(p);
+  }
+  return pages;
+}
+
+export function exportNotesToMarkdown(bundle: DeckNotesBundle, numPages: number): string {
+  const exportPages = collectExportPages(bundle, numPages);
   const blocks: string[] = [];
-  for (let p = 1; p <= maxPage; p += 1) {
+  for (const p of exportPages) {
     const entry = bundle.slides[p];
     const lines: string[] = [`<!-- slide: ${p} -->`];
     if (entry?.targetSeconds && entry.targetSeconds > 0) {
@@ -948,10 +972,7 @@ export function exportNotesToPdfpc(
   numPages: number,
   pageLabels?: string[] | null,
 ): string {
-  const maxPage = Math.max(
-    numPages,
-    ...Object.keys(bundle.slides).map((k) => Number.parseInt(k, 10) || 0),
-  );
+  const exportPages = collectExportPages(bundle, numPages);
   const pages: Array<{
     idx: number;
     label: string;
@@ -961,7 +982,7 @@ export function exportNotesToPdfpc(
     note: string;
   }> = [];
 
-  for (let p = 1; p <= maxPage; p += 1) {
+  for (const p of exportPages) {
     const entry = bundle.slides[p];
     pages.push({
       idx: p - 1,

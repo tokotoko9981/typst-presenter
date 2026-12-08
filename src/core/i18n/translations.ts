@@ -220,6 +220,9 @@ export interface TranslationDict {
   // Audience View
   audienceStandbyTitle: string;
   audienceStandbySubtitle: string;
+  audienceLoadErrorTitle: string;
+  audienceLoadErrorDesc: string;
+  audienceLoadErrorHint: string;
   fullscreenPrompt: string;
 
   // Status & Error Messages
@@ -563,6 +566,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
     audienceStandbyTitle: 'Typst Presenter — Audience Display',
     audienceStandbySubtitle: 'Standby — Waiting for slides from Presenter Console...',
+    audienceLoadErrorTitle: 'Slide Load Failed',
+    audienceLoadErrorDesc: 'Could not load the presentation slides from local storage.',
+    audienceLoadErrorHint: 'Re-open the PDF from the Presenter Console to retry.',
     fullscreenPrompt: 'Click or press F for Fullscreen',
 
     msgWatchStopped: 'Stopped watching PDF file.',
@@ -909,6 +915,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
     audienceStandbyTitle: 'Typst Presenter — 聴衆用ディスプレイ',
     audienceStandbySubtitle: '待機中 — 発表者画面でスライドを開くと表示されます。',
+    audienceLoadErrorTitle: 'スライド読込エラー',
+    audienceLoadErrorDesc: 'ローカルストレージからスライドを読み込めませんでした。',
+    audienceLoadErrorHint: '発表者画面から PDF を開き直して再試行してください。',
     fullscreenPrompt: 'クリックまたは F キーで全画面',
 
     msgWatchStopped: 'PDF の自動更新を停止しました。',

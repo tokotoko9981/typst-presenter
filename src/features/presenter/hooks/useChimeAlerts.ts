@@ -41,6 +41,9 @@ export function useChimeAlerts({
   }
 
   useEffect(() => {
+    if (!engineRef.current) {
+      engineRef.current = new ChimeEngine();
+    }
     return () => {
       engineRef.current?.dispose();
       engineRef.current = null;

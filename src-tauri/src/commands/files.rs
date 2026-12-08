@@ -1,4 +1,4 @@
-use crate::commands::ensure_main_window;
+use crate::commands::{ensure_main_window, format_display_path};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
@@ -225,7 +225,7 @@ pub fn parse_launch_file_from_args_with_cwd<I: IntoIterator<Item = String>>(
         }
         let resolved = std::fs::canonicalize(&candidate).unwrap_or(candidate);
         return Some(LaunchFileRequest {
-            path: resolved.to_string_lossy().to_string(),
+            path: format_display_path(&resolved),
             kind: kind.to_string(),
         });
     }
@@ -278,7 +278,7 @@ pub async fn pick_notes_file(
     match picked {
         Some(path) => {
             let canonical = allowed_paths.allow_path(&path)?;
-            Ok(Some(canonical.to_string_lossy().to_string()))
+            Ok(Some(format_display_path(&canonical)))
         }
         None => Ok(None),
     }

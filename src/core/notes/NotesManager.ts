@@ -1,3 +1,4 @@
+import { sanitizeQrUrl } from '../qr/qrUrl.ts';
 import { clampNoteFontSize, DEFAULT_PREFS } from '../storage/StorageService.ts';
 import { parseValidHHMM } from '../timer/TimerEngine.ts';
 import type { DeckNotesBundle, SlideNoteEntry } from './types.ts';
@@ -418,8 +419,9 @@ function parseLeadingFrontmatter(text: string): {
       if (Number.isFinite(num) && num > 0) noteFontSizePx = clampNoteFontSize(num);
     } else if ((key === 'endtime' || key === 'endtimehhmm') && parseValidHHMM(val) !== null) {
       endTimeHHMM = val;
-    } else if ((key === 'qrurl' || key === 'qr_url' || key === 'qr') && val.length > 0) {
-      qrUrl = val;
+    } else if (key === 'qrurl' || key === 'qr_url' || key === 'qr') {
+      const validQrUrl = sanitizeQrUrl(val);
+      if (validQrUrl !== null) qrUrl = validQrUrl;
     } else if ((key === 'qrlabel' || key === 'qr_label') && val.length > 0) {
       qrLabel = val;
     }
@@ -606,8 +608,9 @@ export function parseJsonOrPdfpcSidecar(text: string, fileName: string): ParsedS
   if (typeof obj.endTimeHHMM === 'string' && parseValidHHMM(obj.endTimeHHMM) !== null) {
     endTimeHHMM = obj.endTimeHHMM.trim();
   }
-  if (typeof obj.qrUrl === 'string' && obj.qrUrl.trim().length > 0) {
-    qrUrl = obj.qrUrl.trim();
+  const validQrUrl = sanitizeQrUrl(obj.qrUrl);
+  if (validQrUrl !== null) {
+    qrUrl = validQrUrl;
   }
   if (typeof obj.qrLabel === 'string' && obj.qrLabel.trim().length > 0) {
     qrLabel = obj.qrLabel.trim();
@@ -746,7 +749,7 @@ export function createEmptyNotesBundle(
     globalTargetSeconds: (pdfpcConfig?.durationMinutes ?? DEFAULT_PREFS.countdownMinutes) * 60,
     lastMinutesWarning: pdfpcConfig?.lastMinutes ?? DEFAULT_PREFS.lastMinutesWarning,
     ...(pdfpcConfig?.endTimeHHMM ? { endTimeHHMM: pdfpcConfig.endTimeHHMM } : {}),
-    ...(pdfpcConfig?.qrUrl ? { qrUrl: pdfpcConfig.qrUrl } : {}),
+    ...(sanitizeQrUrl(pdfpcConfig?.qrUrl) ? { qrUrl: sanitizeQrUrl(pdfpcConfig?.qrUrl)! } : {}),
     ...(pdfpcConfig?.qrLabel ? { qrLabel: pdfpcConfig.qrLabel } : {}),
     noteFontSizePx: clampNoteFontSize(
       pdfpcConfig?.noteFontSize ?? DEFAULT_PREFS.noteFontSizePx,
@@ -832,13 +835,15 @@ export function mergeHotReloadNotesBundle(
     !hasSidecarSlides && cfg?.endTimeHHMM !== undefined
       ? cfg.endTimeHHMM
       : prevBundle.endTimeHHMM;
-  const qrUrl =
+  const rawQrUrl =
     !hasSidecarSlides && cfg?.qrUrl !== undefined ? cfg.qrUrl : prevBundle.qrUrl;
+  const qrUrl = sanitizeQrUrl(rawQrUrl) ?? undefined;
   const qrLabel =
     !hasSidecarSlides && cfg?.qrLabel !== undefined ? cfg.qrLabel : prevBundle.qrLabel;
 
+  const { qrUrl: _ignoredPrevQrUrl, ...restPrevBundle } = prevBundle;
   return {
-    ...prevBundle,
+    ...restPrevBundle,
     deckId: options.deckId,
     fileName: options.fileName,
     globalTargetSeconds,
@@ -897,10 +902,7 @@ export function exportNotesToMarkdown(bundle: DeckNotesBundle, numPages: number)
     typeof bundle.endTimeHHMM === 'string' && parseValidHHMM(bundle.endTimeHHMM) !== null
       ? bundle.endTimeHHMM.trim()
       : undefined;
-  const trimmedQrUrl =
-    typeof bundle.qrUrl === 'string' && bundle.qrUrl.trim().length > 0
-      ? bundle.qrUrl.trim()
-      : undefined;
+  const trimmedQrUrl = sanitizeQrUrl(bundle.qrUrl) ?? undefined;
   const trimmedQrLabel =
     typeof bundle.qrLabel === 'string' && bundle.qrLabel.trim().length > 0
       ? bundle.qrLabel.trim()

@@ -1,17 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capabilities for presenter main and audience display windows",
-  "windows": ["main", "audience"],
+  "description": "Minimal capabilities for the presenter main window",
+  "windows": ["main"],
   "permissions": [
-    "core:default",
-    "core:window:default",
-    "core:window:allow-set-fullscreen",
-    "core:window:allow-set-position",
-    "core:window:allow-set-size",
-    "core:window:allow-set-focus",
-    "core:window:allow-close",
-    "core:webview:allow-create-webview-window",
-    "dialog:default"
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
   ]
 }

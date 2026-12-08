@@ -1,3 +1,4 @@
+import { sanitizeQrUrl } from '../qr/qrUrl.ts';
 import { parseValidHHMM } from '../timer/TimerEngine.ts';
 import type { LoadedDeckMeta, OutlineNode } from './types.ts';
 
@@ -266,8 +267,9 @@ function extractLeadingFrontmatterConfig(
       if (Number.isFinite(num) && num > 0) cfg.noteFontSize = num;
     } else if ((key === 'endtime' || key === 'endtimehhmm') && parseValidHHMM(val) !== null) {
       cfg.endTimeHHMM = val;
-    } else if ((key === 'qrurl' || key === 'qr_url' || key === 'qr') && val.length > 0) {
-      cfg.qrUrl = val;
+    } else if (key === 'qrurl' || key === 'qr_url' || key === 'qr') {
+      const validQrUrl = sanitizeQrUrl(val);
+      if (validQrUrl !== null) cfg.qrUrl = validQrUrl;
     } else if ((key === 'qrlabel' || key === 'qr_label') && val.length > 0) {
       cfg.qrLabel = val;
     }
@@ -540,8 +542,9 @@ export async function parseNotesAttachments(
       if (rawEndTime && parseValidHHMM(rawEndTime) !== null) {
         jsonCfg.endTimeHHMM = rawEndTime.trim();
       }
-      if (typeof obj.qrUrl === 'string' && obj.qrUrl.trim().length > 0) {
-        jsonCfg.qrUrl = obj.qrUrl.trim();
+      const validQrUrl = sanitizeQrUrl(obj.qrUrl);
+      if (validQrUrl !== null) {
+        jsonCfg.qrUrl = validQrUrl;
       }
       if (typeof obj.qrLabel === 'string' && obj.qrLabel.trim().length > 0) {
         jsonCfg.qrLabel = obj.qrLabel.trim();

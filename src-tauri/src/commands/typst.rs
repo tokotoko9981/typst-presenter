@@ -1,3 +1,5 @@
+use crate::commands::ensure_main_window;
+use crate::commands::files::AllowedPathsState;
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -7,7 +9,7 @@ use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 
 #[cfg(windows)]
@@ -70,11 +72,66 @@ pub struct TypstCompileResultEvent {
 }
 
 #[derive(Default)]
+pub struct WatchSession {
+    pub generation: u64,
+    pub active_stop: Option<Arc<AtomicBool>>,
+    pub watcher: Option<RecommendedWatcher>,
+}
+
+#[derive(Clone)]
+pub struct WatchCancelToken {
+    pub stop_flag: Arc<AtomicBool>,
+    pub generation: u64,
+    pub active_generation: Arc<AtomicU64>,
+}
+
+impl WatchCancelToken {
+    pub fn is_cancelled(&self) -> bool {
+        self.stop_flag.load(Ordering::SeqCst)
+            || self.active_generation.load(Ordering::SeqCst) != self.generation
+    }
+}
+
+#[derive(Default)]
 pub struct TypstWatchState {
-    pub active_stop: Mutex<Option<Arc<AtomicBool>>>,
-    pub watcher: Mutex<Option<RecommendedWatcher>>,
+    pub session: Mutex<WatchSession>,
+    pub active_generation: Arc<AtomicU64>,
     pub last_good_pdf: Arc<Mutex<Option<Vec<u8>>>>,
     pub build_counter: Arc<AtomicU64>,
+}
+
+fn is_token_cancelled(cancel_token: Option<&WatchCancelToken>) -> bool {
+    cancel_token
+        .map(WatchCancelToken::is_cancelled)
+        .unwrap_or(false)
+}
+
+pub(crate) fn store_last_good_pdf_if_active(
+    last_good_pdf: &Mutex<Option<Vec<u8>>>,
+    pdf_bytes: Vec<u8>,
+    cancel_token: Option<&WatchCancelToken>,
+) -> bool {
+    if is_token_cancelled(cancel_token) {
+        return false;
+    }
+    if let Ok(mut guard) = last_good_pdf.lock() {
+        if is_token_cancelled(cancel_token) {
+            return false;
+        }
+        *guard = Some(pdf_bytes);
+        return true;
+    }
+    false
+}
+
+fn emit_compile_result(
+    app: &AppHandle,
+    evt: &TypstCompileResultEvent,
+    cancel_token: Option<&WatchCancelToken>,
+) {
+    if !is_token_cancelled(cancel_token) {
+        let _ = app.emit("typst-compile-result", evt);
+    }
 }
 
 fn create_hidden_command(program: &std::ffi::OsStr) -> Command {
@@ -133,9 +190,9 @@ fn run_command_with_timeout(
     });
 
     let started = Instant::now();
-    let status = loop {
+    let exit_status = loop {
         match child.try_wait() {
-            Ok(Some(exit_status)) => break Ok(exit_status),
+            Ok(Some(exit_status)) => break exit_status,
             Ok(None) => {
                 if stop_flag
                     .map(|flag| flag.load(Ordering::SeqCst))
@@ -143,12 +200,14 @@ fn run_command_with_timeout(
                 {
                     let _ = child.kill();
                     let _ = child.wait();
-                    break Err("Typst command cancelled.".to_string());
+                    // Do not join reader threads on cancellation: a grandchild process may
+                    // still hold stdout/stderr open and block read_to_end indefinitely.
+                    return Err("Typst command cancelled.".to_string());
                 }
                 if started.elapsed() >= timeout {
                     let _ = child.kill();
                     let _ = child.wait();
-                    break Err(format!(
+                    return Err(format!(
                         "Command timed out after {}",
                         format_timeout(timeout)
                     ));
@@ -158,7 +217,7 @@ fn run_command_with_timeout(
             Err(e) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                break Err(format!("Failed while waiting for command: {e}"));
+                return Err(format!("Failed while waiting for command: {e}"));
             }
         }
     };
@@ -166,14 +225,11 @@ fn run_command_with_timeout(
     let stdout = stdout_handle.join().unwrap_or_default();
     let stderr = stderr_handle.join().unwrap_or_default();
 
-    match status {
-        Ok(exit_status) => Ok(Output {
-            status: exit_status,
-            stdout,
-            stderr,
-        }),
-        Err(err) => Err(err),
-    }
+    Ok(Output {
+        status: exit_status,
+        stdout,
+        stderr,
+    })
 }
 
 pub fn resolve_typst_in_dirs(dirs: &[PathBuf], exe_name: &str) -> Option<PathBuf> {
@@ -354,7 +410,10 @@ fn default_typst_search_dirs() -> Vec<PathBuf> {
     {
         if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
             let base = PathBuf::from(local_app_data);
-            push_unique_dir(&mut dirs, base.join("Microsoft").join("WinGet").join("Links"));
+            push_unique_dir(
+                &mut dirs,
+                base.join("Microsoft").join("WinGet").join("Links"),
+            );
             push_unique_dir(&mut dirs, base.join("Programs").join("Typst"));
         }
         if let Some(user_profile) = std::env::var_os("USERPROFILE") {
@@ -438,7 +497,12 @@ pub fn is_relevant_watch_path_in_root(path: &Path, watch_root: &Path) -> bool {
 }
 
 fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
-    if let Some(root) = options.root.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(root) = options
+        .root
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         cmd.arg("--root").arg(root);
     }
     if let Some(inputs) = &options.inputs {
@@ -465,7 +529,7 @@ pub fn compile_typst_blocking(
     build_counter: &Arc<AtomicU64>,
     file_path: &Path,
     options: &TypstCompileOptions,
-    stop_flag: Option<&Arc<AtomicBool>>,
+    cancel_token: Option<&WatchCancelToken>,
 ) -> TypstCompileResultEvent {
     let build_id = build_counter.fetch_add(1, Ordering::SeqCst) + 1;
     let started = Instant::now();
@@ -476,24 +540,41 @@ pub fn compile_typst_blocking(
         .unwrap_or("slides.typ")
         .to_string();
 
-    let (mut compile_cmd, resolved_typst_path, _) = match resolve_typst_command(options.typst_path.as_deref()) {
-        Ok(resolved) => resolved,
-        Err(err_msg) => {
-            let evt = TypstCompileResultEvent {
-                build_id,
-                file_path: file_path_str,
-                file_name,
-                ok: false,
-                duration_ms: started.elapsed().as_millis() as u64,
-                byte_length: None,
-                stderr: err_msg,
-                exit_code: None,
-                pdfpc_query_json: None,
-            };
-            let _ = app.emit("typst-compile-result", &evt);
-            return evt;
-        }
-    };
+    if is_token_cancelled(cancel_token) {
+        return TypstCompileResultEvent {
+            build_id,
+            file_path: file_path_str,
+            file_name,
+            ok: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            byte_length: None,
+            stderr: "Typst command cancelled.".to_string(),
+            exit_code: None,
+            pdfpc_query_json: None,
+        };
+    }
+
+    let stop_flag = cancel_token.map(|token| &token.stop_flag);
+
+    let (mut compile_cmd, resolved_typst_path, _) =
+        match resolve_typst_command(options.typst_path.as_deref()) {
+            Ok(resolved) => resolved,
+            Err(err_msg) => {
+                let evt = TypstCompileResultEvent {
+                    build_id,
+                    file_path: file_path_str,
+                    file_name,
+                    ok: false,
+                    duration_ms: started.elapsed().as_millis() as u64,
+                    byte_length: None,
+                    stderr: err_msg,
+                    exit_code: None,
+                    pdfpc_query_json: None,
+                };
+                emit_compile_result(app, &evt, cancel_token);
+                return evt;
+            }
+        };
 
     let tmp_pdf = std::env::temp_dir().join(format!(
         "typst-presenter-{}-{build_id}.pdf",
@@ -522,12 +603,7 @@ pub fn compile_typst_blocking(
                 exit_code: None,
                 pdfpc_query_json: None,
             };
-            if !stop_flag
-                .map(|flag| flag.load(Ordering::SeqCst))
-                .unwrap_or(false)
-            {
-                let _ = app.emit("typst-compile-result", &evt);
-            }
+            emit_compile_result(app, &evt, cancel_token);
             return evt;
         }
     };
@@ -549,7 +625,7 @@ pub fn compile_typst_blocking(
             exit_code,
             pdfpc_query_json: None,
         };
-        let _ = app.emit("typst-compile-result", &evt);
+        emit_compile_result(app, &evt, cancel_token);
         return evt;
     }
 
@@ -571,7 +647,7 @@ pub fn compile_typst_blocking(
                 exit_code,
                 pdfpc_query_json: None,
             };
-            let _ = app.emit("typst-compile-result", &evt);
+            emit_compile_result(app, &evt, cancel_token);
             return evt;
         }
     };
@@ -589,11 +665,22 @@ pub fn compile_typst_blocking(
             exit_code,
             pdfpc_query_json: None,
         };
-        let _ = app.emit("typst-compile-result", &evt);
+        emit_compile_result(app, &evt, cancel_token);
         return evt;
     }
-    if let Ok(mut guard) = last_good_pdf.lock() {
-        *guard = Some(pdf_bytes);
+
+    if !store_last_good_pdf_if_active(last_good_pdf, pdf_bytes, cancel_token) {
+        return TypstCompileResultEvent {
+            build_id,
+            file_path: file_path_str,
+            file_name,
+            ok: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            byte_length: None,
+            stderr: "Typst command cancelled.".to_string(),
+            exit_code,
+            pdfpc_query_json: None,
+        };
     }
 
     // Best-effort `<pdfpc>` metadata query for Polylux/Touying compatibility (Appendix A Option 1).
@@ -634,28 +721,63 @@ pub fn compile_typst_blocking(
         exit_code,
         pdfpc_query_json,
     };
-    if !stop_flag
-        .map(|flag| flag.load(Ordering::SeqCst))
-        .unwrap_or(false)
-    {
-        let _ = app.emit("typst-compile-result", &evt);
-    }
+    emit_compile_result(app, &evt, cancel_token);
     evt
 }
 
-fn stop_existing_watch(state: &TypstWatchState) {
-    if let Ok(mut stop_guard) = state.active_stop.lock() {
-        if let Some(flag) = stop_guard.take() {
+pub(crate) fn stop_existing_watch(state: &TypstWatchState) {
+    if let Ok(mut session) = state.session.lock() {
+        session.generation = session.generation.wrapping_add(1);
+        state
+            .active_generation
+            .store(session.generation, Ordering::SeqCst);
+        if let Some(flag) = session.active_stop.take() {
             flag.store(true, Ordering::SeqCst);
         }
-    }
-    if let Ok(mut watcher_guard) = state.watcher.lock() {
-        *watcher_guard = None;
+        session.watcher = None;
     }
 }
 
+pub(crate) fn begin_watch_session(state: &TypstWatchState) -> Result<WatchCancelToken, String> {
+    let mut session = state.session.lock().map_err(|e| e.to_string())?;
+    if let Some(flag) = session.active_stop.take() {
+        flag.store(true, Ordering::SeqCst);
+    }
+    session.watcher = None;
+
+    session.generation = session.generation.wrapping_add(1);
+    let generation = session.generation;
+    state.active_generation.store(generation, Ordering::SeqCst);
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    session.active_stop = Some(Arc::clone(&stop_flag));
+
+    Ok(WatchCancelToken {
+        stop_flag,
+        generation,
+        active_generation: Arc::clone(&state.active_generation),
+    })
+}
+
+fn install_watcher_if_current(
+    state: &TypstWatchState,
+    token: &WatchCancelToken,
+    watcher: RecommendedWatcher,
+) -> Result<bool, String> {
+    let mut session = state.session.lock().map_err(|e| e.to_string())?;
+    if session.generation != token.generation || token.is_cancelled() {
+        return Ok(false);
+    }
+    session.watcher = Some(watcher);
+    Ok(true)
+}
+
 #[tauri::command]
-pub async fn check_typst_cli(typst_path: Option<String>) -> Result<TypstCliStatus, String> {
+pub async fn check_typst_cli(
+    window: WebviewWindow,
+    typst_path: Option<String>,
+) -> Result<TypstCliStatus, String> {
+    ensure_main_window(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (mut cmd, resolved_path, source) = match resolve_typst_command(typst_path.as_deref()) {
             Ok(resolved) => resolved,
@@ -724,9 +846,11 @@ pub async fn check_typst_cli(typst_path: Option<String>) -> Result<TypstCliStatu
 
 #[tauri::command]
 pub async fn list_typst_fonts(
+    window: WebviewWindow,
     font_paths: Option<Vec<String>>,
     typst_path: Option<String>,
 ) -> Result<Vec<String>, String> {
+    ensure_main_window(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let (mut cmd, _, _) = resolve_typst_command(typst_path.as_deref())?;
         cmd.arg("fonts");
@@ -762,21 +886,38 @@ pub async fn list_typst_fonts(
 }
 
 #[tauri::command]
-pub async fn pick_typst_file(app: AppHandle) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn pick_typst_file(
+    window: WebviewWindow,
+    app: AppHandle,
+    allowed_paths: State<'_, AllowedPathsState>,
+) -> Result<Option<String>, String> {
+    ensure_main_window(&window)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
         let picked = app
             .dialog()
             .file()
             .add_filter("Typst Source", &["typ"])
             .blocking_pick_file();
-        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| p.to_string_lossy().to_string())))
+        picked.and_then(|fp| fp.into_path().ok())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+
+    match picked {
+        Some(path) => {
+            let canonical = allowed_paths.allow_path(&path)?;
+            Ok(Some(canonical.to_string_lossy().to_string()))
+        }
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]
-pub async fn pick_typst_binary(app: AppHandle) -> Result<Option<String>, String> {
+pub async fn pick_typst_binary(
+    window: WebviewWindow,
+    app: AppHandle,
+) -> Result<Option<String>, String> {
+    ensure_main_window(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
         let dialog = app
@@ -787,7 +928,11 @@ pub async fn pick_typst_binary(app: AppHandle) -> Result<Option<String>, String>
         #[cfg(not(windows))]
         let dialog = app.dialog().file().set_title("Select Typst executable");
         let picked = dialog.blocking_pick_file();
-        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| p.to_string_lossy().to_string())))
+        Ok(picked.and_then(|fp| {
+            fp.into_path()
+                .ok()
+                .map(|p| p.to_string_lossy().to_string())
+        }))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -795,25 +940,23 @@ pub async fn pick_typst_binary(app: AppHandle) -> Result<Option<String>, String>
 
 #[tauri::command]
 pub async fn start_typst_watch(
+    window: WebviewWindow,
     app: AppHandle,
     state: State<'_, TypstWatchState>,
     file_path: String,
     options: Option<TypstCompileOptions>,
 ) -> Result<(), String> {
-    stop_existing_watch(&state);
+    ensure_main_window(&window)?;
 
     let target = PathBuf::from(&file_path);
     if !target.is_file() {
+        stop_existing_watch(&state);
         return Err(format!("Typst file not found: {file_path}"));
     }
     let canonical = std::fs::canonicalize(&target).unwrap_or(target);
     let compile_opts = options.unwrap_or_default();
 
-    let stop_flag = Arc::new(AtomicBool::new(false));
-    {
-        let mut guard = state.active_stop.lock().map_err(|e| e.to_string())?;
-        *guard = Some(Arc::clone(&stop_flag));
-    }
+    let cancel_token = begin_watch_session(&state)?;
 
     let last_good_pdf = Arc::clone(&state.last_good_pdf);
     let build_counter = Arc::clone(&state.build_counter);
@@ -823,7 +966,7 @@ pub async fn start_typst_watch(
     let opts_init = compile_opts.clone();
     let pdf_init = Arc::clone(&last_good_pdf);
     let counter_init = Arc::clone(&build_counter);
-    let stop_init = Arc::clone(&stop_flag);
+    let token_init = cancel_token.clone();
     tauri::async_runtime::spawn_blocking(move || {
         compile_typst_blocking(
             &app_init,
@@ -831,13 +974,13 @@ pub async fn start_typst_watch(
             &counter_init,
             &canonical_init,
             &opts_init,
-            Some(&stop_init),
+            Some(&token_init),
         );
     })
     .await
     .map_err(|e| e.to_string())?;
 
-    if stop_flag.load(Ordering::SeqCst) {
+    if cancel_token.is_cancelled() {
         return Ok(());
     }
 
@@ -867,32 +1010,33 @@ pub async fn start_typst_watch(
         .watch(&parent_dir, RecursiveMode::Recursive)
         .map_err(|e| format!("Failed to watch directory: {e}"))?;
 
-    if let Some(root_str) = compile_opts.root.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(root_str) = compile_opts
+        .root
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let root_path = PathBuf::from(root_str);
         if root_path.is_dir() && root_path != parent_dir {
             let _ = watcher.watch(&root_path, RecursiveMode::Recursive);
         }
     }
 
-    {
-        let mut guard = state.watcher.lock().map_err(|e| e.to_string())?;
-        if stop_flag.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        *guard = Some(watcher);
+    if !install_watcher_if_current(&state, &cancel_token, watcher)? {
+        return Ok(());
     }
 
     std::thread::spawn(move || {
         let debounce = Duration::from_millis(250);
-        while !stop_flag.load(Ordering::SeqCst) {
+        while !cancel_token.is_cancelled() {
             match rx.recv_timeout(Duration::from_millis(250)) {
                 Ok(()) => {
                     while rx.recv_timeout(debounce).is_ok() {
-                        if stop_flag.load(Ordering::SeqCst) {
+                        if cancel_token.is_cancelled() {
                             return;
                         }
                     }
-                    if stop_flag.load(Ordering::SeqCst) {
+                    if cancel_token.is_cancelled() {
                         return;
                     }
                     compile_typst_blocking(
@@ -901,7 +1045,7 @@ pub async fn start_typst_watch(
                         &build_counter,
                         &canonical,
                         &compile_opts,
-                        Some(&stop_flag),
+                        Some(&cancel_token),
                     );
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => continue,
@@ -914,15 +1058,21 @@ pub async fn start_typst_watch(
 }
 
 #[tauri::command]
-pub async fn stop_typst_watch(state: State<'_, TypstWatchState>) -> Result<(), String> {
+pub async fn stop_typst_watch(
+    window: WebviewWindow,
+    state: State<'_, TypstWatchState>,
+) -> Result<(), String> {
+    ensure_main_window(&window)?;
     stop_existing_watch(&state);
     Ok(())
 }
 
 #[tauri::command]
 pub async fn read_compiled_pdf(
+    window: WebviewWindow,
     state: State<'_, TypstWatchState>,
 ) -> Result<tauri::ipc::Response, String> {
+    ensure_main_window(&window)?;
     let bytes = state
         .last_good_pdf
         .lock()
@@ -1167,6 +1317,22 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn returns_promptly_on_timeout_even_when_grandchild_holds_pipes() {
+        let mut cmd = create_hidden_command(std::ffi::OsStr::new("sh"));
+        cmd.arg("-c").arg("sleep 3 & sleep 3");
+        let started = Instant::now();
+        let err =
+            run_command_with_timeout(&mut cmd, Duration::from_millis(100), None).unwrap_err();
+        assert!(err.contains("timed out"));
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "timeout must not block on stdout/stderr reader threads, elapsed: {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn kills_command_when_stop_flag_is_set() {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let flag_setter = Arc::clone(&stop_flag);
@@ -1186,6 +1352,73 @@ mod tests {
             started.elapsed() < Duration::from_secs(2),
             "command should have been cancelled promptly, elapsed: {:?}",
             started.elapsed()
+        );
+    }
+
+    #[test]
+    fn begin_watch_session_atomically_cancels_previous_session_and_bumps_generation() {
+        let state = TypstWatchState::default();
+        let first = begin_watch_session(&state).unwrap();
+        assert_eq!(first.generation, 1);
+        assert!(!first.is_cancelled());
+
+        let second = begin_watch_session(&state).unwrap();
+        assert_eq!(second.generation, 2);
+        assert!(first.stop_flag.load(Ordering::SeqCst));
+        assert!(first.is_cancelled());
+        assert!(!second.is_cancelled());
+
+        stop_existing_watch(&state);
+        assert!(second.stop_flag.load(Ordering::SeqCst));
+        assert!(second.is_cancelled());
+    }
+
+    #[test]
+    fn blocks_stale_last_good_pdf_update_after_session_superseded_or_stopped() {
+        let state = TypstWatchState::default();
+        let first = begin_watch_session(&state).unwrap();
+        assert!(store_last_good_pdf_if_active(
+            &state.last_good_pdf,
+            b"%PDF-first".to_vec(),
+            Some(&first),
+        ));
+        assert_eq!(
+            state.last_good_pdf.lock().unwrap().as_deref(),
+            Some(b"%PDF-first".as_slice())
+        );
+
+        let second = begin_watch_session(&state).unwrap();
+        // Stale first session must not overwrite last_good_pdf.
+        assert!(!store_last_good_pdf_if_active(
+            &state.last_good_pdf,
+            b"%PDF-stale".to_vec(),
+            Some(&first),
+        ));
+        assert_eq!(
+            state.last_good_pdf.lock().unwrap().as_deref(),
+            Some(b"%PDF-first".as_slice())
+        );
+
+        // Active second session can update last_good_pdf.
+        assert!(store_last_good_pdf_if_active(
+            &state.last_good_pdf,
+            b"%PDF-second".to_vec(),
+            Some(&second),
+        ));
+        assert_eq!(
+            state.last_good_pdf.lock().unwrap().as_deref(),
+            Some(b"%PDF-second".as_slice())
+        );
+
+        stop_existing_watch(&state);
+        assert!(!store_last_good_pdf_if_active(
+            &state.last_good_pdf,
+            b"%PDF-after-stop".to_vec(),
+            Some(&second),
+        ));
+        assert_eq!(
+            state.last_good_pdf.lock().unwrap().as_deref(),
+            Some(b"%PDF-second".as_slice())
         );
     }
 

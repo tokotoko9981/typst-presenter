@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from 'react';
 import { QrCode } from 'lucide-react';
+import { QrCodeSvg } from '../../../components/QrCodeSvg.tsx';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
-import { generateQrSvg } from '../../../core/qr/qrSvg.ts';
+import { MAX_QR_URL_LENGTH, sanitizeQrUrl } from '../../../core/qr/qrUrl.ts';
 
 export interface QrOverlayModalProps {
   url: string;
@@ -37,8 +38,8 @@ export function QrOverlayModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const svgMarkup = useMemo(() => generateQrSvg(url), [url]);
-  const hasValidUrl = url.trim().length > 0 && svgMarkup.length > 0;
+  const validUrl = useMemo(() => sanitizeQrUrl(url), [url]);
+  const hasValidUrl = validUrl !== null;
 
   return (
     <div
@@ -80,6 +81,7 @@ export function QrOverlayModal({
               data-testid="qr-url-input"
               aria-label={t.qrUrlLabel}
               placeholder="https://example.com/slides"
+              maxLength={MAX_QR_URL_LENGTH}
               value={url}
               onChange={(e) => onChangeUrl(e.target.value)}
               className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
@@ -102,12 +104,13 @@ export function QrOverlayModal({
           </label>
 
           <div className="flex flex-col items-center justify-center border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-4">
-            {hasValidUrl ? (
+            {validUrl ? (
               <div
                 data-testid="qr-preview-svg"
                 className="h-44 w-44 bg-white p-2 [&>svg]:h-full [&>svg]:w-full"
-                dangerouslySetInnerHTML={{ __html: svgMarkup }}
-              />
+              >
+                <QrCodeSvg value={validUrl} />
+              </div>
             ) : (
               <div className="flex h-44 w-44 items-center justify-center text-center text-xs text-[var(--tp-text-muted)]">
                 {t.qrEmptyPreview}

@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { sanitizeQrUrl } from '../../../core/qr/qrUrl.ts';
 import { DEFAULT_PREFS, storageService } from '../../../core/storage/StorageService.ts';
 import type { PresenterPrefs } from '../../../core/storage/types.ts';
 import type {
@@ -242,9 +243,13 @@ export function useStageAnnotations({
 
   const handleToggleQrOnAudience = useCallback(() => {
     setQrOverlay((prev) => {
+      const nextVisible = !prev.visible;
+      if (nextVisible && !sanitizeQrUrl(prev.url)) {
+        return prev;
+      }
       const next: QrOverlayState = {
         ...prev,
-        visible: !prev.visible,
+        visible: nextVisible,
       };
       postSync({ type: 'QR_OVERLAY', overlay: next });
       return next;

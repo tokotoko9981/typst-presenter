@@ -1,12 +1,172 @@
+use crate::commands::ensure_main_window;
 use serde::Serialize;
-use std::fs::OpenOptions;
-use std::io::{ErrorKind, Write};
+use std::collections::HashSet;
+use std::fs::{File, OpenOptions};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
+
+pub const MAX_TEXT_FILE_BYTES: u64 = 10 * 1024 * 1024; // 10 MiB
+pub const MAX_BINARY_FILE_BYTES: u64 = 200 * 1024 * 1024; // 200 MiB
+
+#[derive(Default, Clone)]
+pub struct AllowedPathsState(pub Arc<Mutex<HashSet<PathBuf>>>);
+
+impl AllowedPathsState {
+    pub fn allow_path(&self, path: &Path) -> Result<PathBuf, String> {
+        let canonical = validate_non_symlink_regular_file(path)?;
+        let mut guard = self.0.lock().map_err(|e| e.to_string())?;
+        guard.insert(canonical.clone());
+        Ok(canonical)
+    }
+
+    pub fn is_allowed_canonical(&self, canonical: &Path) -> Result<bool, String> {
+        let guard = self.0.lock().map_err(|e| e.to_string())?;
+        Ok(guard.contains(canonical))
+    }
+}
+
+pub fn validate_non_symlink_regular_file(path: &Path) -> Result<PathBuf, String> {
+    let meta = std::fs::symlink_metadata(path)
+        .map_err(|e| format!("Failed to inspect {}: {e}", path.display()))?;
+    if meta.file_type().is_symlink() {
+        return Err(format!("Symbolic links are not allowed: {}", path.display()));
+    }
+    if !meta.is_file() {
+        return Err(format!("Path is not a regular file: {}", path.display()));
+    }
+    std::fs::canonicalize(path)
+        .map_err(|e| format!("Failed to resolve canonical path for {}: {e}", path.display()))
+}
+
+fn resolve_non_symlink_write_path(path: &Path) -> Result<PathBuf, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                return Err(format!("Symbolic links are not allowed: {}", path.display()));
+            }
+            if !meta.is_file() {
+                return Err(format!("Path is not a regular file: {}", path.display()));
+            }
+            std::fs::canonicalize(path).map_err(|e| {
+                format!(
+                    "Failed to resolve canonical path for {}: {e}",
+                    path.display()
+                )
+            })
+        }
+        Err(err) if err.kind() == ErrorKind::NotFound => {
+            let parent = path
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .ok_or_else(|| format!("Missing parent directory for {}", path.display()))?;
+            let file_name = path
+                .file_name()
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| format!("Invalid target file name: {}", path.display()))?;
+            let canonical_parent = std::fs::canonicalize(parent).map_err(|e| {
+                format!(
+                    "Failed to resolve parent directory for {}: {e}",
+                    path.display()
+                )
+            })?;
+            Ok(canonical_parent.join(file_name))
+        }
+        Err(err) => Err(format!("Failed to inspect {}: {err}", path.display())),
+    }
+}
+
+fn read_file_bounded(canonical: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
+    let file = File::open(canonical)
+        .map_err(|e| format!("Failed to open {}: {e}", canonical.display()))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("Failed to read metadata for {}: {e}", canonical.display()))?;
+    if !meta.is_file() {
+        return Err(format!(
+            "Path is not a regular file: {}",
+            canonical.display()
+        ));
+    }
+    if meta.len() > max_bytes {
+        return Err(format!(
+            "File {} exceeds maximum allowed size of {} bytes",
+            canonical.display(),
+            max_bytes
+        ));
+    }
+
+    let mut buf = Vec::with_capacity(meta.len().min(max_bytes) as usize);
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("Failed to read {}: {e}", canonical.display()))?;
+    if (buf.len() as u64) > max_bytes {
+        return Err(format!(
+            "File {} exceeds maximum allowed size of {} bytes",
+            canonical.display(),
+            max_bytes
+        ));
+    }
+    Ok(buf)
+}
+
+pub fn read_allowed_text_file(
+    allowed: &AllowedPathsState,
+    path: &Path,
+    max_bytes: u64,
+) -> Result<String, String> {
+    let canonical = validate_non_symlink_regular_file(path)?;
+    if !allowed.is_allowed_canonical(&canonical)? {
+        return Err(format!(
+            "Access denied: file path is not authorized ({})",
+            path.display()
+        ));
+    }
+    let bytes = read_file_bounded(&canonical, max_bytes)?;
+    String::from_utf8(bytes)
+        .map_err(|e| format!("File {} is not valid UTF-8: {e}", canonical.display()))
+}
+
+pub fn read_allowed_binary_file(
+    allowed: &AllowedPathsState,
+    path: &Path,
+    max_bytes: u64,
+) -> Result<Vec<u8>, String> {
+    let canonical = validate_non_symlink_regular_file(path)?;
+    if !allowed.is_allowed_canonical(&canonical)? {
+        return Err(format!(
+            "Access denied: file path is not authorized ({})",
+            path.display()
+        ));
+    }
+    read_file_bounded(&canonical, max_bytes)
+}
+
+pub fn write_allowed_markdown_file(
+    allowed: &AllowedPathsState,
+    path: &Path,
+    content: &str,
+    max_bytes: u64,
+) -> Result<(), String> {
+    if (content.len() as u64) > max_bytes {
+        return Err(format!(
+            "Content exceeds maximum allowed size of {} bytes",
+            max_bytes
+        ));
+    }
+    let canonical = resolve_non_symlink_write_path(path)?;
+    if !allowed.is_allowed_canonical(&canonical)? {
+        return Err(format!(
+            "Access denied: file path is not authorized ({})",
+            path.display()
+        ));
+    }
+    write_markdown_file_atomic(&canonical, content)
+}
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -20,7 +180,16 @@ pub struct LaunchFileState(pub Mutex<Option<LaunchFileRequest>>);
 
 impl LaunchFileState {
     pub fn from_env_args() -> Self {
-        Self(Mutex::new(parse_launch_file_from_args(std::env::args().skip(1))))
+        Self(Mutex::new(parse_launch_file_from_args(
+            std::env::args().skip(1),
+        )))
+    }
+
+    pub fn peek_path(&self) -> Option<String> {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|guard| guard.as_ref().map(|req| req.path.clone()))
     }
 }
 
@@ -80,28 +249,51 @@ pub fn is_allowed_markdown_write_path(path: &Path) -> bool {
 }
 
 #[tauri::command]
-pub fn get_launch_file(state: State<'_, LaunchFileState>) -> Option<LaunchFileRequest> {
-    state.0.lock().ok().and_then(|mut guard| guard.take())
+pub fn get_launch_file(
+    window: WebviewWindow,
+    state: State<'_, LaunchFileState>,
+) -> Result<Option<LaunchFileRequest>, String> {
+    ensure_main_window(&window)?;
+    Ok(state.0.lock().ok().and_then(|mut guard| guard.take()))
 }
 
 #[tauri::command]
-pub async fn pick_notes_file(app: AppHandle) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub async fn pick_notes_file(
+    window: WebviewWindow,
+    app: AppHandle,
+    allowed_paths: State<'_, AllowedPathsState>,
+) -> Result<Option<String>, String> {
+    ensure_main_window(&window)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
         let picked = app
             .dialog()
             .file()
             .add_filter("Speaker Notes", &["md", "markdown", "json", "pdfpc"])
             .blocking_pick_file();
-        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| p.to_string_lossy().to_string())))
+        picked.and_then(|fp| fp.into_path().ok())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+
+    match picked {
+        Some(path) => {
+            let canonical = allowed_paths.allow_path(&path)?;
+            Ok(Some(canonical.to_string_lossy().to_string()))
+        }
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]
-pub async fn read_local_text_file(path: String) -> Result<String, String> {
+pub async fn read_local_text_file(
+    window: WebviewWindow,
+    allowed_paths: State<'_, AllowedPathsState>,
+    path: String,
+) -> Result<String, String> {
+    ensure_main_window(&window)?;
+    let allowed = allowed_paths.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        std::fs::read_to_string(&path).map_err(|e| format!("Failed to read {path}: {e}"))
+        read_allowed_text_file(&allowed, Path::new(&path), MAX_TEXT_FILE_BYTES)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -127,7 +319,11 @@ fn create_unique_temp_file(
             .unwrap_or(0);
         let seq = ATOMIC_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
         let tmp_path = parent_dir.join(format!(".{base_name}.tmp.{pid}.{nanos}.{seq}"));
-        match OpenOptions::new().write(true).create_new(true).open(&tmp_path) {
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)
+        {
             Ok(file) => return Ok((tmp_path, file)),
             Err(err) if err.kind() == ErrorKind::AlreadyExists => continue,
             Err(err) => {
@@ -216,19 +412,31 @@ pub fn write_markdown_file_atomic(target: &Path, content: &str) -> Result<(), St
 }
 
 #[tauri::command]
-pub async fn write_local_text_file(path: String, content: String) -> Result<(), String> {
+pub async fn write_local_text_file(
+    window: WebviewWindow,
+    allowed_paths: State<'_, AllowedPathsState>,
+    path: String,
+    content: String,
+) -> Result<(), String> {
+    ensure_main_window(&window)?;
+    let allowed = allowed_paths.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let target = PathBuf::from(&path);
-        write_markdown_file_atomic(&target, &content)
+        write_allowed_markdown_file(&allowed, Path::new(&path), &content, MAX_TEXT_FILE_BYTES)
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub async fn read_local_binary_file(path: String) -> Result<tauri::ipc::Response, String> {
+pub async fn read_local_binary_file(
+    window: WebviewWindow,
+    allowed_paths: State<'_, AllowedPathsState>,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    ensure_main_window(&window)?;
+    let allowed = allowed_paths.inner().clone();
     let bytes = tauri::async_runtime::spawn_blocking(move || {
-        std::fs::read(&path).map_err(|e| format!("Failed to read {path}: {e}"))
+        read_allowed_binary_file(&allowed, Path::new(&path), MAX_BINARY_FILE_BYTES)
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -344,7 +552,10 @@ mod tests {
         write_markdown_file_atomic(&target, "updated content").unwrap();
 
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "updated content");
-        assert_eq!(list_entry_names(&tmp_dir), vec!["notes.markdown".to_string()]);
+        assert_eq!(
+            list_entry_names(&tmp_dir),
+            vec!["notes.markdown".to_string()]
+        );
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
@@ -374,7 +585,10 @@ mod tests {
 
         assert!(res.is_err());
         assert!(!missing_target.exists());
-        assert_eq!(std::fs::read_to_string(&sibling).unwrap(), "must remain intact");
+        assert_eq!(
+            std::fs::read_to_string(&sibling).unwrap(),
+            "must remain intact"
+        );
         assert_eq!(list_entry_names(&tmp_dir), vec!["keep.md".to_string()]);
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
@@ -394,6 +608,131 @@ mod tests {
         assert!(target_dir.is_dir());
         assert_eq!(std::fs::read_to_string(&marker).unwrap(), "preserve");
         assert_eq!(list_entry_names(&tmp_dir), vec!["occupied.md".to_string()]);
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn rejects_unauthorized_paths_for_read_and_write() {
+        let tmp_dir = make_unique_test_dir("tp-allowlist-unauth");
+        let notes = tmp_dir.join("notes.md");
+        let pdf = tmp_dir.join("deck.pdf");
+        std::fs::write(&notes, "secret").unwrap();
+        std::fs::write(&pdf, b"%PDF-1.7").unwrap();
+
+        let allowed = AllowedPathsState::default();
+
+        let err_text = read_allowed_text_file(&allowed, &notes, MAX_TEXT_FILE_BYTES).unwrap_err();
+        assert!(err_text.contains("not authorized"));
+
+        let err_bin = read_allowed_binary_file(&allowed, &pdf, MAX_BINARY_FILE_BYTES).unwrap_err();
+        assert!(err_bin.contains("not authorized"));
+
+        let err_write =
+            write_allowed_markdown_file(&allowed, &notes, "overwrite", MAX_TEXT_FILE_BYTES)
+                .unwrap_err();
+        assert!(err_write.contains("not authorized"));
+        assert_eq!(std::fs::read_to_string(&notes).unwrap(), "secret");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn allows_registered_paths_and_normalizes_dot_segments() {
+        let tmp_dir = make_unique_test_dir("tp-allowlist-ok");
+        let sub_dir = tmp_dir.join("sub");
+        std::fs::create_dir_all(&sub_dir).unwrap();
+        let notes = tmp_dir.join("notes.md");
+        let pdf = tmp_dir.join("deck.pdf");
+        let other = tmp_dir.join("other.md");
+        std::fs::write(&notes, "initial notes").unwrap();
+        std::fs::write(&pdf, b"%PDF-1.7").unwrap();
+        std::fs::write(&other, "other notes").unwrap();
+
+        let allowed = AllowedPathsState::default();
+        allowed.allow_path(&notes).unwrap();
+        allowed.allow_path(&pdf).unwrap();
+
+        let dot_path = sub_dir.join("..").join("notes.md");
+        assert_eq!(
+            read_allowed_text_file(&allowed, &dot_path, MAX_TEXT_FILE_BYTES).unwrap(),
+            "initial notes"
+        );
+        write_allowed_markdown_file(&allowed, &dot_path, "updated notes", MAX_TEXT_FILE_BYTES)
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&notes).unwrap(), "updated notes");
+
+        assert_eq!(
+            read_allowed_binary_file(&allowed, &pdf, MAX_BINARY_FILE_BYTES).unwrap(),
+            b"%PDF-1.7"
+        );
+
+        let traversal_other = sub_dir.join("..").join("other.md");
+        let err =
+            read_allowed_text_file(&allowed, &traversal_other, MAX_TEXT_FILE_BYTES).unwrap_err();
+        assert!(err.contains("not authorized"));
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn enforces_size_limits_on_read_and_write() {
+        let tmp_dir = make_unique_test_dir("tp-allowlist-size");
+        let notes = tmp_dir.join("notes.md");
+        let pdf = tmp_dir.join("deck.pdf");
+        std::fs::write(&notes, "0123456789abcdef").unwrap(); // 16 bytes
+        std::fs::write(&pdf, vec![0x25u8; 64]).unwrap(); // 64 bytes
+
+        let allowed = AllowedPathsState::default();
+        allowed.allow_path(&notes).unwrap();
+        allowed.allow_path(&pdf).unwrap();
+
+        assert!(read_allowed_text_file(&allowed, &notes, 16).is_ok());
+        let err_text = read_allowed_text_file(&allowed, &notes, 15).unwrap_err();
+        assert!(err_text.contains("exceeds maximum allowed size"));
+
+        assert!(read_allowed_binary_file(&allowed, &pdf, 64).is_ok());
+        let err_bin = read_allowed_binary_file(&allowed, &pdf, 63).unwrap_err();
+        assert!(err_bin.contains("exceeds maximum allowed size"));
+
+        let err_write =
+            write_allowed_markdown_file(&allowed, &notes, "0123456789abcdef", 15).unwrap_err();
+        assert!(err_write.contains("exceeds maximum allowed size"));
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlinks_on_allow_read_and_write() {
+        use std::os::unix::fs::symlink;
+
+        let tmp_dir = make_unique_test_dir("tp-allowlist-symlink");
+        let real_file = tmp_dir.join("real.md");
+        let link_file = tmp_dir.join("link.md");
+        std::fs::write(&real_file, "real content").unwrap();
+        symlink(&real_file, &link_file).unwrap();
+
+        let allowed = AllowedPathsState::default();
+
+        let err_allow = allowed.allow_path(&link_file).unwrap_err();
+        assert!(err_allow.contains("Symbolic links are not allowed"));
+
+        // Even if the real target is authorized, accessing via a symlink must be rejected.
+        allowed.allow_path(&real_file).unwrap();
+        let err_read =
+            read_allowed_text_file(&allowed, &link_file, MAX_TEXT_FILE_BYTES).unwrap_err();
+        assert!(err_read.contains("Symbolic links are not allowed"));
+
+        let err_bin =
+            read_allowed_binary_file(&allowed, &link_file, MAX_BINARY_FILE_BYTES).unwrap_err();
+        assert!(err_bin.contains("Symbolic links are not allowed"));
+
+        let err_write =
+            write_allowed_markdown_file(&allowed, &link_file, "hacked", MAX_TEXT_FILE_BYTES)
+                .unwrap_err();
+        assert!(err_write.contains("Symbolic links are not allowed"));
+        assert_eq!(std::fs::read_to_string(&real_file).unwrap(), "real content");
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }

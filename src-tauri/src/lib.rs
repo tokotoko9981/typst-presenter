@@ -1,8 +1,9 @@
 mod commands;
 
-use commands::files::LaunchFileState;
+use commands::files::{AllowedPathsState, LaunchFileState};
 use commands::typst::TypstWatchState;
 use commands::window::CloseGuardState;
+use std::path::Path;
 use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager};
 
@@ -13,33 +14,43 @@ pub fn run() {
     {
         builder = builder
             .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-            let cwd_path = std::path::Path::new(&cwd);
-            let cwd_opt = if cwd.trim().is_empty() {
-                None
-            } else {
-                Some(cwd_path)
-            };
-            if let Some(req) = commands::files::parse_launch_file_from_args_with_cwd(
-                argv.into_iter().skip(1),
-                cwd_opt,
-            ) {
-                let _ = app.emit("open-launch-file", &req);
-            }
-        }))
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                let cwd_path = Path::new(&cwd);
+                let cwd_opt = if cwd.trim().is_empty() {
+                    None
+                } else {
+                    Some(cwd_path)
+                };
+                if let Some(req) = commands::files::parse_launch_file_from_args_with_cwd(
+                    argv.into_iter().skip(1),
+                    cwd_opt,
+                ) {
+                    if let Some(allowed) = app.try_state::<AllowedPathsState>() {
+                        let _ = allowed.allow_path(Path::new(&req.path));
+                    }
+                    let _ = app.emit("open-launch-file", &req);
+                }
+            }))
             .plugin(tauri_plugin_updater::Builder::new().build())
             .plugin(tauri_plugin_process::init());
     }
 
-    builder
+    let allowed_paths = AllowedPathsState::default();
+    let launch_file = LaunchFileState::from_env_args();
+    if let Some(path) = launch_file.peek_path() {
+        let _ = allowed_paths.allow_path(Path::new(&path));
+    }
+
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .manage(CloseGuardState::default())
         .manage(TypstWatchState::default())
-        .manage(LaunchFileState::from_env_args())
+        .manage(allowed_paths)
+        .manage(launch_file)
         .on_window_event(|window, event| {
             let label = window.label();
             if label == "main" {
@@ -53,13 +64,25 @@ pub fn run() {
                         if guard_enabled {
                             api.prevent_close();
                             let _ = window.emit("close-guard-blocked", ());
-                        } else if let Some(audience) =
-                            window.app_handle().get_webview_window("audience")
-                        {
-                            let _ = audience.destroy();
+                        } else {
+                            if let Some(watch_state) =
+                                window.app_handle().try_state::<TypstWatchState>()
+                            {
+                                commands::typst::stop_existing_watch(&watch_state);
+                            }
+                            if let Some(audience) =
+                                window.app_handle().get_webview_window("audience")
+                            {
+                                let _ = audience.destroy();
+                            }
                         }
                     }
                     tauri::WindowEvent::Destroyed => {
+                        if let Some(watch_state) =
+                            window.app_handle().try_state::<TypstWatchState>()
+                        {
+                            commands::typst::stop_existing_watch(&watch_state);
+                        }
                         if let Some(audience) = window.app_handle().get_webview_window("audience") {
                             let _ = audience.destroy();
                         }
@@ -99,6 +122,14 @@ pub fn run() {
             commands::files::write_local_text_file,
             commands::files::read_local_binary_file,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            if let Some(watch_state) = app_handle.try_state::<TypstWatchState>() {
+                commands::typst::stop_existing_watch(&watch_state);
+            }
+        }
+    });
 }

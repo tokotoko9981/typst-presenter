@@ -23,6 +23,7 @@ import {
 import { isSameLogicalSlide } from '../../../core/notes/logicalSlides.ts';
 import type { DeckNotesBundle } from '../../../core/notes/types.ts';
 import { PdfEngine } from '../../../core/pdf/PdfEngine.ts';
+import { sanitizeQrUrl } from '../../../core/qr/qrUrl.ts';
 import type { CropMode, LoadedDeckMeta } from '../../../core/pdf/types.ts';
 import { resolveSplitCropRegions } from '../../../core/pdf/viewportMath.ts';
 import { readLocalBinaryFile } from '../../../core/platform/DesktopBridge.ts';
@@ -214,10 +215,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           if (!mounted || deckOpSeqRef.current !== opSeq) return;
         }
         latestDeps.setNotesBundle(activeNotes);
-        if (activeNotes.qrUrl) {
+        const restoredQrUrl = sanitizeQrUrl(activeNotes.qrUrl);
+        if (restoredQrUrl) {
           latestDeps.setQrOverlay({
             visible: false,
-            url: activeNotes.qrUrl,
+            url: restoredQrUrl,
             label: activeNotes.qrLabel ?? '',
           });
         }
@@ -510,10 +512,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             deps.setNoteFontSizePx(clampedFont);
           }
           deps.setNotesBundle(bundle);
-          if (bundle.qrUrl) {
+          const bundleQrUrl = sanitizeQrUrl(bundle.qrUrl);
+          if (bundleQrUrl) {
             deps.setQrOverlay({
               visible: false,
-              url: bundle.qrUrl,
+              url: bundleQrUrl,
               label: bundle.qrLabel ?? '',
             });
           }
@@ -601,10 +604,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         await storageService.saveNotes(updatedNotes);
         if (deckOpSeqRef.current !== opSeq) return;
 
-        if (updatedNotes.qrUrl) {
+        const updatedQrUrl = sanitizeQrUrl(updatedNotes.qrUrl);
+        if (updatedQrUrl) {
           latestDeps.setQrOverlay((prev) => ({
             visible: prev.visible,
-            url: updatedNotes.qrUrl!,
+            url: updatedQrUrl,
             label: updatedNotes.qrLabel ?? prev.label ?? '',
           }));
         }
@@ -822,10 +826,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           if (deckOpSeqRef.current !== opSeq) return;
         }
         deps.setNotesBundle(activeNotes);
-        if (activeNotes.qrUrl) {
+        const switchedQrUrl = sanitizeQrUrl(activeNotes.qrUrl);
+        if (switchedQrUrl) {
           deps.setQrOverlay({
             visible: false,
-            url: activeNotes.qrUrl,
+            url: switchedQrUrl,
             label: activeNotes.qrLabel ?? '',
           });
         }

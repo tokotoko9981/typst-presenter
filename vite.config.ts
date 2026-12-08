@@ -25,8 +25,8 @@ export default defineConfig({
         short_name: 'TypstPresenter',
         description:
           'Dual-window presentation console with speaker notes and pacing timers for Typst and arbitrary PDFs.',
-        theme_color: '#020617',
-        background_color: '#020617',
+        theme_color: '#0B0C0E',
+        background_color: '#0B0C0E',
         display: 'standalone',
         orientation: 'landscape',
         start_url: './',

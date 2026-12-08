@@ -86,7 +86,7 @@ export function PresenterNotifications({
           data-testid="error-banner"
           className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] border-l-2 border-l-red-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
-          <span className="min-w-0 break-words text-red-600 dark:text-red-400">{errorMessage}</span>
+          <span className="min-w-0 break-words text-red-700 dark:text-red-400">{errorMessage}</span>
           <button
             type="button"
             aria-label={t.dismiss}
@@ -196,7 +196,7 @@ export function PresenterNotifications({
               {updaterBlocked && (
                 <div
                   data-testid="updater-blocked-reason"
-                  className="flex items-start gap-1.5 text-[11px] text-amber-600 dark:text-amber-400"
+                  className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-400"
                 >
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-words">
@@ -266,7 +266,7 @@ export function PresenterNotifications({
 
           {updater.status === 'error' && (
             <>
-              <div className="flex items-start gap-1.5 text-red-600 dark:text-red-400">
+              <div className="flex items-start gap-1.5 text-red-700 dark:text-red-400">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">
                   {t.updaterErrorPrefix} {updater.errorMessage ?? ''}

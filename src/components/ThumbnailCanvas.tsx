@@ -107,7 +107,7 @@ export function ThumbnailCanvas({
       data-testid={testId}
       aria-label={ariaLabel}
       onClick={onClick}
-      className="block max-h-full max-w-full shrink-0 cursor-pointer rounded shadow"
+      className="block max-h-full max-w-full shrink-0 cursor-pointer rounded-[2px] border border-[var(--tp-border-hairline)]"
     />
   );
 }

@@ -465,7 +465,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             if (deckOpSeqRef.current !== opSeq) return;
             applyDefaultMetadata = true;
             deps.setErrorMessage(
-              `Error: PDF loaded, but failed to parse sidecar "${pairedSidecar.name}" (${
+              `${deps.t.msgPairedSidecarParseFailed} "${pairedSidecar.name}" (${
                 sidecarErr instanceof Error ? sidecarErr.message : String(sidecarErr)
               }).`,
             );
@@ -532,7 +532,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       } catch (err) {
         if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
-          `Error: Failed to load invalid or corrupt PDF "${fileName}" (${
+          `${deps.t.msgPdfLoadFailed} "${fileName}" (${
             err instanceof Error ? err.message : String(err)
           }).`,
         );
@@ -660,7 +660,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       } catch (err) {
         if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
-          `Error: Failed to reload PDF "${fileName}" (${
+          `${deps.t.msgPdfReloadFailed} "${fileName}" (${
             err instanceof Error ? err.message : String(err)
           }).`,
         );
@@ -687,8 +687,9 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           const fileName = req.path.split(/[\\/]/).pop() || 'deck.pdf';
           await ingestPdfBytes(bytes, fileName);
         } catch (err) {
-          bridgeRef.current?.setErrorMessage(
-            `Error: Failed to open launch PDF "${req.path}" (${
+          const latestDeps = bridgeRef.current;
+          latestDeps?.setErrorMessage(
+            `${latestDeps.t.msgLaunchPdfOpenFailed} "${req.path}" (${
               err instanceof Error ? err.message : String(err)
             }).`,
           );
@@ -862,7 +863,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       } catch (err) {
         if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
-          `Error: Failed to restore recent deck "${record.fileName}" (${
+          `${deps.t.msgRestoreRecentDeckFailed} "${record.fileName}" (${
             err instanceof Error ? err.message : String(err)
           }).`,
         );
@@ -945,7 +946,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         buf = await file.arrayBuffer();
       } catch (err) {
         deps?.setErrorMessage(
-          `Error: Failed to read PDF file "${file.name}" (${
+          `${deps.t.msgPdfReadFailed} "${file.name}" (${
             err instanceof Error ? err.message : String(err)
           }).`,
         );
@@ -982,7 +983,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           buf = await pdfFile.arrayBuffer();
         } catch (err) {
           deps.setErrorMessage(
-            `Error: Failed to read PDF file "${pdfFile.name}" (${
+            `${deps.t.msgPdfReadFailed} "${pdfFile.name}" (${
               err instanceof Error ? err.message : String(err)
             }).`,
           );
@@ -994,7 +995,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             sidecarText = await sidecarFile.text();
           } catch (err) {
             deps.setErrorMessage(
-              `Error: Failed to read notes file "${sidecarFile.name}" (${
+              `${deps.t.msgNotesReadFailed} "${sidecarFile.name}" (${
                 err instanceof Error ? err.message : String(err)
               }).`,
             );

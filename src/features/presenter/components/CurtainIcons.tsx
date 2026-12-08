@@ -7,7 +7,7 @@ export function BlackoutScreenIcon() {
         width="13"
         height="9.5"
         rx="1.5"
-        fill="#020617"
+        fill="#0B0C0E"
         stroke="currentColor"
         strokeWidth="1.25"
       />

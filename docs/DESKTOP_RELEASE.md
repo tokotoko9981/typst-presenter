@@ -82,12 +82,12 @@ npm run tauri:build
 | [`src-tauri/capabilities/updater.json`](../src-tauri/capabilities/updater.json) | `main` ウィンドウのみに限定した Updater / 再起動権限（`updater:default`, `process:allow-restart`）。聴衆ウィンドウ（`audience`）へは付与しない |
 | [`src-tauri/src/main.rs`](../src-tauri/src/main.rs) | エントリーポイント。Release ビルド時の Windows コンソール非表示設定と `typst_presenter_lib::run()` 呼び出し |
 | [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) | 単一インスタンス制御（`tauri-plugin-single-instance`）・`tauri-plugin-updater`・`tauri-plugin-process`・`CloseGuardState`・`TypstWatchState`・`LaunchFileState` 初期化とコマンド登録 |
-| `src-tauri/src/commands/*` | `window.rs`（マルチディスプレイ・聴衆ウィンドウ制御・終了ガード）、`typst.rs`（OS 標準パス補完付き `typst` CLI 検出・監視・ライブコンパイル）、`files.rs`（起動引数・ローカル `.md`/バイナリ読み書き） |
+| `src-tauri/src/commands/*` | `window.rs`（マルチディスプレイ・聴衆ウィンドウ制御・OS ネイティブフルスクリーン検知・終了ガード）、`typst.rs`（OS 標準パス補完付き `typst` CLI 検出・監視・ライブコンパイル）、`files.rs`（起動引数・ローカル `.md`/バイナリ読み書き） |
 | `src-tauri/icons/*` | `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.png`, `icon.ico` |
 
 ### `src-tauri/src/commands/` の主な登録コマンド
 
-- `window.rs`: `list_monitors`, `open_audience_window`, `close_audience_window`, `set_audience_fullscreen`, `is_audience_fullscreen`, `get_platform_info`, `set_close_guard`, `force_close_app`
+- `window.rs`: `list_monitors`, `open_audience_window`, `close_audience_window`, `set_audience_fullscreen`, `is_audience_fullscreen`, `is_any_window_fullscreen`（全ウィンドウの OS ネイティブフルスクリーン検知・発表中アップデート保護に使用）, `get_platform_info`, `set_close_guard`, `force_close_app`
 - `typst.rs`: `check_typst_cli`, `list_typst_fonts`, `pick_typst_file`, `pick_typst_binary`, `start_typst_watch`, `stop_typst_watch`, `read_compiled_pdf`
 - `files.rs`: `get_launch_file`, `pick_notes_file`, `read_local_text_file`, `write_local_text_file`, `read_local_binary_file`
 

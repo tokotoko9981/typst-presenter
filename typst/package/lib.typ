@@ -45,6 +45,12 @@
   qr-url: none,
   qr-label: none,
 ) = {
+  if duration != none {
+    assert(
+      type(duration) == int or type(duration) == float,
+      message: "presenter-config: `duration` must be an integer or float (minutes), got " + str(type(duration)),
+    )
+  }
   [#metadata((
     duration: duration,
     lastMinutes: last-minutes,
@@ -56,6 +62,12 @@
 }
 
 #let speaker-note(body, target: none) = {
+  if target != none {
+    assert(
+      type(target) == int or type(target) == float,
+      message: "speaker-note: `target` must be an integer or float (seconds), got " + str(type(target)),
+    )
+  }
   let text-body = _extract-note-text(body).trim()
   [#metadata((markdown: text-body, targetSeconds: target)) <typst-presenter-note>]
 }

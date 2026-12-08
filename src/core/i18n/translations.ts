@@ -24,7 +24,6 @@ export interface TranslationDict {
   // Brand & Top Toolbar
   openPdf: string;
   loadSampleDeck: string;
-  recentDecksBtn: string;
   recentDecksTooltip: string;
   watchPdf: string;
   stopWatch: string;
@@ -35,8 +34,6 @@ export interface TranslationDict {
   launchAudienceWindow: string;
   audienceConnected: string;
   audienceDisconnected: string;
-  prev: string;
-  next: string;
   prevSlideTooltip: string;
   nextSlideTooltip: string;
   cropFull: string;
@@ -131,7 +128,6 @@ export interface TranslationDict {
   slideLabel: string;
   finalSlide: string;
   endOfPresentation: string;
-  clock: string;
   elapsed: string;
   remaining: string;
   warn: string;
@@ -156,7 +152,6 @@ export interface TranslationDict {
   exportMdItem: string;
   exportJsonItem: string;
   exportPdfpcItem: string;
-  exportMdBtn: string;
   notesEditorPlaceholder: string;
   noNotesPlaceholder: string;
   quickImportHintBtn: string;
@@ -309,6 +304,13 @@ export interface TranslationDict {
   msgOpenNotesFailed: string;
   msgOverwriteFailed: string;
   msgEmptyPdfNamed: string;
+  msgPairedSidecarParseFailed: string;
+  msgPdfLoadFailed: string;
+  msgPdfReloadFailed: string;
+  msgLaunchPdfOpenFailed: string;
+  msgRestoreRecentDeckFailed: string;
+  msgPdfReadFailed: string;
+  msgNotesReadFailed: string;
 
   // Design Refresh Phase 1: Master Bar & Standby
   masterMenuBtn: string;
@@ -369,7 +371,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   en: {
     openPdf: 'Open PDF',
     loadSampleDeck: 'Load Sample Deck',
-    recentDecksBtn: 'Recent',
     recentDecksTooltip: 'Recent Decks & Start Screen',
     watchPdf: 'Watch',
     stopWatch: 'Watching',
@@ -380,8 +381,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     launchAudienceWindow: 'Launch Audience Window',
     audienceConnected: 'Connected',
     audienceDisconnected: 'Disconnected',
-    prev: 'Prev',
-    next: 'Next',
     prevSlideTooltip: 'Previous (←)',
     nextSlideTooltip: 'Next (→)',
     cropFull: 'Full',
@@ -476,7 +475,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     slideLabel: 'Slide',
     finalSlide: 'Final Slide',
     endOfPresentation: 'End of Presentation',
-    clock: 'Clock',
     elapsed: 'Elapsed',
     remaining: 'Remaining',
     warn: 'Warning',
@@ -500,7 +498,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     exportMdItem: 'Markdown (.md)',
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
-    exportMdBtn: 'Export .md',
     notesEditorPlaceholder: 'Enter Markdown speaker notes for this slide...',
     noNotesPlaceholder: 'No speaker notes for this slide.',
     quickImportHintBtn: 'Import Notes...',
@@ -633,7 +630,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     closeGuardKeepPresenting: 'Keep Presenting',
     closeGuardForceExit: 'Disable Guard & Exit',
     formatBulletTypstSingle:
-      'Single .typ file (Desktop): supports typst/presenter-notes.typ (#speaker-note / #presenter-config) or Polylux / Touying <pdfpc>.',
+      'Single .typ file (Desktop): supports typst/package/lib.typ (#speaker-note / #presenter-config) or Polylux / Touying <pdfpc>.',
     paneSplitHandleAria: 'Resize presenter panes',
     paneSplitHandleTitle: 'Drag to resize panes (double-click to reset)',
     readingTimeBtnTooltip: 'Auto-estimate target time from script length',
@@ -651,7 +648,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     readingTimeApplyCurrent: 'Apply to this slide',
     readingTimeApplyMissing: 'Fill unset slides',
     readingTimeApplyAll: 'Overwrite all slides',
-    readingTimeAppliedToast: 'Estimated target time applied to',
+    readingTimeAppliedToast: 'Estimated target time applied to {count} slide(s).',
     msgWatchingPdf: 'Watching for changes:',
     msgAutoReloadedPdf: 'Auto-reloaded',
     msgWatchFailed: 'Error: File watch failed',
@@ -661,6 +658,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgOpenNotesFailed: 'Error: Failed to open notes file',
     msgOverwriteFailed: 'Error: Failed to overwrite file',
     msgEmptyPdfNamed: 'Error: Empty PDF file',
+    msgPairedSidecarParseFailed: 'Error: PDF loaded, but failed to parse sidecar',
+    msgPdfLoadFailed: 'Error: Failed to load invalid or corrupt PDF',
+    msgPdfReloadFailed: 'Error: Failed to reload PDF',
+    msgLaunchPdfOpenFailed: 'Error: Failed to open launch PDF',
+    msgRestoreRecentDeckFailed: 'Error: Failed to restore recent deck',
+    msgPdfReadFailed: 'Error: Failed to read PDF file',
+    msgNotesReadFailed: 'Error: Failed to read notes file',
 
     masterMenuBtn: 'Menu',
     masterMenuAria: 'Source & layout menu',
@@ -718,7 +722,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   ja: {
     openPdf: 'PDF を開く',
     loadSampleDeck: 'サンプル読込',
-    recentDecksBtn: '履歴',
     recentDecksTooltip: '最近開いた資料一覧へ戻る',
     watchPdf: '自動更新',
     stopWatch: '自動更新中',
@@ -729,8 +732,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     launchAudienceWindow: '聴衆ウィンドウを開く',
     audienceConnected: '接続中',
     audienceDisconnected: '未接続',
-    prev: '前へ',
-    next: '次へ',
     prevSlideTooltip: '前へ (←)',
     nextSlideTooltip: '次へ (→)',
     cropFull: '全体表示',
@@ -791,8 +792,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideBtn: '操作ガイドを表示 (I)',
     uiGuideHeaderTitle: 'UI 操作ガイド (I)',
     uiGuideCloseHint: '画面クリックまたは Esc / I で閉じる',
-    uiGuideBlockDeckFiles: 'PDF 読込・サンプル・履歴・自動監視',
-    uiGuideBlockAudienceDisplay: '投影先・聴衆画面・QR・進捗バー',
+    uiGuideBlockDeckFiles: 'PDF 読込・サンプル・履歴・自動更新',
+    uiGuideBlockAudienceDisplay: '投影先・聴衆画面・QR・プログレスバー',
     uiGuideBlockAppSettings: 'テーマ・言語・操作ガイド (I)・ヘルプ (?)',
     uiGuideBlockSlideNav: 'スライド前後移動・番号ジャンプ',
     quickGuideBtn: 'ヘルプ (?)',
@@ -825,7 +826,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     slideLabel: 'スライド',
     finalSlide: '最終スライド',
     endOfPresentation: 'プレゼン終了',
-    clock: '現在時刻',
     elapsed: '経過時間',
     remaining: '残り時間',
     warn: '警告',
@@ -849,7 +849,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     exportMdItem: 'Markdown (.md)',
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
-    exportMdBtn: 'Markdown 書出 (.md)',
     notesEditorPlaceholder: 'このスライドの発表者ノートを Markdown で入力...',
     noNotesPlaceholder: 'このスライドにはまだ発表者ノートがありません。',
     quickImportHintBtn: 'ノートを取り込む...',
@@ -982,7 +981,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     closeGuardKeepPresenting: '発表を続ける',
     closeGuardForceExit: 'ガードを解除して終了',
     formatBulletTypstSingle:
-      '単一 .typ 原稿（デスクトップ版）: typst/presenter-notes.typ（#speaker-note / #presenter-config）または Polylux / Touying の <pdfpc> に対応します。',
+      '単一 .typ 原稿（デスクトップ版）: typst/package/lib.typ（#speaker-note / #presenter-config）または Polylux / Touying の <pdfpc> に対応します。',
     paneSplitHandleAria: 'スライドとノート領域の幅を調整',
     paneSplitHandleTitle: 'ドラッグで幅を調整（ダブルクリックで初期比率にリセット）',
     readingTimeBtnTooltip: '原稿文字数から目標時間を自動見積もり',
@@ -1000,16 +999,23 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     readingTimeApplyCurrent: 'このスライドに適用',
     readingTimeApplyMissing: '未設定のみ一括適用',
     readingTimeApplyAll: '全スライドへ上書き適用',
-    readingTimeAppliedToast: '目標時間の自動見積もりを反映しました:',
-    msgWatchingPdf: 'ファイルの自動監視を開始しました:',
+    readingTimeAppliedToast: '目標時間の自動見積もりを {count} スライドに反映しました。',
+    msgWatchingPdf: 'PDF の自動更新を開始しました:',
     msgAutoReloadedPdf: '自動再読込しました:',
-    msgWatchFailed: 'エラー: ファイル監視に失敗しました',
-    msgWatchStartFailed: 'エラー: 自動監視を開始できませんでした',
+    msgWatchFailed: 'エラー: PDF の自動更新に失敗しました',
+    msgWatchStartFailed: 'エラー: PDF の自動更新を開始できませんでした',
     msgSampleLoadFailed: 'エラー: サンプル資料の読み込みに失敗しました',
     msgSidecarParseFailed: 'エラー: ノートファイルの解析に失敗しました',
     msgOpenNotesFailed: 'エラー: ノートファイルを開けませんでした',
     msgOverwriteFailed: 'エラー: ファイルの上書き保存に失敗しました',
     msgEmptyPdfNamed: 'エラー: 空の PDF ファイル (0 bytes) です:',
+    msgPairedSidecarParseFailed: 'エラー: PDF は読み込みましたが、同時ドロップされたノートの解析に失敗しました',
+    msgPdfLoadFailed: 'エラー: 無効または破損した PDF の読み込みに失敗しました',
+    msgPdfReloadFailed: 'エラー: PDF の再読み込みに失敗しました',
+    msgLaunchPdfOpenFailed: 'エラー: 起動指定 PDF を開けませんでした',
+    msgRestoreRecentDeckFailed: 'エラー: 履歴の資料を復元できませんでした',
+    msgPdfReadFailed: 'エラー: PDF ファイルの読み込みに失敗しました',
+    msgNotesReadFailed: 'エラー: ノートファイルの読み込みに失敗しました',
 
     masterMenuBtn: 'メニュー',
     masterMenuAria: '入力・表示メニュー',

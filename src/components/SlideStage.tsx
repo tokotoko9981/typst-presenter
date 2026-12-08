@@ -1353,7 +1353,7 @@ export function SlideStage({
           <canvas
             ref={pdfCanvasRef}
             data-testid={canvasTestId}
-            className="block shadow-lg"
+            className="block"
           />
         </div>
 
@@ -1456,11 +1456,11 @@ export function SlideStage({
             data-testid="presenter-curtain-overlay"
             className={`pointer-events-none absolute inset-0 flex items-center justify-center ${
               curtainMode === 'black'
-                ? 'bg-black/85 text-slate-200'
-                : 'bg-white/85 text-slate-900'
+                ? 'bg-black/85 text-[#F2F4F7]'
+                : 'bg-white/85 text-[#111317]'
             }`}
           >
-            <span className="rounded-md border border-current px-3 py-1 text-xs font-semibold uppercase tracking-wider">
+            <span className="rounded-[2px] border border-current px-3 py-1 text-xs font-semibold uppercase tracking-wider">
               {curtainMode === 'black' ? t.blackoutActive : t.whiteoutActive}
             </span>
           </div>

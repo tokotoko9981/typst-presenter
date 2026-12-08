@@ -17,6 +17,8 @@ export interface UsePresenterShortcutsOptions {
   currentPage: number;
   isEditingNotes: boolean;
   activeModal: PresenterModalKind;
+  typstDrawerOpen?: boolean;
+  onCloseTypstDrawer?: () => void;
   closeGuardModalOpen?: boolean;
   onCloseCloseGuardModal?: () => void;
   curtainMode: CurtainMode;
@@ -46,6 +48,8 @@ export function usePresenterShortcuts({
   currentPage,
   isEditingNotes,
   activeModal,
+  typstDrawerOpen = false,
+  onCloseTypstDrawer,
   closeGuardModalOpen = false,
   onCloseCloseGuardModal,
   curtainMode,
@@ -81,6 +85,49 @@ export function usePresenterShortcuts({
   }, []);
 
   useEffect(() => {
+    if (!closeGuardModalOpen && !typstDrawerOpen && activeModal === 'none') {
+      return;
+    }
+
+    const onEscapeCapture = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
+      if (e.key !== 'Escape') {
+        return;
+      }
+
+      if (closeGuardModalOpen) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onCloseCloseGuardModal?.();
+        return;
+      }
+      if (typstDrawerOpen) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onCloseTypstDrawer?.();
+        return;
+      }
+      if (activeModal !== 'none') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        onSetActiveModal('none');
+      }
+    };
+
+    window.addEventListener('keydown', onEscapeCapture, true);
+    return () => window.removeEventListener('keydown', onEscapeCapture, true);
+  }, [
+    closeGuardModalOpen,
+    typstDrawerOpen,
+    activeModal,
+    onCloseCloseGuardModal,
+    onCloseTypstDrawer,
+    onSetActiveModal,
+  ]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) {
         return;
@@ -100,16 +147,22 @@ export function usePresenterShortcuts({
           onCloseCloseGuardModal?.();
           return;
         }
-        if (isEditingNotes) {
+        if (typstDrawerOpen) {
           e.preventDefault();
           e.stopImmediatePropagation();
-          void onSaveNotesEditor();
+          onCloseTypstDrawer?.();
           return;
         }
         if (activeModal !== 'none') {
           e.preventDefault();
           e.stopImmediatePropagation();
           onSetActiveModal('none');
+          return;
+        }
+        if (isEditingNotes) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          void onSaveNotesEditor();
           return;
         }
         if (
@@ -134,7 +187,7 @@ export function usePresenterShortcuts({
         return;
       }
 
-      if (closeGuardModalOpen) {
+      if (closeGuardModalOpen || typstDrawerOpen) {
         return;
       }
 
@@ -143,7 +196,6 @@ export function usePresenterShortcuts({
         const lower = e.key.toLowerCase();
         const allowModalSwitch =
           lower === 'g' ||
-          e.key === 'Tab' ||
           lower === 'o' ||
           lower === 'q' ||
           lower === 'r' ||
@@ -299,9 +351,7 @@ export function usePresenterShortcuts({
           break;
         }
         case 'g':
-        case 'G':
-        case 'Tab': {
-          if (e.key === 'Tab' && numPages === null) return;
+        case 'G': {
           e.preventDefault();
           onSetActiveModal((prev) => (prev === 'grid' ? 'none' : 'grid'));
           break;
@@ -356,6 +406,8 @@ export function usePresenterShortcuts({
     currentPage,
     isEditingNotes,
     activeModal,
+    typstDrawerOpen,
+    onCloseTypstDrawer,
     closeGuardModalOpen,
     onCloseCloseGuardModal,
     curtainMode,

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
+import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
 
 export const NOTES_TEMPLATE_MARKDOWN = `---
 duration: 10
@@ -49,6 +50,9 @@ export function NotesImportModal({
 }: NotesImportModalProps) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,6 +79,8 @@ export function NotesImportModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.notesImportTitle}

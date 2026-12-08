@@ -478,7 +478,7 @@ test.describe('Tier 1 — Area F: Navigation, Grid, Outline, Links & Shortcuts',
     errors.assertNoErrors();
   });
 
-  test('T1-F3: Slide Grid (G / Tab) lazy thumbnails & click-to-jump', async ({
+  test('T1-F3: Slide Grid (G) lazy thumbnails & click-to-jump', async ({
     context,
     page,
   }) => {

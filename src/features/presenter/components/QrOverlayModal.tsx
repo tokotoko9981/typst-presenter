@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { QrCode } from 'lucide-react';
 import { QrCodeSvg } from '../../../components/QrCodeSvg.tsx';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import { MAX_QR_URL_LENGTH, sanitizeQrUrl } from '../../../core/qr/qrUrl.ts';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
 
 export interface QrOverlayModalProps {
   url: string;
@@ -24,6 +25,9 @@ export function QrOverlayModal({
   onClose,
 }: QrOverlayModalProps) {
   const { t } = useI18n();
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,6 +47,8 @@ export function QrOverlayModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.qrModalTitle}
@@ -126,7 +132,7 @@ export function QrOverlayModal({
               onClick={onToggleAudience}
               className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 visibleOnAudience
-                  ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                  ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
                   : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
               }`}
             >

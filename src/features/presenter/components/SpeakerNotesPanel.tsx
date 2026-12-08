@@ -166,8 +166,11 @@ export function SpeakerNotesPanel({
         aria-label={t.uiGuideNoteControls}
         className="mb-1.5 flex h-7 shrink-0 flex-nowrap items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] pb-1 text-xs"
       >
-        <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
-          <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 whitespace-nowrap">
+          <span
+            title={t.speakerNotesTitle}
+            className="min-w-0 truncate font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--tp-text-muted)]"
+          >
             {t.speakerNotesTitle}
           </span>
           <button
@@ -175,7 +178,7 @@ export function SpeakerNotesPanel({
             aria-label={t.fontDecreaseTooltip}
             title={t.fontDecreaseTooltip}
             onClick={() => onAdjustFontSize(-2)}
-            className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             A-
           </button>
@@ -184,13 +187,13 @@ export function SpeakerNotesPanel({
             aria-label={t.fontIncreaseTooltip}
             title={t.fontIncreaseTooltip}
             onClick={() => onAdjustFontSize(2)}
-            className="inline-flex h-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             A+
           </button>
           <label
             title={t.slideTargetTooltip}
-            className="flex items-center gap-1 text-[11px] text-[var(--tp-text-muted)]"
+            className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--tp-text-muted)]"
           >
             <span>{t.targetLabel}</span>
             <input
@@ -223,7 +226,7 @@ export function SpeakerNotesPanel({
               aria-label={t.editNotesBtn}
               title={t.editNotesBtn}
               onClick={onOpenNotesEditor}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -233,7 +236,7 @@ export function SpeakerNotesPanel({
               aria-label={t.saveNotesBtn}
               title={t.saveNotesBtn}
               onClick={onSaveNotesEditor}
-              className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

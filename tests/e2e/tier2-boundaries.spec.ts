@@ -987,7 +987,7 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     }
   });
 
-  test('T2-F5: Grid (G/Tab) & Outline (O) toggle and Escape dismissal', async ({ page }) => {
+  test('T2-F5: Grid (G) & Outline (O) toggle and Escape dismissal', async ({ page }) => {
     const errors = attachErrorCollector(page);
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 

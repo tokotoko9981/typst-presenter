@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { ThumbnailCanvas } from '../../../components/ThumbnailCanvas.tsx';
 import type { TranslationDict } from '../../../core/i18n/translations.ts';
 import type { PdfEngine } from '../../../core/pdf/PdfEngine.ts';
@@ -12,6 +12,7 @@ import {
 import type { HelpModalTab } from '../HelpModal.tsx';
 import type { PresenterModalKind } from '../hooks/usePresenterShortcuts.ts';
 import type { AppUpdaterController } from '../hooks/useAppUpdater.ts';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
 import type { useTypstLiveCompile } from '../hooks/useTypstLiveCompile.ts';
 
 const HelpModal = lazy(() =>
@@ -88,6 +89,14 @@ export function PresenterModals({
   onCloseGuardKeepPresenting,
   onCloseGuardForceExit,
 }: PresenterModalsProps) {
+  const gridDialogRef = useRef<HTMLDivElement>(null);
+  const outlineDialogRef = useRef<HTMLDivElement>(null);
+  const closeGuardDialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(gridDialogRef, activeModal === 'grid' && Boolean(meta));
+  useDialogFocusTrap(outlineDialogRef, activeModal === 'outline');
+  useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen);
+
   const renderOutlineNodes = (nodes: OutlineNode[], depth = 0) => {
     return nodes.map((node, idx) => (
       <div key={`${depth}-${idx}-${node.title}`} className="flex flex-col">
@@ -119,6 +128,8 @@ export function PresenterModals({
       {/* Slide Grid Modal (G) */}
       {activeModal === 'grid' && meta && (
         <div
+          ref={gridDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Slide grid overview"
@@ -139,19 +150,22 @@ export function PresenterModals({
           </div>
           <div className="grid flex-1 content-start grid-cols-3 gap-3 overflow-y-auto p-1 md:grid-cols-4">
             {Array.from({ length: meta.numPages }, (_, i) => i + 1).map((pageNum) => (
-              <div
+              <button
                 key={pageNum}
+                type="button"
+                data-testid={`slide-grid-tile-${pageNum}`}
+                aria-current={pageNum === currentPage ? 'page' : undefined}
                 onClick={() => {
                   onNavigateToSlide(pageNum);
                   onCloseModal();
                 }}
-                className={`flex cursor-pointer flex-col items-center border p-2 transition ${
+                className={`flex w-full cursor-pointer flex-col items-center border p-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] ${
                   pageNum === currentPage
                     ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-elevated)]'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] hover:border-[var(--tp-border-strong)]'
                 }`}
               >
-                <div className="flex h-36 w-full items-center justify-center overflow-hidden bg-[var(--tp-bg-canvas)]">
+                <span className="flex h-36 w-full items-center justify-center overflow-hidden bg-[var(--tp-bg-canvas)]">
                   <ThumbnailCanvas
                     engine={engine}
                     deckId={meta.deckId}
@@ -161,16 +175,12 @@ export function PresenterModals({
                     targetHeight={136}
                     testId={`thumb-canvas-${pageNum}`}
                     ariaLabel={`Slide ${pageNum} thumbnail`}
-                    onClick={() => {
-                      onNavigateToSlide(pageNum);
-                      onCloseModal();
-                    }}
                   />
-                </div>
+                </span>
                 <span className="mt-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
                   {t.slideLabel} {pageNum}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>
@@ -179,6 +189,8 @@ export function PresenterModals({
       {/* Outline Drawer (O) */}
       {activeModal === 'outline' && (
         <div
+          ref={outlineDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Document outline"
@@ -312,6 +324,8 @@ export function PresenterModals({
       {/* Tauri Close Guard Confirmation Modal */}
       {closeGuardModalOpen && (
         <div
+          ref={closeGuardDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={t.closeGuardModalTitle}

@@ -722,17 +722,12 @@ export function useSpeakerNotes({
       }
       onCloseReadingTimePopover();
       await storageService.saveNotes(updatedBundle);
-      setInfoMessage(
-        locale === 'ja'
-          ? `目標時間の自動見積もりを ${appliedCount} スライドに反映しました。`
-          : `${t.readingTimeAppliedToast} ${appliedCount} slide(s).`,
-      );
+      setInfoMessage(t.readingTimeAppliedToast.replace('{count}', String(appliedCount)));
     },
     [
       meta,
       notesBundle,
       noteOwnerPage,
-      locale,
       t.readingTimeAppliedToast,
       onCloseReadingTimePopover,
       setInfoMessage,

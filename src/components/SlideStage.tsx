@@ -73,6 +73,7 @@ export interface SlideStageProps {
 }
 
 function clamp01(val: number): number {
+  if (!Number.isFinite(val)) return 0;
   if (val <= 0) return 0;
   if (val >= 1) return 1;
   return val;
@@ -219,16 +220,20 @@ export function SlideStage({
   renderKeyRef.current = renderKey;
 
   const applyDisplayZoom = useCallback((z: ZoomState) => {
-    const zoomed = isZoomed(z);
+    const safeScale = Number.isFinite(z.scale) && z.scale > 0 ? z.scale : 1;
+    const safePanX = Number.isFinite(z.panX) ? z.panX : 0;
+    const safePanY = Number.isFinite(z.panY) ? z.panY : 0;
+    const safeZoom: ZoomState = { scale: safeScale, panX: safePanX, panY: safePanY };
+    const zoomed = isZoomed(safeZoom);
     const transformStr = zoomed
-      ? `translate3d(${(z.panX * 100).toFixed(4)}%, ${(z.panY * 100).toFixed(4)}%, 0) scale(${z.scale.toFixed(4)})`
+      ? `translate3d(${(safePanX * 100).toFixed(4)}%, ${(safePanY * 100).toFixed(4)}%, 0) scale(${safeScale.toFixed(4)})`
       : '';
 
     const zoomLayer = zoomLayerRef.current;
     if (zoomLayer) {
-      zoomLayer.setAttribute('data-zoom-scale', z.scale.toFixed(2));
-      zoomLayer.setAttribute('data-zoom-pan-x', z.panX.toFixed(3));
-      zoomLayer.setAttribute('data-zoom-pan-y', z.panY.toFixed(3));
+      zoomLayer.setAttribute('data-zoom-scale', safeScale.toFixed(2));
+      zoomLayer.setAttribute('data-zoom-pan-x', safePanX.toFixed(3));
+      zoomLayer.setAttribute('data-zoom-pan-y', safePanY.toFixed(3));
       zoomLayer.style.transform = transformStr;
       zoomLayer.style.willChange = zoomed || rafIdRef.current !== null ? 'transform' : '';
     }
@@ -470,6 +475,12 @@ export function SlideStage({
     const offscreenCanvas = document.createElement('canvas');
     const targetWidth = Math.max(120, containerSize.width - 8);
     const targetHeight = Math.max(80, containerSize.height - 8);
+    let released = false;
+    const releaseOffscreen = () => {
+      if (released) return;
+      released = true;
+      engine.releaseCanvas(offscreenCanvas);
+    };
 
     void engine
       .renderPageToCanvas(pageNumber, offscreenCanvas, {
@@ -503,10 +514,14 @@ export function SlideStage({
       })
       .catch(() => {
         // Ignore cancelled or superseded render errors
+      })
+      .finally(() => {
+        releaseOffscreen();
       });
 
     return () => {
       controller.abort();
+      releaseOffscreen();
     };
   }, [
     engine,
@@ -540,6 +555,12 @@ export function SlideStage({
     const targetHeight = Math.max(80, containerSize.height - 8);
     const activeRenderKey = renderKey;
     const targetZoom = settledZoom;
+    let released = false;
+    const releaseOffscreen = () => {
+      if (released) return;
+      released = true;
+      engine.releaseCanvas(offscreenCanvas);
+    };
 
     void engine
       .renderPageToCanvas(pageNumber, offscreenCanvas, {
@@ -568,10 +589,14 @@ export function SlideStage({
       })
       .catch(() => {
         // Ignore cancelled or superseded render errors
+      })
+      .finally(() => {
+        releaseOffscreen();
       });
 
     return () => {
       controller.abort();
+      releaseOffscreen();
     };
   }, [
     engine,
@@ -713,8 +738,8 @@ export function SlideStage({
       const overlay = overlayCanvasRef.current;
       if (!overlay) return;
 
-      const w = Math.max(1, renderedSize.width);
-      const h = Math.max(1, renderedSize.height);
+      const w = Number.isFinite(renderedSize.width) ? Math.max(1, renderedSize.width) : 640;
+      const h = Number.isFinite(renderedSize.height) ? Math.max(1, renderedSize.height) : 360;
       const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2.5);
       const pixelW = Math.max(1, Math.round(w * dpr));
       const pixelH = Math.max(1, Math.round(h * dpr));
@@ -750,7 +775,9 @@ export function SlideStage({
       ctx.save();
       ctx.scale(dpr, dpr);
       if (isZoomed(z)) {
-        ctx.translate(w * (0.5 + z.panX), h * (0.5 + z.panY));
+        const safePanX = Number.isFinite(z.panX) ? z.panX : 0;
+        const safePanY = Number.isFinite(z.panY) ? z.panY : 0;
+        ctx.translate(w * (0.5 + safePanX), h * (0.5 + safePanY));
         ctx.scale(z.scale, z.scale);
         ctx.translate(-w * 0.5, -h * 0.5);
       }
@@ -759,24 +786,33 @@ export function SlideStage({
       if (hasSpotlight && activeSpotlight) {
         const cx = clamp01(activeSpotlight.x) * w;
         const cy = clamp01(activeSpotlight.y) * h;
-        const r = Math.max(28, spotlightRadius * Math.min(w, h));
+        const safeSpotlightRadius = Number.isFinite(spotlightRadius) ? spotlightRadius : 0.16;
+        const r = Math.max(28, safeSpotlightRadius * Math.min(w, h));
         const feather = Math.max(3, Math.min(8, Math.round(r * 0.06)));
         const innerR = Math.max(8, r - feather);
         const outerR = r + feather;
         const maxDimAlpha = 0.78;
         const stopCount = 8;
 
-        ctx.save();
-        const spotGrad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
-        for (let i = 0; i <= stopCount; i += 1) {
-          const t = i / stopCount;
-          const smooth = t * t * (3 - 2 * t);
-          const alpha = Number((maxDimAlpha * smooth).toFixed(4));
-          spotGrad.addColorStop(t, `rgba(0, 0, 0, ${alpha})`);
+        if (
+          Number.isFinite(cx) &&
+          Number.isFinite(cy) &&
+          Number.isFinite(innerR) &&
+          Number.isFinite(outerR) &&
+          outerR > innerR
+        ) {
+          ctx.save();
+          const spotGrad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+          for (let i = 0; i <= stopCount; i += 1) {
+            const t = i / stopCount;
+            const smooth = t * t * (3 - 2 * t);
+            const alpha = Number((maxDimAlpha * smooth).toFixed(4));
+            spotGrad.addColorStop(t, `rgba(0, 0, 0, ${alpha})`);
+          }
+          ctx.fillStyle = spotGrad;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
         }
-        ctx.fillStyle = spotGrad;
-        ctx.fillRect(0, 0, w, h);
-        ctx.restore();
       }
 
       // 2. Pen strokes
@@ -819,56 +855,68 @@ export function SlideStage({
         const ly = clamp01(laserPoint.y) * h;
         const coreR = Math.max(7, Math.round(Math.min(w, h) * 0.016));
         const glowR = Math.max(18, Math.round(coreR * 2.25));
-        const [lr, lg, lb] = parseHexRgb(laserColor || '#ef4444');
-        const hiR = Math.min(255, lr + 40);
-        const hiG = Math.min(255, lg + 40);
-        const hiB = Math.min(255, lb + 40);
+        const innerGlowR = coreR * 0.15;
 
-        ctx.save();
-        const now = performance.now();
-        const trail = laserTrailRef.current.filter((item) => now - item.ts <= LASER_TRAIL_TTL_MS);
-        if (trail.length > 1) {
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          for (let i = 0; i < trail.length - 1; i += 1) {
-            const p1 = trail[i]!;
-            const p2 = trail[i + 1]!;
-            const ageFactor = Math.max(0, 1 - (now - p2.ts) / LASER_TRAIL_TTL_MS);
-            const orderFactor = (i + 1) / trail.length;
-            const alpha = ageFactor * orderFactor * 0.48;
-            if (alpha <= 0.01) continue;
-            ctx.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, ${alpha.toFixed(3)})`;
-            ctx.lineWidth = Math.max(2, coreR * 0.75 * orderFactor);
-            ctx.beginPath();
-            ctx.moveTo(clamp01(p1.x) * w, clamp01(p1.y) * h);
-            ctx.lineTo(clamp01(p2.x) * w, clamp01(p2.y) * h);
-            ctx.stroke();
+        if (
+          Number.isFinite(lx) &&
+          Number.isFinite(ly) &&
+          Number.isFinite(coreR) &&
+          Number.isFinite(glowR) &&
+          Number.isFinite(innerGlowR) &&
+          coreR > 0 &&
+          glowR > innerGlowR
+        ) {
+          const [lr, lg, lb] = parseHexRgb(laserColor || '#ef4444');
+          const hiR = Math.min(255, lr + 40);
+          const hiG = Math.min(255, lg + 40);
+          const hiB = Math.min(255, lb + 40);
+
+          ctx.save();
+          const now = performance.now();
+          const trail = laserTrailRef.current.filter((item) => now - item.ts <= LASER_TRAIL_TTL_MS);
+          if (trail.length > 1) {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (let i = 0; i < trail.length - 1; i += 1) {
+              const p1 = trail[i]!;
+              const p2 = trail[i + 1]!;
+              const ageFactor = Math.max(0, 1 - (now - p2.ts) / LASER_TRAIL_TTL_MS);
+              const orderFactor = (i + 1) / trail.length;
+              const alpha = ageFactor * orderFactor * 0.48;
+              if (alpha <= 0.01) continue;
+              ctx.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, ${alpha.toFixed(3)})`;
+              ctx.lineWidth = Math.max(2, coreR * 0.75 * orderFactor);
+              ctx.beginPath();
+              ctx.moveTo(clamp01(p1.x) * w, clamp01(p1.y) * h);
+              ctx.lineTo(clamp01(p2.x) * w, clamp01(p2.y) * h);
+              ctx.stroke();
+            }
           }
+
+          // Outer radial soft glow (borderless optical bloom)
+          const laserGrad = ctx.createRadialGradient(lx, ly, innerGlowR, lx, ly, glowR);
+          laserGrad.addColorStop(0, `rgba(${hiR}, ${hiG}, ${hiB}, 0.96)`);
+          laserGrad.addColorStop(0.4, `rgba(${lr}, ${lg}, ${lb}, 0.72)`);
+          laserGrad.addColorStop(0.72, `rgba(${lr}, ${lg}, ${lb}, 0.28)`);
+          laserGrad.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0)`);
+          ctx.fillStyle = laserGrad;
+          ctx.beginPath();
+          ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Solid high-intensity laser core (no dark stroke border)
+          ctx.fillStyle = laserColor || '#ef4444';
+          ctx.beginPath();
+          ctx.arc(lx, ly, coreR * 0.85, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pinpoint white optical center
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(lx, ly, Math.max(2, coreR * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
-
-        // Outer radial soft glow (borderless optical bloom)
-        const laserGrad = ctx.createRadialGradient(lx, ly, coreR * 0.15, lx, ly, glowR);
-        laserGrad.addColorStop(0, `rgba(${hiR}, ${hiG}, ${hiB}, 0.96)`);
-        laserGrad.addColorStop(0.4, `rgba(${lr}, ${lg}, ${lb}, 0.72)`);
-        laserGrad.addColorStop(0.72, `rgba(${lr}, ${lg}, ${lb}, 0.28)`);
-        laserGrad.addColorStop(1, `rgba(${lr}, ${lg}, ${lb}, 0)`);
-        ctx.fillStyle = laserGrad;
-        ctx.beginPath();
-        ctx.arc(lx, ly, glowR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Solid high-intensity laser core (no dark stroke border)
-        ctx.fillStyle = laserColor || '#ef4444';
-        ctx.beginPath();
-        ctx.arc(lx, ly, coreR * 0.85, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Pinpoint white optical center
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(lx, ly, Math.max(2, coreR * 0.32), 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
       ctx.restore();
     },

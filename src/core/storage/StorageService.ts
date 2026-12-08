@@ -66,11 +66,27 @@ export class StorageService {
   private openDb(): Promise<IDBDatabase | null> {
     if (this.dbPromise) return this.dbPromise;
     if (typeof indexedDB === 'undefined') {
-      this.dbPromise = Promise.resolve(null);
-      return this.dbPromise;
+      return Promise.resolve(null);
     }
 
-    this.dbPromise = new Promise<IDBDatabase | null>((resolve) => {
+    let settled = false;
+    let failedSync = false;
+    let pending!: Promise<IDBDatabase | null>;
+
+    const clearIfCurrent = () => {
+      if (this.dbPromise === pending) {
+        this.dbPromise = null;
+      }
+    };
+
+    pending = new Promise<IDBDatabase | null>((resolve) => {
+      const failAsync = () => {
+        if (settled) return;
+        settled = true;
+        clearIfCurrent();
+        resolve(null);
+      };
+
       try {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
@@ -90,20 +106,31 @@ export class StorageService {
         };
         req.onsuccess = () => {
           const db = req.result;
+          if (settled) {
+            db.close();
+            return;
+          }
+          settled = true;
           db.onversionchange = () => {
             db.close();
-            this.dbPromise = null;
+            clearIfCurrent();
+          };
+          db.onclose = () => {
+            clearIfCurrent();
           };
           resolve(db);
         };
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
+        req.onerror = failAsync;
+        req.onblocked = failAsync;
       } catch {
+        settled = true;
+        failedSync = true;
         resolve(null);
       }
     });
 
-    return this.dbPromise;
+    this.dbPromise = failedSync ? null : pending;
+    return pending;
   }
 
   async saveDeck(record: StoredDeckRecord): Promise<void> {
@@ -276,6 +303,7 @@ export class StorageService {
         tx.objectStore(STORE_NOTES).put(bundle);
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
       } catch {
         resolve();
       }
@@ -330,6 +358,7 @@ export class StorageService {
         tx.objectStore(STORE_PREFS).put({ id: 'global', ...updated });
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
       } catch {
         resolve();
       }
@@ -382,6 +411,7 @@ export class StorageService {
         tx.objectStore(STORE_SESSIONS).put(snapshot);
         tx.oncomplete = () => resolve();
         tx.onerror = () => resolve();
+        tx.onabort = () => resolve();
       } catch {
         resolve();
       }

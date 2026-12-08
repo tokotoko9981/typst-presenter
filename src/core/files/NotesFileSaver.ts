@@ -71,7 +71,10 @@ export async function overwriteLinkedMarkdown(
   const handle = source.handle!;
   if (typeof handle.queryPermission === 'function') {
     const current = await handle.queryPermission({ mode: 'readwrite' });
-    if (current !== 'granted' && typeof handle.requestPermission === 'function') {
+    if (current !== 'granted') {
+      if (typeof handle.requestPermission !== 'function') {
+        throw new Error('Write permission denied for linked Markdown file.');
+      }
       const requested = await handle.requestPermission({ mode: 'readwrite' });
       if (requested !== 'granted') {
         throw new Error('Write permission denied for linked Markdown file.');
@@ -82,7 +85,13 @@ export async function overwriteLinkedMarkdown(
   const writable = await handle.createWritable!();
   try {
     await writable.write(markdownContent);
-  } finally {
-    await writable.close();
+  } catch (err) {
+    try {
+      await writable.abort?.();
+    } catch {
+      // Preserve the original write error if abort() itself fails.
+    }
+    throw err;
   }
+  await writable.close();
 }

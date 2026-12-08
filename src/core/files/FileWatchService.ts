@@ -8,6 +8,7 @@ export interface FileLike {
 export interface WritableFileStreamLike {
   write(data: string | Blob | ArrayBuffer | ArrayBufferView): Promise<void>;
   close(): Promise<void>;
+  abort?(reason?: unknown): Promise<void>;
 }
 
 export interface FileHandleLike {

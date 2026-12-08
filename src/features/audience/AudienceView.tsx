@@ -525,7 +525,7 @@ export function AudienceView() {
       data-cursor-hidden={cursorHidden ? 'true' : 'false'}
       style={{ backgroundColor: '#000000' }}
       onDoubleClick={toggleFullscreen}
-      className={`relative flex h-screen w-screen items-center justify-center overflow-hidden bg-black text-slate-200 ${
+      className={`relative flex h-screen w-screen items-center justify-center overflow-hidden bg-black text-[#F2F4F7] ${
         cursorHidden ? 'cursor-none' : ''
       }`}
     >
@@ -565,8 +565,8 @@ export function AudienceView() {
         </div>
       ) : (
         <div className="text-center">
-          <h1 className="text-xl font-semibold text-slate-200">{t.audienceStandbyTitle}</h1>
-          <p className="mt-2 text-sm text-slate-400">{t.audienceStandbySubtitle}</p>
+          <h1 className="text-xl font-semibold text-[#F2F4F7]">{t.audienceStandbyTitle}</h1>
+          <p className="mt-2 text-sm text-[#8E95A2]">{t.audienceStandbySubtitle}</p>
         </div>
       )}
 
@@ -590,7 +590,7 @@ export function AudienceView() {
           data-testid="audience-qr-overlay"
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-6"
         >
-          <div className="flex max-w-sm flex-col items-center rounded-2xl border border-slate-700 bg-white p-6 text-slate-900 shadow-2xl">
+          <div className="flex max-w-sm flex-col items-center rounded-[2px] border border-[#363C47] bg-white p-6 text-[#111317]">
             <div
               data-testid="audience-qr-svg"
               className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full"
@@ -598,11 +598,11 @@ export function AudienceView() {
               <QrCodeSvg value={validQrUrl} />
             </div>
             {qrOverlay.label && qrOverlay.label.trim().length > 0 && (
-              <div className="mt-3 text-center text-sm font-semibold text-slate-900">
+              <div className="mt-3 text-center text-sm font-semibold text-[#111317]">
                 {qrOverlay.label}
               </div>
             )}
-            <div className="mt-1.5 max-w-xs break-all text-center font-mono text-xs text-slate-600">
+            <div className="mt-1.5 max-w-xs break-all text-center font-mono text-xs text-[#5C6370]">
               {validQrUrl}
             </div>
           </div>
@@ -633,7 +633,7 @@ export function AudienceView() {
           type="button"
           onClick={enterFullscreen}
           data-testid="fullscreen-prompt"
-          className="fixed right-2 bottom-2.5 z-20 rounded bg-slate-900/60 px-2.5 py-1 text-[11px] text-slate-400 transition-opacity hover:bg-slate-800 hover:text-slate-200"
+          className="fixed right-2 bottom-2.5 z-20 rounded-[3px] border border-[#262A32] bg-[#131518]/80 px-2.5 py-1 text-[11px] text-[#8E95A2] transition-opacity hover:border-[#363C47] hover:bg-[#1A1D22] hover:text-[#F2F4F7]"
         >
           {t.fullscreenPrompt}
         </button>

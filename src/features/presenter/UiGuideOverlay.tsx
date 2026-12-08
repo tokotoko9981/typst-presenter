@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Tag, X } from 'lucide-react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import type { TranslationDict } from '../../core/i18n/translations.ts';
+import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
 
 export type CoachmarkGroup = 'sys' | 'stage' | 'timer' | 'note';
 
@@ -480,6 +481,9 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1280, h: 800 });
   const [sizes, setSizes] = useState<Record<string, PillSize>>({});
   const measureRefs = useRef<Record<string, HTMLSpanElement | null>>({});
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   const refreshAnchors = useCallback(() => {
     setViewport({ w: window.innerWidth, h: window.innerHeight });
@@ -550,6 +554,8 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.uiGuideHeaderTitle}

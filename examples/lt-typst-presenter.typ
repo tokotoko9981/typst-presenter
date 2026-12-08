@@ -5,7 +5,7 @@
 // =============================================================================
 // Typst Presenter 公式サンプル & LT デッキ（v0.4.1）
 // - 完全モノクロ暗色基調・単一フォント・余白重視
-// - typst/presenter-notes.typ による単一 PDF ノート埋め込み対応
+// - typst/package/lib.typ による単一 PDF ノート埋め込み対応
 // =============================================================================
 
 #let mainfont = ("UD Digi Kyokasho NK", "BIZ UDPGothic", "Meiryo", "Yu Gothic")
@@ -178,13 +178,13 @@
       #v(0.3em)
       #raw(
         block: true,
-        "#import \"presenter-notes.typ\": *\n#show: enable-presenter-notes\n#presenter-config(\n  duration: 5, last-minutes: 1,\n  qr-url: \"https://example.com\",\n)\n#speaker-note(target: 20)[\n  - 結論を先に述べる\n]",
+        "#import \"typst/package/lib.typ\": *\n#show: enable-presenter-notes\n#presenter-config(\n  duration: 5, last-minutes: 1,\n  qr-url: \"https://example.com\",\n)\n#speaker-note(target: 20)[\n  - 結論を先に述べる\n]",
       )
     ],
   )
   #speaker-note(
     target: 35,
-    "### 機能 2：発表者ノートと目標時間管理（2:00 - 2:35）\n\n- 2 つ目は、発表者ノートと目標時間の管理機能です。\n- Typst の `presenter-notes.typ` を使えば 1 つの PDF に原稿と目標秒数を埋め込め、外部 `.md` も `E` キー編集から直接上書き保存できます。\n- 原稿の文字数と英単語数から推奨秒数を自動見積もりして未設定スライドへ一括反映する補助機能も備えました。",
+    "### 機能 2：発表者ノートと目標時間管理（2:00 - 2:35）\n\n- 2 つ目は、発表者ノートと目標時間の管理機能です。\n- Typst の `typst/package/lib.typ` を使えば 1 つの PDF に原稿と目標秒数を埋め込め、外部 `.md` も `E` キー編集から直接上書き保存できます。\n- 原稿の文字数と英単語数から推奨秒数を自動見積もりして未設定スライドへ一括反映する補助機能も備えました。",
   )
 ]
 

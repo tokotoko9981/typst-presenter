@@ -421,6 +421,10 @@ export function usePresenterController() {
     () => ui.setCloseGuardModalOpen(false),
     [ui.setCloseGuardModalOpen],
   );
+  const onCloseTypstDrawer = useCallback(
+    () => deck.typstLive.setDrawerOpen(false),
+    [deck.typstLive.setDrawerOpen],
+  );
 
   // Focus-safe global keyboard shortcuts routed through PresenterCommandDispatcher
   usePresenterShortcuts({
@@ -428,6 +432,8 @@ export function usePresenterController() {
     currentPage: deck.currentPage,
     isEditingNotes: notes.isEditingNotes,
     activeModal: ui.activeModal,
+    typstDrawerOpen: deck.typstLive.drawerOpen,
+    onCloseTypstDrawer,
     closeGuardModalOpen: ui.closeGuardModalOpen,
     onCloseCloseGuardModal,
     curtainMode: stage.curtainMode,

@@ -31,7 +31,7 @@ const ICON_BTN_CLASS =
   'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
 const NEUTRAL_BTN_CLASS =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
 
 export interface MasterBarProps {
   t: TranslationDict;
@@ -148,10 +148,10 @@ export function MasterBar({
     <header
       role="toolbar"
       aria-label="Presenter controls"
-      className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 text-xs text-[var(--tp-text-primary)] select-none"
+      className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)] select-none min-[860px]:gap-2 min-[860px]:px-2"
     >
       {/* Left: Input Menu, File Open & Live Watch Status */}
-      <div className="flex min-w-0 shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <div className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap min-[860px]:shrink-0 min-[860px]:gap-1.5">
         {/* Master Menu Dropdown (History, Crop, Sample, Watch PDF) */}
         <div ref={masterMenuRef} className="relative">
           <button
@@ -167,7 +167,7 @@ export function MasterBar({
             className={NEUTRAL_BTN_CLASS}
           >
             <Menu className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{t.masterMenuBtn}</span>
+            <span className="hidden min-[860px]:inline">{t.masterMenuBtn}</span>
           </button>
 
           {masterMenuOpen && (
@@ -221,14 +221,14 @@ export function MasterBar({
                   <span className="flex items-center gap-2">
                     <Radio
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        pdfWatchStatus.active ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
+                        pdfWatchStatus.active ? 'text-emerald-800 dark:text-emerald-400' : 'text-[var(--tp-text-muted)]'
                       }`}
                       aria-hidden="true"
                     />
                     <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
                   </span>
                   {pdfWatchStatus.active && (
-                    <span className="font-mono text-[10px] font-semibold text-emerald-500">
+                    <span className="font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-400">
                       {t.liveBadgeLabel}
                     </span>
                   )}
@@ -277,7 +277,7 @@ export function MasterBar({
                 <span className="truncate">{t.progressBarToggle}</span>
                 <span
                   className={`font-mono text-[10px] font-semibold uppercase ${
-                    audienceProgressBar ? 'text-emerald-500' : 'text-[var(--tp-text-muted)]'
+                    audienceProgressBar ? 'text-emerald-800 dark:text-emerald-400' : 'text-[var(--tp-text-muted)]'
                   }`}
                 >
                   {audienceProgressBar ? 'ON' : 'OFF'}
@@ -334,7 +334,7 @@ export function MasterBar({
                     </span>
                   </span>
                   {updaterStatus === 'available' && updaterAvailableVersion && (
-                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-emerald-500">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-emerald-800 dark:text-emerald-400">
                       v{updaterAvailableVersion}
                     </span>
                   )}
@@ -344,7 +344,7 @@ export function MasterBar({
                     </span>
                   )}
                   {updaterStatus === 'error' && (
-                    <span className="shrink-0 font-mono text-[10px] font-semibold text-red-500">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold text-red-700 dark:text-red-400">
                       ERR
                     </span>
                   )}
@@ -371,7 +371,7 @@ export function MasterBar({
                 className={NEUTRAL_BTN_CLASS}
               >
                 <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{t.openFileMenuBtn}</span>
+                <span className="hidden min-[860px]:inline">{t.openFileMenuBtn}</span>
                 <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
               </button>
               {openFileMenuOpen && (
@@ -420,7 +420,7 @@ export function MasterBar({
               className={NEUTRAL_BTN_CLASS}
             >
               <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{t.openFileMenuBtn}</span>
+              <span className="hidden min-[860px]:inline">{t.openFileMenuBtn}</span>
             </button>
           )}
         </div>
@@ -433,10 +433,10 @@ export function MasterBar({
             onClick={onOpenTypstDrawer}
             className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition ${
               typstHasError
-                ? 'border-red-500/70 bg-red-500/15 text-red-600 hover:bg-red-500/20 dark:text-red-400'
+                ? 'border-red-500/70 bg-red-500/15 text-red-700 hover:bg-red-500/20 dark:text-red-400'
                 : typstBuildStatus === 'compiling'
-                  ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
-                  : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                  ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
+                  : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
             }`}
           >
             <span
@@ -466,7 +466,7 @@ export function MasterBar({
             title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
             aria-label={t.stopWatch}
             onClick={onToggleWatchPdf}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-500/20 dark:text-emerald-400"
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span>{t.liveBadgeLabel}</span>
@@ -484,7 +484,7 @@ export function MasterBar({
       </div>
 
       {/* Center: Slide Navigation & Numeric Counter (Hidden Controls in Standby) */}
-      <div className="flex shrink-0 items-center justify-center">
+      <div className="flex min-w-0 shrink-0 items-center justify-center">
         {meta ? (
           <div
             data-coachmark-group="sys"
@@ -523,7 +523,7 @@ export function MasterBar({
                   }
                 }}
                 onBlur={() => onCommitSlideJump(jumpInputText)}
-                className="w-9 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
+                className="w-8 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none min-[860px]:w-9"
               />
               <span className="text-[var(--tp-text-muted)]">/ {meta.numPages}</span>
               <span className="sr-only">
@@ -546,7 +546,7 @@ export function MasterBar({
       </div>
 
       {/* Right: Coupled Output Routing UI + Utilities */}
-      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <div className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap min-[860px]:shrink-0 min-[860px]:gap-1.5">
         {/* Coupled Display Routing Group: [DISPLAY ▾ | ↻ | ● Audience / ON AIR] */}
         <div
           data-coachmark-group="sys"
@@ -564,7 +564,7 @@ export function MasterBar({
                 const raw = e.target.value;
                 onSelectMonitorIndex(raw === '' ? undefined : Number.parseInt(raw, 10));
               }}
-              className="h-full max-w-[116px] truncate bg-transparent px-2 text-xs text-[var(--tp-text-primary)] focus:outline-none"
+              className="h-full max-w-[76px] truncate bg-transparent px-1.5 text-xs text-[var(--tp-text-primary)] focus:outline-none min-[860px]:max-w-[116px] min-[860px]:px-2"
             >
               {monitors.length === 0 ? (
                 <option value="">{t.defaultDisplay}</option>
@@ -596,13 +596,13 @@ export function MasterBar({
             title={`${t.launchAudienceWindow} (${t.audienceStatusTooltip})`}
             aria-label={t.launchAudienceWindow}
             onClick={onLaunchAudienceWindow}
-            className={`inline-flex h-full items-center gap-1.5 px-2.5 text-xs font-medium transition ${
+            className={`inline-flex h-full items-center gap-1.5 px-1.5 text-xs font-medium transition min-[860px]:px-2.5 ${
               tauriMode || monitors.length > 0 || webScreenDetailsSupported
                 ? 'border-l border-[var(--tp-border-hairline)]'
                 : ''
             } ${
               audienceConnected
-                ? 'bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+                ? 'bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
                 : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
@@ -634,9 +634,9 @@ export function MasterBar({
           title={t.guardBtn}
           aria-pressed={guardEnabled}
           onClick={onToggleGuard}
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-2 text-xs font-medium transition ${
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-1.5 text-xs font-medium transition min-[860px]:px-2 ${
             guardEnabled
-              ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300'
+              ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
           }`}
         >
@@ -645,7 +645,7 @@ export function MasterBar({
           ) : (
             <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
-          <span className="hidden sm:inline">Guard</span>
+          <span className="hidden min-[860px]:inline">Guard</span>
         </button>
 
         {/* UI Guide Overlay (I) */}

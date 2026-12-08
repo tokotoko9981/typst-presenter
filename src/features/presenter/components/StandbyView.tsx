@@ -93,7 +93,7 @@ export function StandbyView({
                 onClick={onToggleWatchPdf}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-3 text-xs font-medium transition ${
                   pdfWatchActive
-                    ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                 }`}
               >
@@ -154,7 +154,7 @@ export function StandbyView({
                       type="button"
                       data-testid={`delete-recent-${deck.deckId}`}
                       onClick={() => onDeleteRecentDeck(deck.deckId)}
-                      className="h-6 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-500"
+                      className="h-6 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-700 dark:hover:text-red-400"
                     >
                       {t.deleteRecent}
                     </button>

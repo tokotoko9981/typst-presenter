@@ -186,7 +186,7 @@ export function TimerPacingPanel({
               data-status="warning"
               data-warning="true"
               data-testid="timer-warning-badge"
-              className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-amber-600 dark:text-amber-400"
+              className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-amber-800 dark:text-amber-400"
             >
               {t.warn}
             </span>
@@ -198,7 +198,7 @@ export function TimerPacingPanel({
             <span
               data-testid="chime-active-indicator"
               title={t.chimeToggleTooltip}
-              className="inline-flex items-center text-amber-600 dark:text-amber-400"
+              className="inline-flex items-center text-amber-800 dark:text-amber-400"
             >
               <Bell className="h-3 w-3" aria-hidden="true" />
             </span>
@@ -297,7 +297,7 @@ export function TimerPacingPanel({
                     onClick={onToggleChime}
                     className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-1 font-medium transition ${
                       chimeEnabled
-                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
                         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
                     }`}
                   >
@@ -367,9 +367,9 @@ export function TimerPacingPanel({
             data-testid="countdown-timer"
             className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
               effectiveSnapshot.remainingMs < 0
-                ? 'text-red-600 dark:text-red-400 overtime'
+                ? 'text-red-700 dark:text-red-400 overtime'
                 : effectiveSnapshot.lastMinutesWarning
-                  ? 'text-amber-600 dark:text-amber-400 warning'
+                  ? 'text-amber-800 dark:text-amber-400 warning'
                   : 'text-[var(--tp-text-primary)]'
             }`}
           >
@@ -415,9 +415,9 @@ export function TimerPacingPanel({
               data-testid="countdown-timer"
               className={`font-semibold ${
                 effectiveSnapshot.remainingMs < 0
-                  ? 'text-red-600 dark:text-red-400 overtime'
+                  ? 'text-red-700 dark:text-red-400 overtime'
                   : effectiveSnapshot.lastMinutesWarning
-                    ? 'text-amber-600 dark:text-amber-400 warning'
+                    ? 'text-amber-800 dark:text-amber-400 warning'
                     : 'text-[var(--tp-text-primary)]'
               }`}
             >
@@ -470,7 +470,7 @@ export function TimerPacingPanel({
           onClick={onToggleTimerRunning}
           className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-2 text-xs font-medium transition ${
             timerRunning
-              ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-400'
+              ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
               : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
           }`}
         >

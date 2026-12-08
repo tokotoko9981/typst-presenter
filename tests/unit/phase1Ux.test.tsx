@@ -89,7 +89,7 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     expect(onNavigateToSlide).toHaveBeenCalledWith(5);
   });
 
-  it('respects Escape priority: notes editor > modal > stage overlay, and ignores editable inputs', () => {
+  it('respects Escape priority: modal > notes editor > stage overlay, and ignores editable inputs', () => {
     const onSaveNotesEditor = vi.fn();
     const onSetActiveModal = vi.fn();
     const onClearStageOverlay = vi.fn();
@@ -106,14 +106,14 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     );
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onSaveNotesEditor).toHaveBeenCalledTimes(1);
-    expect(onSetActiveModal).not.toHaveBeenCalled();
+    expect(onSetActiveModal).toHaveBeenCalledWith('none');
+    expect(onSaveNotesEditor).not.toHaveBeenCalled();
     expect(onClearStageOverlay).not.toHaveBeenCalled();
 
     rerender(
       <ShortcutHarness
-        isEditingNotes={false}
-        activeModal="help"
+        isEditingNotes={true}
+        activeModal="none"
         curtainMode="black"
         onSaveNotesEditor={onSaveNotesEditor}
         onSetActiveModal={onSetActiveModal}
@@ -122,7 +122,7 @@ describe('Phase 1 UX — usePresenterShortcuts', () => {
     );
 
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onSetActiveModal).toHaveBeenCalledWith('none');
+    expect(onSaveNotesEditor).toHaveBeenCalledTimes(1);
     expect(onClearStageOverlay).not.toHaveBeenCalled();
 
     rerender(

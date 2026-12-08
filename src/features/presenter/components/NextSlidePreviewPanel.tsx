@@ -35,8 +35,14 @@ export function NextSlidePreviewPanel({
             : t.finalSlide}
         </span>
       </div>
-      <div className="flex min-h-[116px] flex-1 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
-        {currentPage < numPages ? (
+      {currentPage < numPages ? (
+        <button
+          type="button"
+          data-testid="next-slide-preview-button"
+          aria-label={`${t.nextSlide}: ${currentPage + 1} / ${numPages}`}
+          onClick={() => onNavigateToSlide(currentPage + 1)}
+          className="flex min-h-[116px] flex-1 cursor-pointer items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1 transition hover:border-[var(--tp-border-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)]"
+        >
           <ThumbnailCanvas
             engine={engine}
             deckId={deckId}
@@ -46,17 +52,18 @@ export function NextSlidePreviewPanel({
             targetHeight={132}
             testId="next-slide-canvas"
             ariaLabel="Next slide preview"
-            onClick={() => onNavigateToSlide(currentPage + 1)}
           />
-        ) : (
+        </button>
+      ) : (
+        <div className="flex min-h-[116px] flex-1 items-center justify-center overflow-hidden border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-1">
           <div
             data-testid="end-of-presentation"
             className="text-center text-xs font-medium text-[var(--tp-text-muted)]"
           >
             {t.endOfPresentation}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

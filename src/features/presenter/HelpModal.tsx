@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Copy, Download, RefreshCw, ShieldAlert } from 'lucide-react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { formatUpdateBlockReasons } from './components/PresenterNotifications.tsx';
 import type { AppUpdaterController } from './hooks/useAppUpdater.ts';
+import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
 
 export type HelpModalTab = 'quickstart' | 'shortcuts' | 'formats';
 
@@ -82,6 +83,9 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
   const { locale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<HelpModalTab>(initialTab);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -205,7 +209,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
           keys: ['0-9', 'Enter'],
           sep: '→',
         },
-        { label: isJa ? 'スライド一覧グリッド' : 'Slide grid overview', keys: ['G', 'Tab'] },
+        { label: isJa ? 'スライド一覧グリッド' : 'Slide grid overview', keys: ['G'] },
         { label: isJa ? 'PDF 目次アウトライン' : 'PDF outline drawer', keys: ['O'] },
       ],
     },
@@ -338,6 +342,8 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.helpModalTitle}
@@ -498,7 +504,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                         className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                       >
                         {copiedId === row.id ? (
-                          <Check className="h-2.5 w-2.5 text-emerald-500" aria-hidden="true" />
+                          <Check className="h-2.5 w-2.5 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                         ) : (
                           <Copy className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                         )}
@@ -523,9 +529,9 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <div className="flex items-center gap-2">
                 {updater.status === 'error' ? (
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-500" aria-hidden="true" />
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
                 ) : updater.status === 'up-to-date' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                 ) : updater.status === 'available' ? (
                   <Download className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
                 ) : (
@@ -563,7 +569,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   )}
                   {updater.status === 'installing' && t.updaterInstalling}
                   {updater.status === 'error' && (
-                    <span className="text-red-600 dark:text-red-400">
+                    <span className="text-red-700 dark:text-red-400">
                       {t.updaterErrorPrefix} {updater.errorMessage ?? ''}
                     </span>
                   )}
@@ -574,7 +580,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
               </div>
 
               {updater.status === 'available' && !updater.canInstallNow && updater.safetyReasons.length > 0 && (
-                <div className="flex items-center gap-1.5 text-[11px] text-amber-600 dark:text-amber-400">
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-800 dark:text-amber-400">
                   <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>
                     {t.updaterBlockedPrefix} {formatUpdateBlockReasons(updater.safetyReasons, t)}

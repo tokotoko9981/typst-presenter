@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { hasRepeatedPageLabels } from '../../core/notes/logicalSlides.ts';
 import {
@@ -7,6 +7,7 @@ import {
   type SlideTimingSummary,
 } from '../../core/timer/RehearsalTracker.ts';
 import { formatDurationMMSS } from '../../core/timer/TimerEngine.ts';
+import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
 
 export interface RehearsalStatsModalProps {
   report: RehearsalReport;
@@ -22,9 +23,9 @@ export interface RehearsalStatsModalProps {
 function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'border border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400';
+      return 'border border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400';
     case 'ahead':
-      return 'border border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400';
+      return 'border border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400';
     case 'on-track':
       return 'border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]';
     case 'no-target':
@@ -69,6 +70,9 @@ export function RehearsalStatsModal({
     [pageLabels, report.totalPages],
   );
   const [groupByLogical, setGroupByLogical] = useState<boolean>(hasLogicalGroups);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   const logicalAggregated = useMemo(() => {
     if (!hasLogicalGroups || !groupByLogical) {
@@ -138,6 +142,8 @@ export function RehearsalStatsModal({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label="Rehearsal timing analytics"
@@ -180,8 +186,8 @@ export function RehearsalStatsModal({
               <span
                 className={`shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                   totalDelta > 0
-                    ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
-                    : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                    ? 'border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400'
+                    : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
                 }`}
               >
                 {t.totalDeltaPrefix} {formatDeltaSeconds(totalDelta)}

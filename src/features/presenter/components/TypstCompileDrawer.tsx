@@ -20,6 +20,7 @@ import {
   type TypstHostOs,
 } from '../../../core/typst/typstInstallCommands.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
+import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
 
 export interface TypstCompileDrawerProps {
   cliStatus: TypstCliStatus | null;
@@ -90,6 +91,9 @@ export function TypstCompileDrawer({
   const applyTimerRef = useRef<number | null>(null);
   const recheckTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogFocusTrap(dialogRef, true);
 
   const installPlan = useMemo(() => getTypstInstallCommands(hostOs), [hostOs]);
 
@@ -165,8 +169,8 @@ export function TypstCompileDrawer({
         onClose();
       }
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   const handleCopyCommand = async (id: string, command: string) => {
@@ -192,6 +196,8 @@ export function TypstCompileDrawer({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={t.typstDrawerTitle}
@@ -245,7 +251,7 @@ export function TypstCompileDrawer({
               >
                 {recheckFeedback === 'checked' && !checkingCli ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                    <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                     <span>{t.typstCliCheckedBadge}</span>
                   </>
                 ) : (
@@ -261,7 +267,7 @@ export function TypstCompileDrawer({
             </div>
 
             {cliStatus?.available ? (
-              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate font-mono" title={cliStatus.path ?? undefined}>
                   {cliStatus.version ?? 'typst'} {cliStatus.path ? `(${cliStatus.path})` : ''}
@@ -272,13 +278,13 @@ export function TypstCompileDrawer({
                 {cliStatus?.error && (
                   <div
                     data-testid="typst-cli-error"
-                    className="border border-red-500/60 bg-red-500/10 px-2.5 py-1.5 font-mono text-[11px] text-red-600 dark:text-red-300"
+                    className="border border-red-500/60 bg-red-500/10 px-2.5 py-1.5 font-mono text-[11px] text-red-700 dark:text-red-300"
                   >
                     {cliStatus.error}
                   </div>
                 )}
 
-                <p className="text-amber-600 dark:text-amber-300">{t.typstCliMissingGuide}</p>
+                <p className="text-amber-800 dark:text-amber-300">{t.typstCliMissingGuide}</p>
 
                 {/* Primary OS Install Command */}
                 <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
@@ -303,7 +309,7 @@ export function TypstCompileDrawer({
                   >
                     {copiedId === installPlan.primary.id ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                        <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                         <span>{t.typstInstallCopiedBtn}</span>
                       </>
                     ) : (
@@ -340,7 +346,7 @@ export function TypstCompileDrawer({
                         >
                           {copiedId === opt.id ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                              <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                               <span>{t.typstInstallCopiedBtn}</span>
                             </>
                           ) : (
@@ -411,7 +417,7 @@ export function TypstCompileDrawer({
                     </>
                   ) : applyFeedback === 'applied' ? (
                     <>
-                      <Check className="h-3 w-3 text-emerald-500" aria-hidden="true" />
+                      <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                       <span>{t.typstBinaryAppliedBtn}</span>
                     </>
                   ) : (
@@ -477,7 +483,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onStopWatch}
-                    className="inline-flex items-center gap-1 rounded-[3px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-600 hover:bg-red-500/20 dark:text-red-400"
+                    className="inline-flex items-center gap-1 rounded-[3px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-500/20 dark:text-red-400"
                   >
                     <Square className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstStopWatchBtn}</span>
@@ -495,9 +501,9 @@ export function TypstCompileDrawer({
                 data-build-status={buildStatus}
                 className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                   buildStatus === 'error'
-                    ? 'border-red-500/70 bg-red-500/15 text-red-600 dark:text-red-400'
+                    ? 'border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400'
                     : buildStatus === 'ok'
-                      ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                      ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
                       : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
                 }`}
               >
@@ -512,7 +518,7 @@ export function TypstCompileDrawer({
             </div>
 
             {buildStatus === 'error' && (
-              <div className="mb-2 flex items-start gap-2 border border-amber-500/60 bg-amber-500/15 px-2.5 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+              <div className="mb-2 flex items-start gap-2 border border-amber-500/60 bg-amber-500/15 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-300">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.typstLiveGuardNotice}</span>
               </div>
@@ -530,8 +536,8 @@ export function TypstCompileDrawer({
                     data-testid="typst-diagnostic-item"
                     className={`border p-2 font-mono text-[11px] ${
                       d.severity === 'error'
-                        ? 'border-red-500/70 bg-red-500/10 text-red-600 dark:text-red-300'
-                        : 'border-amber-500/70 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        ? 'border-red-500/70 bg-red-500/10 text-red-700 dark:text-red-300'
+                        : 'border-amber-500/70 bg-amber-500/10 text-amber-800 dark:text-amber-300'
                     }`}
                   >
                     {(d.file || d.line !== undefined) && (

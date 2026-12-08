@@ -73,6 +73,8 @@ export function deriveDurationMinutesFromSlides(
   return Math.max(1, Math.round(sumSeconds / 60));
 }
 
+export type ApplySidecarResult = DeckNotesBundle & { applied: boolean };
+
 export interface SpeakerNotesTimerBridge {
   countdownMinutes: number;
   lastMinutesWarning: number;
@@ -187,7 +189,7 @@ export function useSpeakerNotes({
       targetDeckId: string,
       targetFileName: string,
       totalDeckPages?: number,
-    ): Promise<DeckNotesBundle> => {
+    ): Promise<ApplySidecarResult> => {
       const parsed = parseSidecarFileContent(text, sidecarName);
       const slideNums = Object.keys(parsed.slides)
         .map((k) => Number.parseInt(k, 10))
@@ -207,7 +209,7 @@ export function useSpeakerNotes({
             metaRef.current?.extractedPdfpcConfig,
           );
         setErrorMessage(`${t.msgSidecarNoNotesFound} (${sidecarName})`);
-        return fallbackBundle;
+        return { ...fallbackBundle, applied: false };
       }
 
       const effectiveDuration =
@@ -258,7 +260,10 @@ export function useSpeakerNotes({
       }
 
       if (slideNums.length > 0) {
-        const maxSlideNum = Math.max(...slideNums);
+        let maxSlideNum = 0;
+        for (const slideNum of slideNums) {
+          if (slideNum > maxSlideNum) maxSlideNum = slideNum;
+        }
         const exceedMsg =
           totalDeckPages !== undefined && maxSlideNum > totalDeckPages
             ? locale === 'ja'
@@ -278,7 +283,7 @@ export function useSpeakerNotes({
         );
       }
 
-      return updatedBundle;
+      return { ...updatedBundle, applied: true };
     },
     [
       timerBridgeRef,
@@ -298,14 +303,16 @@ export function useSpeakerNotes({
 
       try {
         const text = await file.text();
-        setLinkedNotesSource(null);
-        await applySidecarContent(
+        const result = await applySidecarContent(
           text,
           file.name,
           meta?.deckId ?? 'unloaded-deck',
           meta?.fileName ?? 'deck.pdf',
           meta?.numPages,
         );
+        if (result.applied) {
+          setLinkedNotesSource(null);
+        }
       } catch (err) {
         setErrorMessage(
           `${t.msgSidecarParseFailed} "${file.name}" (${
@@ -328,20 +335,22 @@ export function useSpeakerNotes({
         const text = await readLocalTextFile(filePath);
         const fileName = filePath.split(/[\\/]/).pop() || 'notes.md';
         const parsed = parseSidecarFileContent(text, fileName);
-        setLinkedNotesSource({
-          kind: 'tauri-path',
-          fileName,
-          filePath,
-          format: detectNotesSourceFormat(fileName),
-          isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
-        });
-        await applySidecarContent(
+        const result = await applySidecarContent(
           text,
           fileName,
           meta?.deckId ?? 'unloaded-deck',
           meta?.fileName ?? 'deck.pdf',
           meta?.numPages,
         );
+        if (result.applied) {
+          setLinkedNotesSource({
+            kind: 'tauri-path',
+            fileName,
+            filePath,
+            format: detectNotesSourceFormat(fileName),
+            isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
+          });
+        }
         return;
       } catch (err) {
         setErrorMessage(
@@ -358,20 +367,22 @@ export function useSpeakerNotes({
         const file = await handle.getFile();
         const text = await file.text();
         const parsed = parseSidecarFileContent(text, handle.name);
-        setLinkedNotesSource({
-          kind: 'fs-handle',
-          fileName: handle.name,
-          handle,
-          format: detectNotesSourceFormat(handle.name),
-          isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
-        });
-        await applySidecarContent(
+        const result = await applySidecarContent(
           text,
           handle.name,
           meta?.deckId ?? 'unloaded-deck',
           meta?.fileName ?? 'deck.pdf',
           meta?.numPages,
         );
+        if (result.applied) {
+          setLinkedNotesSource({
+            kind: 'fs-handle',
+            fileName: handle.name,
+            handle,
+            format: detectNotesSourceFormat(handle.name),
+            isMarpOrSlidev: Boolean(parsed.isMarpOrSlidev),
+          });
+        }
         return;
       } catch (err) {
         setErrorMessage(

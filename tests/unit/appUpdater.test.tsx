@@ -609,4 +609,153 @@ describe('useAppUpdater', () => {
     expect(onRelaunchFailed).not.toHaveBeenCalled();
     expect(relaunchImpl).not.toHaveBeenCalled();
   });
+
+  it('invokes onRelaunchFailed rollback when onBeforeRelaunch throws midway', async () => {
+    const update = createFakeUpdate('0.7.1');
+    const checkImpl = vi.fn().mockResolvedValue(update);
+    const onBeforeRelaunch = vi.fn(async () => {
+      throw new Error('failed to disable close guard');
+    });
+    const onRelaunchFailed = vi.fn(async () => {});
+    const relaunchImpl = vi.fn(async () => {});
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        onBeforeRelaunch,
+        onRelaunchFailed,
+        checkImpl,
+        relaunchImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.installAndRestart();
+    });
+
+    expect(ok).toBe(false);
+    expect(onBeforeRelaunch).toHaveBeenCalledTimes(1);
+    expect(onRelaunchFailed).toHaveBeenCalledTimes(1);
+    expect(update.install).not.toHaveBeenCalled();
+    expect(relaunchImpl).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('error');
+    expect(result.current.progressPercent).toBeNull();
+    expect(result.current.errorMessage).toBe('failed to disable close guard');
+  });
+
+  it('resets progressPercent to null when download fails after partial progress', async () => {
+    const update: AppUpdateHandle = {
+      currentVersion: '0.6.3',
+      version: '0.7.1',
+      download: vi.fn(async (onProgress) => {
+        onProgress?.({ event: 'Started', contentLength: 200 });
+        onProgress?.({ event: 'Progress', chunkLength: 100 });
+        throw new Error('connection reset');
+      }),
+      install: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+    };
+    const checkImpl = vi.fn().mockResolvedValue(update);
+
+    const { result } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        checkImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    await act(async () => {
+      const ok = await result.current.installAndRestart();
+      expect(ok).toBe(false);
+    });
+
+    expect(result.current.status).toBe('error');
+    expect(result.current.errorMessage).toBe('connection reset');
+    expect(result.current.progressPercent).toBeNull();
+  });
+
+  it('prevents double install() and closes the handle once when retrying after relaunch() failure', async () => {
+    const callOrder: string[] = [];
+    const update = createFakeUpdate('0.7.1', callOrder);
+    const checkImpl = vi.fn().mockResolvedValue(update);
+    const onBeforeRelaunch = vi.fn(async () => {
+      callOrder.push('before-relaunch');
+    });
+    const onRelaunchFailed = vi.fn(async () => {
+      callOrder.push('relaunch-failed');
+    });
+    const relaunchImpl = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error('relaunch blocked'))
+      .mockImplementationOnce(async () => {
+        callOrder.push('relaunch');
+      });
+
+    const { result, unmount } = renderHook(() =>
+      useAppUpdater({
+        timerRunning: false,
+        audienceConnected: false,
+        isFullscreen: false,
+        startupDelayMs: 10_000,
+        onBeforeRelaunch,
+        onRelaunchFailed,
+        checkImpl,
+        relaunchImpl,
+      }),
+    );
+
+    await act(async () => {
+      await result.current.checkForUpdates();
+    });
+
+    // First attempt: download + install succeed, relaunch throws
+    let firstOk = true;
+    await act(async () => {
+      firstOk = await result.current.installAndRestart();
+    });
+    expect(firstOk).toBe(false);
+    expect(update.download).toHaveBeenCalledTimes(1);
+    expect(update.install).toHaveBeenCalledTimes(1);
+    expect(update.close).toHaveBeenCalledTimes(1);
+    expect(onRelaunchFailed).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('error');
+    expect(result.current.progressPercent).toBeNull();
+
+    // Retry: skips download and install, only runs onBeforeRelaunch + relaunch
+    let secondOk = false;
+    await act(async () => {
+      secondOk = await result.current.installAndRestart();
+    });
+    expect(secondOk).toBe(true);
+    expect(update.download).toHaveBeenCalledTimes(1);
+    expect(update.install).toHaveBeenCalledTimes(1);
+    expect(relaunchImpl).toHaveBeenCalledTimes(2);
+    expect(callOrder).toEqual([
+      'download',
+      'before-relaunch',
+      'install',
+      'relaunch-failed',
+      'before-relaunch',
+      'relaunch',
+    ]);
+
+    // Unmount should not double-close an already closed handle
+    unmount();
+    expect(update.close).toHaveBeenCalledTimes(1);
+  });
 });

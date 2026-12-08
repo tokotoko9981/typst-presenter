@@ -61,13 +61,18 @@ export function AudienceView() {
   const loadedDeckIdRef = useRef<string | null>(null);
   const inFlightDeckIdRef = useRef<string | null>(null);
   const inFlightLoadPromiseRef = useRef<Promise<void> | null>(null);
+  const loadSeqRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
   const frozenRef = useRef<boolean>(false);
   const pendingPageRef = useRef<number>(1);
   const strokesByPageRef = useRef<Record<number, InkStroke[]>>({});
   const [renderVersion, setRenderVersion] = useState<number>(0);
 
   const [deckId, setDeckId] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState<boolean>(false);
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const displayedPageRef = useRef<number>(currentPage);
+  displayedPageRef.current = currentPage;
   const [totalPages, setTotalPages] = useState<number>(0);
   const [cropMode, setCropMode] = useState<CropMode>('full');
   const [swapSplitHalves, setSwapSplitHalves] = useState<boolean>(false);
@@ -87,6 +92,23 @@ export function AudienceView() {
     engineRef.current = new PdfEngine();
   }
 
+  const updateDisplayedPage = useCallback((page: number) => {
+    displayedPageRef.current = page;
+    setCurrentPage(page);
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadSeqRef.current += 1;
+      loadedDeckIdRef.current = null;
+      inFlightDeckIdRef.current = null;
+      inFlightLoadPromiseRef.current = null;
+      void engineRef.current?.destroy();
+    };
+  }, []);
+
   useEffect(() => {
     const prevBg = document.body.style.backgroundColor;
     document.body.style.backgroundColor = '#000000';
@@ -103,57 +125,85 @@ export function AudienceView() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  const loadDeckFromStorage = async (targetDeckId: string, targetPage?: number) => {
-    if (targetPage !== undefined && targetPage >= 1) {
-      pendingPageRef.current = targetPage;
-      if (!frozenRef.current) {
-        setCurrentPage(targetPage);
+  const loadDeckFromStorage = useCallback(
+    async (targetDeckId: string, targetPage?: number) => {
+      if (!mountedRef.current) return;
+
+      if (targetPage !== undefined && targetPage >= 1) {
+        pendingPageRef.current = targetPage;
+        if (!frozenRef.current) {
+          updateDisplayedPage(targetPage);
+        }
       }
-    }
 
-    if (loadedDeckIdRef.current === targetDeckId && engineRef.current?.isLoaded()) {
-      setDeckId(targetDeckId);
-      return;
-    }
+      if (
+        loadedDeckIdRef.current === targetDeckId &&
+        !inFlightDeckIdRef.current &&
+        engineRef.current?.isLoaded()
+      ) {
+        loadSeqRef.current += 1;
+        setHasLoadError(false);
+        setDeckId(targetDeckId);
+        return;
+      }
 
-    if (inFlightDeckIdRef.current === targetDeckId && inFlightLoadPromiseRef.current) {
-      await inFlightLoadPromiseRef.current;
-      return;
-    }
+      if (inFlightDeckIdRef.current === targetDeckId && inFlightLoadPromiseRef.current) {
+        await inFlightLoadPromiseRef.current;
+        return;
+      }
 
-    inFlightDeckIdRef.current = targetDeckId;
-    const task = (async () => {
-      for (let attempt = 0; attempt < 8; attempt += 1) {
-        const stored = await storageService.getDeck(targetDeckId);
-        if (stored && stored.bytes && engineRef.current) {
+      const seq = ++loadSeqRef.current;
+      setHasLoadError(false);
+      inFlightDeckIdRef.current = targetDeckId;
+
+      const task = (async () => {
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+          if (!mountedRef.current || loadSeqRef.current !== seq) return;
+          let stored = null;
           try {
-            const loadedMeta = await engineRef.current.loadDeck(stored.bytes, stored.fileName);
-            loadedDeckIdRef.current = targetDeckId;
-            setDeckId(targetDeckId);
-            setTotalPages((prev) => (loadedMeta.numPages > 0 ? loadedMeta.numPages : prev));
-            setRenderVersion((v) => v + 1);
-            if (!frozenRef.current && pendingPageRef.current >= 1) {
-              setCurrentPage(pendingPageRef.current);
-            }
-            return;
+            stored = await storageService.getDeck(targetDeckId);
           } catch {
-            // Retry briefly if superseded or settling
+            stored = null;
+          }
+          if (!mountedRef.current || loadSeqRef.current !== seq) return;
+          if (stored && stored.bytes && engineRef.current) {
+            try {
+              const loadedMeta = await engineRef.current.loadDeck(stored.bytes, stored.fileName);
+              if (!mountedRef.current || loadSeqRef.current !== seq) return;
+              loadedDeckIdRef.current = targetDeckId;
+              setHasLoadError(false);
+              setDeckId(targetDeckId);
+              setTotalPages((prev) => (loadedMeta.numPages > 0 ? loadedMeta.numPages : prev));
+              setRenderVersion((v) => v + 1);
+              if (!frozenRef.current && pendingPageRef.current >= 1) {
+                updateDisplayedPage(pendingPageRef.current);
+              }
+              return;
+            } catch {
+              if (!mountedRef.current || loadSeqRef.current !== seq) return;
+              // Retry briefly if superseded or settling
+            }
+          }
+          if (attempt < 7) {
+            await new Promise((r) => setTimeout(r, 80));
           }
         }
-        await new Promise((r) => setTimeout(r, 80));
-      }
-    })();
+        if (!mountedRef.current || loadSeqRef.current !== seq) return;
+        setHasLoadError(true);
+      })();
 
-    inFlightLoadPromiseRef.current = task;
-    try {
-      await task;
-    } finally {
-      if (inFlightLoadPromiseRef.current === task) {
-        inFlightLoadPromiseRef.current = null;
-        inFlightDeckIdRef.current = null;
+      inFlightLoadPromiseRef.current = task;
+      try {
+        await task;
+      } finally {
+        if (inFlightLoadPromiseRef.current === task) {
+          inFlightLoadPromiseRef.current = null;
+          inFlightDeckIdRef.current = null;
+        }
       }
-    }
-  };
+    },
+    [updateDisplayedPage],
+  );
 
   const enterFullscreen = useCallback(() => {
     if (isTauriRuntime()) {
@@ -240,14 +290,14 @@ export function AudienceView() {
 
     // Attempt initial recovery from IndexedDB session snapshot
     void storageService.getSessionSnapshot(sessionId).then((snap) => {
-      if (!active || !snap || !snap.deckId) return;
+      if (!active || !mountedRef.current || !snap || !snap.deckId) return;
       frozenRef.current = snap.frozen;
       pendingPageRef.current = snap.currentPage;
       setTotalPages(snap.totalPages ?? 0);
       setCropMode(snap.cropMode);
       setSwapSplitHalves(snap.swapSplitHalves);
       setCurtainMode(snap.curtainMode);
-      setCurrentPage(snap.currentPage);
+      updateDisplayedPage(snap.currentPage);
       if (snap.audienceProgressBar !== undefined) {
         setAudienceProgressBar(Boolean(snap.audienceProgressBar));
       }
@@ -286,7 +336,7 @@ export function AudienceView() {
           }
 
           if (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null) {
-            setCurrentPage(msg.currentPage);
+            updateDisplayedPage(msg.currentPage);
             strokesByPageRef.current[msg.currentPage] = msg.strokesForPage;
             setStrokes(msg.strokesForPage);
           }
@@ -297,9 +347,14 @@ export function AudienceView() {
               msg.frozen && loadedDeckIdRef.current !== null ? undefined : msg.currentPage,
             );
           } else {
+            loadSeqRef.current += 1;
+            inFlightDeckIdRef.current = null;
+            inFlightLoadPromiseRef.current = null;
             loadedDeckIdRef.current = null;
             setDeckId(null);
             setTotalPages(0);
+            setHasLoadError(false);
+            void engineRef.current?.destroy();
           }
           break;
         }
@@ -313,7 +368,7 @@ export function AudienceView() {
             strokesByPageRef.current[msg.page] = msg.strokesForPage;
           }
           if (!frozenRef.current) {
-            setCurrentPage(msg.page);
+            updateDisplayedPage(msg.page);
             setStrokes(strokesByPageRef.current[msg.page] ?? []);
             setZoomState(DEFAULT_ZOOM_STATE);
           }
@@ -323,7 +378,7 @@ export function AudienceView() {
           frozenRef.current = msg.frozen;
           if (!msg.frozen) {
             const target = pendingPageRef.current;
-            setCurrentPage(target);
+            updateDisplayedPage(target);
             setStrokes(strokesByPageRef.current[target] ?? []);
           }
           break;
@@ -373,7 +428,7 @@ export function AudienceView() {
               ? existing.map((s, i) => (i === idx ? msg.stroke : s))
               : [...existing, msg.stroke];
           strokesByPageRef.current[p] = next;
-          if (!frozenRef.current || p === currentPage) {
+          if (!frozenRef.current && p === displayedPageRef.current) {
             setStrokes(next);
           }
           break;
@@ -383,13 +438,17 @@ export function AudienceView() {
           const existing = strokesByPageRef.current[p] ?? [];
           const next = existing.slice(0, -1);
           strokesByPageRef.current[p] = next;
-          setStrokes(next);
+          if (!frozenRef.current && p === displayedPageRef.current) {
+            setStrokes(next);
+          }
           break;
         }
         case 'STROKE_CLEAR': {
           const p = msg.page;
           strokesByPageRef.current[p] = [];
-          setStrokes([]);
+          if (!frozenRef.current && p === displayedPageRef.current) {
+            setStrokes([]);
+          }
           break;
         }
         case 'INK_VISIBILITY': {
@@ -446,7 +505,7 @@ export function AudienceView() {
       unsub();
       bridge.destroy();
     };
-  }, [sessionId, toggleFullscreen, exitFullscreen]);
+  }, [sessionId, toggleFullscreen, exitFullscreen, loadDeckFromStorage, updateDisplayedPage]);
 
   const { slideRegion } = resolveSplitCropRegions(cropMode, swapSplitHalves);
   const qrSvgMarkup = useMemo(() => {
@@ -490,10 +549,37 @@ export function AudienceView() {
           isAudience={true}
           zoomState={zoomState}
         />
+      ) : hasLoadError ? (
+        <div
+          role="alert"
+          data-testid="audience-load-error"
+          className="max-w-md rounded-[2px] border border-red-500/40 bg-[#131518] px-5 py-4 text-left"
+        >
+          <div className="flex items-center gap-2 font-mono text-xs tracking-wider text-red-400 uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+            {t.audienceLoadErrorTitle}
+          </div>
+          <p className="mt-1.5 text-sm text-[#F2F4F7]">{t.audienceLoadErrorDesc}</p>
+          <p className="mt-1 text-xs text-[#8E95A2]">{t.audienceLoadErrorHint}</p>
+        </div>
       ) : (
         <div className="text-center">
           <h1 className="text-xl font-semibold text-slate-200">{t.audienceStandbyTitle}</h1>
           <p className="mt-2 text-sm text-slate-400">{t.audienceStandbySubtitle}</p>
+        </div>
+      )}
+
+      {deckId && hasLoadError && curtainMode === 'none' && (
+        <div
+          role="alert"
+          data-testid="audience-load-error"
+          className="fixed bottom-3 left-3 z-30 max-w-sm rounded-[2px] border border-red-500/40 bg-[#131518]/95 px-3.5 py-2.5 text-left"
+        >
+          <div className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-red-400 uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+            {t.audienceLoadErrorTitle}
+          </div>
+          <p className="mt-1 text-xs text-[#F2F4F7]">{t.audienceLoadErrorDesc}</p>
         </div>
       )}
 

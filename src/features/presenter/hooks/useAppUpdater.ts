@@ -75,6 +75,7 @@ export function useAppUpdater({
   const installingRef = useRef(false);
   const manualInteractedRef = useRef(false);
   const downloadedHandleRef = useRef<AppUpdateHandle | null>(null);
+  const installedHandleRef = useRef<AppUpdateHandle | null>(null);
   const dismissedVersionRef = useRef<string | null>(readDismissedVersion());
   const statusRef = useRef<AppUpdaterStatus>(status);
   statusRef.current = status;
@@ -97,10 +98,15 @@ export function useAppUpdater({
       if (downloadedHandleRef.current === prev) {
         downloadedHandleRef.current = null;
       }
-      void prev.close?.().catch(() => {});
+      if (installedHandleRef.current === prev) {
+        installedHandleRef.current = null;
+      } else {
+        void prev.close?.().catch(() => {});
+      }
     }
     if (!next) {
       downloadedHandleRef.current = null;
+      installedHandleRef.current = null;
     }
     availableUpdateRef.current = next;
     setAvailableUpdate(next);
@@ -111,7 +117,10 @@ export function useAppUpdater({
     return () => {
       mountedRef.current = false;
       if (!installingRef.current) {
-        void availableUpdateRef.current?.close?.().catch(() => {});
+        const current = availableUpdateRef.current;
+        if (current && installedHandleRef.current !== current) {
+          void current.close?.().catch(() => {});
+        }
       }
     };
   }, []);
@@ -208,7 +217,7 @@ export function useAppUpdater({
     let beforeRelaunchRan = false;
 
     try {
-      if (downloadedHandleRef.current !== update) {
+      if (installedHandleRef.current !== update && downloadedHandleRef.current !== update) {
         statusRef.current = 'downloading';
         setStatus('downloading');
         setProgressPercent(0);
@@ -251,10 +260,16 @@ export function useAppUpdater({
       setProgressPercent(100);
 
       // Disable CloseGuardState & stop Typst file watch BEFORE install() so Windows NSIS passive exit never blocks.
-      await onBeforeRelaunchRef.current?.();
+      // Mark beforeRelaunchRan before awaiting so partial side effects are still rolled back if onBeforeRelaunch throws.
       beforeRelaunchRan = true;
+      await onBeforeRelaunchRef.current?.();
 
-      await update.install();
+      if (installedHandleRef.current !== update) {
+        await update.install();
+        installedHandleRef.current = update;
+        // Release the native update resource immediately after install succeeds; retries will only invoke relaunch.
+        void update.close?.().catch(() => {});
+      }
       await relaunchImplRef.current();
       return true;
     } catch (err) {
@@ -266,13 +281,14 @@ export function useAppUpdater({
         }
       }
       if (!mountedRef.current) return false;
+      setProgressPercent(null);
       statusRef.current = 'error';
       setStatus('error');
       setErrorMessage(err instanceof Error ? err.message : String(err));
       return false;
     } finally {
       installingRef.current = false;
-      if (!mountedRef.current) {
+      if (!mountedRef.current && installedHandleRef.current !== update) {
         void update.close?.().catch(() => {});
       }
     }

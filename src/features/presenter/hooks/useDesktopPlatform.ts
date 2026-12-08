@@ -13,6 +13,22 @@ import {
 } from '../../../core/platform/DesktopBridge.ts';
 import type { LaunchFileRequest, MonitorDescriptor } from '../../../core/platform/types.ts';
 
+let initialLaunchFilePromise: Promise<LaunchFileRequest | null> | null = null;
+let initialLaunchFileDelivered = false;
+
+function getCachedInitialLaunchFile(): Promise<LaunchFileRequest | null> {
+  if (!initialLaunchFilePromise) {
+    initialLaunchFilePromise = getLaunchFile().catch(() => null);
+  }
+  return initialLaunchFilePromise;
+}
+
+/** @internal Reset module-level launch-file cache between unit tests. */
+export function resetInitialLaunchFileCacheForTests(): void {
+  initialLaunchFilePromise = null;
+  initialLaunchFileDelivered = false;
+}
+
 export interface UseDesktopPlatformOptions {
   sessionId: string;
   audienceOpenFailedMessage: string;
@@ -38,13 +54,30 @@ export function useDesktopPlatform({
   const [selectedMonitorIndex, setSelectedMonitorIndex] = useState<number | undefined>(undefined);
   const [guardEnabled, setGuardEnabled] = useState<boolean>(false);
 
+  const mountedRef = useRef<boolean>(true);
+  const broadcastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onLaunchFileRef = useRef(onLaunchFile);
   onLaunchFileRef.current = onLaunchFile;
   const onCloseGuardBlockedRef = useRef(onCloseGuardBlockedModal);
   onCloseGuardBlockedRef.current = onCloseGuardBlockedModal;
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (broadcastTimerRef.current !== null) {
+        clearTimeout(broadcastTimerRef.current);
+        broadcastTimerRef.current = null;
+      }
+      if (tauriMode) {
+        void setCloseGuard(false);
+      }
+    };
+  }, [tauriMode]);
+
   const refreshMonitors = useCallback(async () => {
     const found = await listAvailableMonitors();
+    if (!mountedRef.current) return;
     setMonitors(found);
     setSelectedMonitorIndex((prev) => {
       if (prev !== undefined && found.some((m) => m.index === prev)) {
@@ -108,8 +141,10 @@ export function useDesktopPlatform({
         unlisten();
         return;
       }
-      const req = await getLaunchFile();
-      if (!active || !req) return;
+      if (initialLaunchFileDelivered) return;
+      const req = await getCachedInitialLaunchFile();
+      if (!active || !req || initialLaunchFileDelivered) return;
+      initialLaunchFileDelivered = true;
       await onLaunchFileRef.current(req);
     })();
     return () => {
@@ -127,11 +162,20 @@ export function useDesktopPlatform({
       monitorIndex: selectedMonitorIndex,
       fullscreen: isTauriRuntime() && monitors.length > 1,
     });
+    if (!mountedRef.current) return;
     if (!result.opened && result.popupBlockedUrl) {
       onPopupBlockedUrl(result.popupBlockedUrl);
     } else if (result.opened) {
       onPopupBlockedUrl(null);
-      setTimeout(() => onBroadcastSnapshot(), 150);
+      if (broadcastTimerRef.current !== null) {
+        clearTimeout(broadcastTimerRef.current);
+      }
+      broadcastTimerRef.current = setTimeout(() => {
+        broadcastTimerRef.current = null;
+        if (mountedRef.current) {
+          onBroadcastSnapshot();
+        }
+      }, 150);
     } else {
       onErrorMessage(audienceOpenFailedMessage);
     }

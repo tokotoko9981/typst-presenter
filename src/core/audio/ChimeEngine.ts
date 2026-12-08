@@ -84,11 +84,14 @@ export class ChimeEngine {
   private ctx: AudioContextLike | null = null;
 
   private ensureContext(): AudioContextLike | null {
-    if (this.ctx) {
+    if (this.ctx && this.ctx.state !== 'closed') {
       if (this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
         void this.ctx.resume().catch(() => {});
       }
       return this.ctx;
+    }
+    if (this.ctx?.state === 'closed') {
+      this.ctx = null;
     }
 
     if (typeof window === 'undefined') {

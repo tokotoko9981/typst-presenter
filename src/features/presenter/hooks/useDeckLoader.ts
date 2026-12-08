@@ -78,7 +78,7 @@ export interface DeckLoaderBridge {
     targetDeckId: string,
     targetFileName: string,
     totalDeckPages?: number,
-  ) => Promise<DeckNotesBundle>;
+  ) => Promise<DeckNotesBundle & { applied?: boolean }>;
   handleSidecarFile: (file: File) => Promise<void>;
   setExportMenuOpen: (open: boolean) => void;
   closeAllModals: () => void;
@@ -141,7 +141,9 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
 
   useEffect(() => {
     return () => {
+      deckOpSeqRef.current += 1;
       fileWatchRef.current?.stopAll();
+      void engineRef.current?.destroy();
     };
   }, []);
 
@@ -153,21 +155,29 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       const deps = bridgeRef.current;
       if (!deps) return;
       const prefs = await storageService.getPrefs();
-      if (!mounted) return;
+      if (!mounted || deckOpSeqRef.current !== opSeq) return;
       deps.restoreNotesPrefs(prefs);
       deps.restoreTimerPrefs(prefs);
       deps.restoreAnnotationPrefs(prefs);
       deps.restorePaneSplitRatio(prefs.paneSplitRatio);
 
       const decks = await storageService.listDecks();
-      if (!mounted) return;
+      if (!mounted || deckOpSeqRef.current !== opSeq) return;
       setRecentDecks(decks);
 
       const recent = prefs.activeDeckId
         ? (await storageService.getDeck(prefs.activeDeckId)) ??
           (await storageService.getMostRecentDeck())
         : null;
-      if (!mounted || !recent || !recent.bytes || recent.bytes.byteLength === 0) return;
+      if (
+        !mounted ||
+        deckOpSeqRef.current !== opSeq ||
+        !recent ||
+        !recent.bytes ||
+        recent.bytes.byteLength === 0
+      ) {
+        return;
+      }
 
       try {
         const loadedMeta = await engineRef.current!.loadDeck(recent.bytes, recent.fileName);
@@ -190,6 +200,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         latestDeps.resetRehearsalTracker(restoredPage);
 
         const savedNotes = await storageService.getNotes(loadedMeta.deckId);
+        if (!mounted || deckOpSeqRef.current !== opSeq) return;
         let activeNotes = savedNotes;
         if (!activeNotes) {
           activeNotes = createEmptyNotesBundle(
@@ -200,6 +211,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             loadedMeta.extractedSlideTargets,
           );
           await storageService.saveNotes(activeNotes);
+          if (!mounted || deckOpSeqRef.current !== opSeq) return;
         }
         latestDeps.setNotesBundle(activeNotes);
         if (activeNotes.qrUrl) {
@@ -347,6 +359,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       fileName: string,
       pairedSidecar?: { text: string; name: string },
       extraTypstQuery?: TypstPdfpcQueryResult | null,
+      options?: { keepPdfWatch?: boolean },
     ): Promise<void> => {
       const deps = bridgeRef.current;
       if (!deps) return;
@@ -356,6 +369,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       if (!bytes || bytes.byteLength === 0) {
         deps.setErrorMessage(deps.t.msgEmptyPdf);
         return;
+      }
+
+      if (!options?.keepPdfWatch && fileWatchRef.current) {
+        fileWatchRef.current.stopPdfWatch();
+        setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
       }
 
       const opSeq = ++deckOpSeqRef.current;
@@ -403,8 +421,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           swapSplitHalves: false,
           splitBannerDismissed: false,
         });
+        if (deckOpSeqRef.current !== opSeq) return;
         await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        if (deckOpSeqRef.current !== opSeq) return;
         await refreshRecentDecks();
+        if (deckOpSeqRef.current !== opSeq) return;
 
         let bundle = await storageService.getNotes(loadedMeta.deckId);
         if (deckOpSeqRef.current !== opSeq) return;
@@ -422,7 +443,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             );
           deps.notesBundleRef.current = baseForSidecar;
           try {
-            const appliedBundle = await deps.applySidecarContent(
+            const appliedResult = await deps.applySidecarContent(
               pairedSidecar.text,
               pairedSidecar.name,
               loadedMeta.deckId,
@@ -430,13 +451,16 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
               loadedMeta.numPages,
             );
             if (deckOpSeqRef.current !== opSeq) return;
-            bundle = appliedBundle;
-            if (Object.keys(appliedBundle.slides).length === 0 && Object.keys(baseForSidecar.slides).length > 0) {
+            const { applied: _applied, ...cleanBundle } = appliedResult;
+            void _applied;
+            bundle = cleanBundle;
+            if (Object.keys(cleanBundle.slides).length === 0 && Object.keys(baseForSidecar.slides).length > 0) {
               applyDefaultMetadata = true;
-            } else if (Object.keys(appliedBundle.slides).length === 0) {
-              deps.setNotesBundle(appliedBundle);
+            } else if (Object.keys(cleanBundle.slides).length === 0) {
+              deps.setNotesBundle(cleanBundle);
             }
           } catch (sidecarErr) {
+            if (deckOpSeqRef.current !== opSeq) return;
             applyDefaultMetadata = true;
             deps.setErrorMessage(
               `Error: PDF loaded, but failed to parse sidecar "${pairedSidecar.name}" (${
@@ -456,6 +480,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
               loadedMeta.extractedSlideTargets,
             );
             await storageService.saveNotes(bundle);
+            if (deckOpSeqRef.current !== opSeq) return;
           }
 
           const derivedFromSlides = deriveDurationMinutesFromSlides(bundle.slides);
@@ -470,9 +495,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             await storageService.savePrefs({
               countdownMinutes: embeddedOrDerivedDuration,
             });
+            if (deckOpSeqRef.current !== opSeq) return;
             if (bundle.globalTargetSeconds !== embeddedOrDerivedDuration * 60) {
               bundle = { ...bundle, globalTargetSeconds: embeddedOrDerivedDuration * 60 };
               await storageService.saveNotes(bundle);
+              if (deckOpSeqRef.current !== opSeq) return;
             }
           }
           if (loadedMeta.extractedPdfpcConfig?.lastMinutes !== undefined) {
@@ -492,6 +519,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           }
         }
 
+        if (deckOpSeqRef.current !== opSeq) return;
         deps.postSync({
           type: 'DECK_READY',
           deckId: loadedMeta.deckId,
@@ -499,6 +527,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           byteLength: loadedMeta.byteLength,
         });
       } catch (err) {
+        if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
           `Error: Failed to load invalid or corrupt PDF "${fileName}" (${
             err instanceof Error ? err.message : String(err)
@@ -570,6 +599,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         });
         if (deckOpSeqRef.current !== opSeq) return;
         await storageService.saveNotes(updatedNotes);
+        if (deckOpSeqRef.current !== opSeq) return;
 
         if (updatedNotes.qrUrl) {
           latestDeps.setQrOverlay((prev) => ({
@@ -590,7 +620,9 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           swapSplitHalves: keptSwap,
           splitBannerDismissed: keptSplitDismissed,
         });
+        if (deckOpSeqRef.current !== opSeq) return;
         await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        if (deckOpSeqRef.current !== opSeq) return;
         await refreshRecentDecks();
         if (deckOpSeqRef.current !== opSeq) return;
 
@@ -622,6 +654,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           strokesByPage: nextStrokesByPage,
         });
       } catch (err) {
+        if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
           `Error: Failed to reload PDF "${fileName}" (${
             err instanceof Error ? err.message : String(err)
@@ -687,7 +720,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           const wasFirst = isFirstCallback;
           isFirstCallback = false;
           if (wasFirst && !metaRef.current) {
-            await ingestPdfBytes(bytes, fileName);
+            await ingestPdfBytes(bytes, fileName, undefined, undefined, { keepPdfWatch: true });
             latestDeps.setInfoMessage(`${latestDeps.t.msgWatchingPdf} ${fileName}`);
             return;
           }
@@ -728,6 +761,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         return;
       }
 
+      if (fileWatchRef.current) {
+        fileWatchRef.current.stopPdfWatch();
+        setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
+      }
+
       try {
         const clonedForStorage = record.bytes.slice(0);
         const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
@@ -763,10 +801,14 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           swapSplitHalves: restoredSwap,
           splitBannerDismissed: restoredDismissed,
         });
+        if (deckOpSeqRef.current !== opSeq) return;
         await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
+        if (deckOpSeqRef.current !== opSeq) return;
         await refreshRecentDecks();
+        if (deckOpSeqRef.current !== opSeq) return;
 
         const savedNotes = await storageService.getNotes(loadedMeta.deckId);
+        if (deckOpSeqRef.current !== opSeq) return;
         let activeNotes = savedNotes;
         if (!activeNotes) {
           activeNotes = createEmptyNotesBundle(
@@ -777,6 +819,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             loadedMeta.extractedSlideTargets,
           );
           await storageService.saveNotes(activeNotes);
+          if (deckOpSeqRef.current !== opSeq) return;
         }
         deps.setNotesBundle(activeNotes);
         if (activeNotes.qrUrl) {
@@ -795,13 +838,16 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         if (targetMin !== undefined) {
           deps.applyCountdownMinutes(targetMin);
           await storageService.savePrefs({ countdownMinutes: targetMin });
+          if (deckOpSeqRef.current !== opSeq) return;
           if (activeNotes.globalTargetSeconds !== targetMin * 60) {
             const updatedBundle = { ...activeNotes, globalTargetSeconds: targetMin * 60 };
             deps.setNotesBundle(updatedBundle);
             await storageService.saveNotes(updatedBundle);
+            if (deckOpSeqRef.current !== opSeq) return;
           }
         }
 
+        if (deckOpSeqRef.current !== opSeq) return;
         deps.postSync({
           type: 'DECK_READY',
           deckId: loadedMeta.deckId,
@@ -809,6 +855,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           byteLength: loadedMeta.byteLength,
         });
       } catch (err) {
+        if (deckOpSeqRef.current !== opSeq) return;
         deps.setErrorMessage(
           `Error: Failed to restore recent deck "${record.fileName}" (${
             err instanceof Error ? err.message : String(err)
@@ -844,6 +891,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
     deps?.closeAllModals();
     deps?.setInfoMessage(null);
     deps?.setErrorMessage(null);
+    await engineRef.current?.destroy();
     await storageService.savePrefs({ activeDeckId: null });
     await refreshRecentDecks();
   }, [bridgeRef, refreshRecentDecks, typstLive]);
@@ -887,7 +935,17 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         deps?.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${file.name}" (0 bytes).`);
         return;
       }
-      const buf = await file.arrayBuffer();
+      let buf: ArrayBuffer;
+      try {
+        buf = await file.arrayBuffer();
+      } catch (err) {
+        deps?.setErrorMessage(
+          `Error: Failed to read PDF file "${file.name}" (${
+            err instanceof Error ? err.message : String(err)
+          }).`,
+        );
+        return;
+      }
       await ingestPdfBytes(buf, file.name);
     },
     [bridgeRef, ingestPdfBytes],
@@ -914,8 +972,30 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           deps.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes).`);
           return;
         }
-        const buf = await pdfFile.arrayBuffer();
-        const sidecarText = sidecarFile ? await sidecarFile.text() : undefined;
+        let buf: ArrayBuffer;
+        try {
+          buf = await pdfFile.arrayBuffer();
+        } catch (err) {
+          deps.setErrorMessage(
+            `Error: Failed to read PDF file "${pdfFile.name}" (${
+              err instanceof Error ? err.message : String(err)
+            }).`,
+          );
+          return;
+        }
+        let sidecarText: string | undefined;
+        if (sidecarFile) {
+          try {
+            sidecarText = await sidecarFile.text();
+          } catch (err) {
+            deps.setErrorMessage(
+              `Error: Failed to read notes file "${sidecarFile.name}" (${
+                err instanceof Error ? err.message : String(err)
+              }).`,
+            );
+            return;
+          }
+        }
         await ingestPdfBytes(
           buf,
           pdfFile.name,

@@ -1738,4 +1738,171 @@ describe('PdfEngine (Mocked Unit Suite)', () => {
       await engine.destroy();
     }
   });
+
+  it('[M-02] waits for settlingRenderTasks on prefetch cache hit before drawing to target canvas', async () => {
+    const activeCanvases = new Set<HTMLCanvasElement>();
+    const events: string[] = [];
+    let drawImageOverlap = false;
+
+    const origGetContext = HTMLCanvasElement.prototype.getContext;
+    const drawImageSpy = vi.fn(() => {
+      if (activeCanvases.has(targetCanvas)) {
+        drawImageOverlap = true;
+      }
+      events.push('drawImage');
+    });
+    const clearRectSpy = vi.fn();
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      clearRect: clearRectSpy,
+      drawImage: drawImageSpy,
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    const targetCanvas = document.createElement('canvas');
+    let releaseFirstCancel!: () => void;
+
+    const makePage = (pageNum: number): PdfPageLike => ({
+      getViewport: ({ scale }) => createMockViewport(800 * scale, 450 * scale),
+      render(params): PdfRenderTaskLike {
+        const c = params.canvas!;
+        if (pageNum === 1 && c === targetCanvas) {
+          activeCanvases.add(c);
+          let rejectTask!: (err: unknown) => void;
+          const promise = new Promise<void>((_, reject) => {
+            rejectTask = reject;
+          });
+          return {
+            promise,
+            cancel() {
+              events.push('cancel-called');
+              releaseFirstCancel = () => {
+                activeCanvases.delete(c);
+                events.push('cancel-settled');
+                rejectTask(new pdfjsLegacy.RenderingCancelledException('Rendering cancelled'));
+              };
+            },
+          };
+        }
+        return {
+          promise: Promise.resolve(),
+          cancel: vi.fn(),
+        };
+      },
+      getAnnotations: async () => [],
+      cleanup: vi.fn(),
+    });
+
+    const engine = new PdfEngine({
+      pdfjs: {
+        RenderingCancelledException: pdfjsLegacy.RenderingCancelledException,
+        getDocument: () => ({
+          promise: Promise.resolve({
+            numPages: 2,
+            getPageLabels: async () => null,
+            getPage: async (n: number) => makePage(n),
+            getOutline: async () => null,
+            getDestination: async () => null,
+            getPageIndex: async () => -1,
+            cleanup: async () => {},
+            destroy: async () => {},
+          }),
+          destroy: async () => {},
+        }),
+      },
+      disableWorker: true,
+    });
+
+    try {
+      await engine.loadDeck(new Uint8Array([1, 2, 3]), 'cache-settle.pdf');
+      const opts = { targetWidth: 800, targetHeight: 600, dpr: 1, cropRegion: 'full' as const };
+
+      // 1. Populate prefetch cache for page 2
+      engine.prefetchAdjacentPages(1, opts);
+      await vi.waitFor(() => {
+        expect(engine.hasPrefetchedPage(2)).toBe(true);
+      });
+
+      // 2. Start an in-flight render of page 1 on targetCanvas
+      const p1 = engine.renderPageToCanvas(1, targetCanvas, opts);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(activeCanvases.has(targetCanvas)).toBe(true);
+
+      // 3. Request cached page 2 on the same targetCanvas while page 1 is settling
+      const p2 = engine.renderPageToCanvas(2, targetCanvas, opts);
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // drawImage must NOT run before the cancelled render task settles
+      expect(events).toEqual(['cancel-called']);
+      expect(drawImageSpy).not.toHaveBeenCalled();
+
+      // 4. Settle the cancelled render task
+      releaseFirstCancel();
+
+      const [r1, r2] = await Promise.all([p1, p2]);
+      expect(r1).toBeNull();
+      expect(r2).toEqual({ cssWidth: 800, cssHeight: 450, pageNumber: 2 });
+      expect(drawImageOverlap).toBe(false);
+      expect(events).toEqual(['cancel-called', 'cancel-settled', 'drawImage']);
+      expect(drawImageSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = origGetContext;
+      await engine.destroy();
+    }
+  });
+
+  it('[M-02] releases old offscreen canvas when setPrefetchEntry overwrites an existing cache key', async () => {
+    const engine = new PdfEngine({ disableWorker: true });
+    const internal = engine as unknown as {
+      setPrefetchEntry: (
+        key: string,
+        entry: { canvas: HTMLCanvasElement; cssWidth: number; cssHeight: number; pageNumber: number },
+      ) => void;
+    };
+
+    const oldCanvas = document.createElement('canvas');
+    oldCanvas.width = 800;
+    oldCanvas.height = 450;
+
+    const newCanvas = document.createElement('canvas');
+    newCanvas.width = 800;
+    newCanvas.height = 450;
+
+    try {
+      internal.setPrefetchEntry('2|full|800x600|1.00|1.00', {
+        canvas: oldCanvas,
+        cssWidth: 800,
+        cssHeight: 450,
+        pageNumber: 2,
+      });
+      expect(oldCanvas.width).toBe(800);
+      expect(oldCanvas.height).toBe(450);
+
+      // Overwriting the same key must release the old canvas
+      internal.setPrefetchEntry('2|full|800x600|1.00|1.00', {
+        canvas: newCanvas,
+        cssWidth: 800,
+        cssHeight: 450,
+        pageNumber: 2,
+      });
+
+      expect(oldCanvas.width).toBe(0);
+      expect(oldCanvas.height).toBe(0);
+      expect(newCanvas.width).toBe(800);
+      expect(newCanvas.height).toBe(450);
+      expect(engine.getPrefetchCacheSize()).toBe(1);
+
+      // Re-inserting the exact same canvas instance must not zero it out
+      internal.setPrefetchEntry('2|full|800x600|1.00|1.00', {
+        canvas: newCanvas,
+        cssWidth: 800,
+        cssHeight: 450,
+        pageNumber: 2,
+      });
+      expect(newCanvas.width).toBe(800);
+      expect(newCanvas.height).toBe(450);
+    } finally {
+      await engine.destroy();
+    }
+  });
 });

@@ -305,9 +305,17 @@ export function PresenterModals({
             checkingCli={typstLive.checkingCli}
             pickingBinary={typstLive.pickingBinary}
             pickingFile={typstLive.pickingFile}
+            pickingRootDir={typstLive.pickingRootDir}
+            pickingFontPath={typstLive.pickingFontPath}
+            rootSuggestion={typstLive.rootSuggestion}
             onChangeRootDir={typstLive.setRootDir}
             onChangeInputsText={typstLive.setInputsText}
             onChangeFontPathsText={typstLive.setFontPathsText}
+            onPickRootDir={() => void typstLive.pickRootDir()}
+            onPickFontPath={() => void typstLive.pickFontPath()}
+            onApplyRootSuggestion={(suggestedRoot) =>
+              void typstLive.applySuggestedRootAndRecompile(suggestedRoot)
+            }
             onApplyTypstBinaryPath={(path) => typstLive.applyTypstBinaryPath(path)}
             onPickTypstBinary={() => void typstLive.pickTypstBinaryPath()}
             onClearTypstBinaryPath={() => void typstLive.clearTypstBinaryPath()}

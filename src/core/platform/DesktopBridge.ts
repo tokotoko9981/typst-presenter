@@ -1,4 +1,5 @@
 import { listen } from '@tauri-apps/api/event';
+import { formatDisplayPath } from '../typst/typstPathUtils.ts';
 import type {
   AppUpdateHandle,
   LaunchAudienceOptions,
@@ -441,6 +442,29 @@ export async function pickTypstBinary(): Promise<string | null> {
   const invoke = getTauriInvoke();
   if (!invoke) return null;
   return await invoke<string | null>('pick_typst_binary');
+}
+
+export interface PickDirectoryOptions {
+  title?: string;
+  defaultPath?: string;
+}
+
+export async function pickDirectory(
+  options?: PickDirectoryOptions,
+): Promise<string | null> {
+  const invoke = getTauriInvoke();
+  if (!invoke) return null;
+  try {
+    const picked = await invoke<string | null>('pick_directory', {
+      title: options?.title ?? null,
+      defaultPath: options?.defaultPath ?? null,
+    });
+    if (typeof picked !== 'string') return null;
+    const formatted = formatDisplayPath(picked).trim();
+    return formatted.length > 0 ? formatted : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function startTypstWatch(

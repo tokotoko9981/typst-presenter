@@ -35,6 +35,13 @@ export interface StoredDeckRecord {
   splitBannerDismissed?: boolean;
 }
 
+export interface TypstCompileOptionPreset {
+  rootDir: string;
+  inputsText: string;
+  fontPathsText: string;
+  updatedAt: number;
+}
+
 export interface PresenterPrefs {
   noteFontSizePx: number;
   autoStartTimerOnFirstNav: boolean;
@@ -55,4 +62,6 @@ export interface PresenterPrefs {
   paneSplitRatio?: number;
   readingSpeedPreset?: ReadingSpeedPreset;
   typstBinaryPath?: string;
+  typstCompileOptions?: TypstCompileOptionPreset;
+  typstCompileOptionsByFile?: Record<string, TypstCompileOptionPreset>;
 }

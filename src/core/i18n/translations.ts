@@ -267,6 +267,11 @@ export interface TranslationDict {
   typstBuildError: string;
   typstOptionInputHint: string;
   typstOptionFontPathHint: string;
+  typstRootBrowseAria: string;
+  typstFontPathBrowseAria: string;
+  typstRootSuggestionTitle: string;
+  typstRootSuggestionDesc: string;
+  typstRootSuggestionApplyBtn: string;
   logicalShareLabel: string;
   logicalInheritedFrom: string;
   overwriteNotesMdItem: string;
@@ -618,6 +623,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBuildError: 'Error',
     typstOptionInputHint: 'key=value, comma or newline separated',
     typstOptionFontPathHint: 'comma or newline separated',
+    typstRootBrowseAria: 'Browse project root folder',
+    typstFontPathBrowseAria: 'Browse font folder',
+    typstRootSuggestionTitle: 'Suggested --root for parent directory import',
+    typstRootSuggestionDesc:
+      'Typst blocked reading a file outside the current project root. Apply this ancestor directory as --root and recompile:',
+    typstRootSuggestionApplyBtn: 'Apply & Recompile',
     logicalShareLabel: 'Share subslide notes',
     logicalInheritedFrom: 'Inherited from p.',
     overwriteNotesMdItem: 'Overwrite linked .md',
@@ -969,6 +980,12 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBuildError: 'エラー',
     typstOptionInputHint: 'key=value、カンマまたは改行区切り',
     typstOptionFontPathHint: 'カンマまたは改行区切り',
+    typstRootBrowseAria: 'プロジェクトルートフォルダを選択',
+    typstFontPathBrowseAria: 'フォントフォルダを選択',
+    typstRootSuggestionTitle: '親ディレクトリ参照エラーに対する --root 候補',
+    typstRootSuggestionDesc:
+      'プロジェクトルート外のファイル参照がブロックされました。以下の親ディレクトリを --root に設定して再コンパイルできます:',
+    typstRootSuggestionApplyBtn: '適用して再コンパイル',
     logicalShareLabel: 'サブスライド間でノート共有',
     logicalInheritedFrom: '継承元: p.',
     overwriteNotesMdItem: '元の .md へ直接上書き',

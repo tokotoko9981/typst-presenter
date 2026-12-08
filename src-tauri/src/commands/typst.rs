@@ -1,4 +1,4 @@
-use crate::commands::ensure_main_window;
+use crate::commands::{ensure_main_window, format_display_path, strip_windows_verbatim_prefix};
 use crate::commands::files::AllowedPathsState;
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
@@ -533,7 +533,7 @@ pub fn compile_typst_blocking(
 ) -> TypstCompileResultEvent {
     let build_id = build_counter.fetch_add(1, Ordering::SeqCst) + 1;
     let started = Instant::now();
-    let file_path_str = file_path.to_string_lossy().to_string();
+    let file_path_str = format_display_path(file_path);
     let file_name = file_path
         .file_name()
         .and_then(|s| s.to_str())
@@ -785,12 +785,14 @@ pub async fn check_typst_cli(
                 return TypstCliStatus {
                     available: false,
                     version: None,
-                    path: normalize_custom_typst_path(typst_path.as_deref()),
+                    path: normalize_custom_typst_path(typst_path.as_deref())
+                        .map(|p| strip_windows_verbatim_prefix(&p)),
                     source: Some("custom".to_string()),
                     error: Some(err),
                 };
             }
         };
+        let display_path = resolved_path.map(|p| strip_windows_verbatim_prefix(&p));
         cmd.arg("--version");
         let out = run_command_with_timeout(&mut cmd, SHORT_CMD_TIMEOUT, None);
         match out {
@@ -800,7 +802,7 @@ pub async fn check_typst_cli(
                     return TypstCliStatus {
                         available: false,
                         version: None,
-                        path: resolved_path,
+                        path: display_path,
                         source: Some(source.to_string()),
                         error: Some(format!(
                             "Executable did not report a valid Typst version (got: {:?})",
@@ -811,7 +813,7 @@ pub async fn check_typst_cli(
                 TypstCliStatus {
                     available: true,
                     version: Some(version),
-                    path: resolved_path,
+                    path: display_path,
                     source: Some(source.to_string()),
                     error: None,
                 }
@@ -826,7 +828,7 @@ pub async fn check_typst_cli(
                 TypstCliStatus {
                     available: false,
                     version: None,
-                    path: resolved_path,
+                    path: display_path,
                     source: Some(source.to_string()),
                     error: Some(err_msg),
                 }
@@ -834,7 +836,7 @@ pub async fn check_typst_cli(
             Err(err) => TypstCliStatus {
                 available: false,
                 version: None,
-                path: resolved_path,
+                path: display_path,
                 source: Some(source.to_string()),
                 error: Some(err),
             },
@@ -906,7 +908,7 @@ pub async fn pick_typst_file(
     match picked {
         Some(path) => {
             let canonical = allowed_paths.allow_path(&path)?;
-            Ok(Some(canonical.to_string_lossy().to_string()))
+            Ok(Some(format_display_path(&canonical)))
         }
         None => Ok(None),
     }
@@ -928,11 +930,53 @@ pub async fn pick_typst_binary(
         #[cfg(not(windows))]
         let dialog = app.dialog().file().set_title("Select Typst executable");
         let picked = dialog.blocking_pick_file();
-        Ok(picked.and_then(|fp| {
-            fp.into_path()
-                .ok()
-                .map(|p| p.to_string_lossy().to_string())
-        }))
+        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| format_display_path(&p))))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+pub fn resolve_dialog_default_directory(default_path: Option<&str>) -> Option<PathBuf> {
+    let trimmed = default_path?.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = strip_windows_verbatim_prefix(trimmed);
+    if normalized.is_empty() {
+        return None;
+    }
+    let candidate = PathBuf::from(normalized);
+    if candidate.is_dir() {
+        return Some(candidate);
+    }
+    if candidate.is_file() {
+        if let Some(parent) = candidate.parent() {
+            if parent.is_dir() {
+                return Some(parent.to_path_buf());
+            }
+        }
+    }
+    None
+}
+
+#[tauri::command]
+pub async fn pick_directory(
+    window: WebviewWindow,
+    app: AppHandle,
+    title: Option<String>,
+    default_path: Option<String>,
+) -> Result<Option<String>, String> {
+    ensure_main_window(&window)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut dialog = app.dialog().file();
+        if let Some(t) = title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            dialog = dialog.set_title(t);
+        }
+        if let Some(dir) = resolve_dialog_default_directory(default_path.as_deref()) {
+            dialog = dialog.set_directory(dir);
+        }
+        let picked = dialog.blocking_pick_folder();
+        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| format_display_path(&p))))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1441,5 +1485,43 @@ mod tests {
         let json = serde_json::to_value(&status).unwrap();
         assert_eq!(json["source"], "custom");
         assert_eq!(json["available"], true);
+    }
+
+    #[test]
+    fn resolves_dialog_default_directory_from_dir_file_missing_empty_and_verbatim_paths() {
+        let root = unique_temp_dir("tp-dialog-default-dir");
+        std::fs::create_dir_all(&root).unwrap();
+        let sample_file = root.join("slides.typ");
+        std::fs::write(&sample_file, "= Slide").unwrap();
+        let missing = root.join("does-not-exist");
+
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&root.to_string_lossy())),
+            Some(root.clone())
+        );
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&sample_file.to_string_lossy())),
+            Some(root.clone())
+        );
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&missing.to_string_lossy())),
+            None
+        );
+        assert_eq!(resolve_dialog_default_directory(Some("")), None);
+        assert_eq!(resolve_dialog_default_directory(Some("   ")), None);
+        assert_eq!(resolve_dialog_default_directory(None), None);
+
+        let verbatim_dir = format!(r"\\?\{}", root.to_string_lossy());
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&verbatim_dir)),
+            Some(root.clone())
+        );
+        let verbatim_file = format!(r"\\?\{}", sample_file.to_string_lossy());
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&verbatim_file)),
+            Some(root.clone())
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

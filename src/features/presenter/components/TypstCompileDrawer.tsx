@@ -19,6 +19,8 @@ import {
   getTypstInstallCommands,
   type TypstHostOs,
 } from '../../../core/typst/typstInstallCommands.ts';
+import { formatDisplayPath } from '../../../core/typst/typstPathUtils.ts';
+import type { TypstRootSuggestion } from '../../../core/typst/typstRootSuggestion.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
 
@@ -38,9 +40,15 @@ export interface TypstCompileDrawerProps {
   checkingCli?: boolean;
   pickingBinary?: boolean;
   pickingFile?: boolean;
+  pickingRootDir?: boolean;
+  pickingFontPath?: boolean;
+  rootSuggestion?: TypstRootSuggestion | null;
   onChangeRootDir: (val: string) => void;
   onChangeInputsText: (val: string) => void;
   onChangeFontPathsText: (val: string) => void;
+  onPickRootDir?: () => void;
+  onPickFontPath?: () => void;
+  onApplyRootSuggestion?: (suggestedRoot: string) => void;
   onApplyTypstBinaryPath: (val: string) => Promise<TypstCliStatus | null | void> | void;
   onPickTypstBinary: () => void;
   onClearTypstBinaryPath: () => void;
@@ -68,9 +76,15 @@ export function TypstCompileDrawer({
   checkingCli = false,
   pickingBinary = false,
   pickingFile = false,
+  pickingRootDir = false,
+  pickingFontPath = false,
+  rootSuggestion = null,
   onChangeRootDir,
   onChangeInputsText,
   onChangeFontPathsText,
+  onPickRootDir,
+  onPickFontPath,
+  onApplyRootSuggestion,
   onApplyTypstBinaryPath,
   onPickTypstBinary,
   onClearTypstBinaryPath,
@@ -193,6 +207,11 @@ export function TypstCompileDrawer({
   const hasCustomPath = typstBinaryPath.trim().length > 0 || binaryPathDraft.trim().length > 0;
   const binaryPlaceholder =
     hostOs === 'windows' ? 'C:\\Users\\you\\bin\\typst.exe' : '/usr/local/bin/typst';
+  const displayCliPath = cliStatus?.path ? formatDisplayPath(cliStatus.path) : null;
+  const displayWatchedPath = watchedPath ? formatDisplayPath(watchedPath) : null;
+  const displayRootDir = formatDisplayPath(rootDir);
+  const pickingAnyDirectory = pickingRootDir || pickingFontPath;
+  const disableRootSuggestionApply = buildStatus === 'compiling' || checkingCli;
 
   return (
     <div
@@ -269,8 +288,8 @@ export function TypstCompileDrawer({
             {cliStatus?.available ? (
               <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate font-mono" title={cliStatus.path ?? undefined}>
-                  {cliStatus.version ?? 'typst'} {cliStatus.path ? `(${cliStatus.path})` : ''}
+                <span className="truncate font-mono" title={displayCliPath ?? undefined}>
+                  {cliStatus.version ?? 'typst'} {displayCliPath ? `(${displayCliPath})` : ''}
                 </span>
               </div>
             ) : (
@@ -448,8 +467,12 @@ export function TypstCompileDrawer({
                 <div className="text-[11px] font-semibold text-[var(--tp-text-muted)]">
                   {t.typstWatchedFileLabel}
                 </div>
-                <div className="mt-0.5 truncate font-mono text-[var(--tp-text-primary)]">
-                  {watchedPath ?? t.typstNoFileSelected}
+                <div
+                  data-testid="typst-watched-path"
+                  title={displayWatchedPath ?? undefined}
+                  className="mt-0.5 truncate font-mono text-[var(--tp-text-primary)]"
+                >
+                  {displayWatchedPath ?? t.typstNoFileSelected}
                 </div>
               </div>
               {lastDurationMs !== null && (
@@ -524,6 +547,37 @@ export function TypstCompileDrawer({
               </div>
             )}
 
+            {buildStatus === 'error' && rootSuggestion && (
+              <div
+                data-testid="typst-root-suggestion-box"
+                className="mb-2 space-y-2 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-2 text-[11px]"
+              >
+                <div className="font-semibold text-[var(--tp-text-primary)]">
+                  {t.typstRootSuggestionTitle}
+                </div>
+                <p className="text-[var(--tp-text-muted)]">{t.typstRootSuggestionDesc}</p>
+                <div className="flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1">
+                  <code
+                    data-testid="typst-root-suggestion-path"
+                    title={rootSuggestion.suggestedRoot}
+                    className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--tp-text-primary)]"
+                  >
+                    {rootSuggestion.suggestedRoot}
+                  </code>
+                  <button
+                    type="button"
+                    data-testid="typst-apply-root-suggestion-btn"
+                    disabled={disableRootSuggestionApply}
+                    onClick={() => onApplyRootSuggestion?.(rootSuggestion.suggestedRoot)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                    <span>{t.typstRootSuggestionApplyBtn}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {diagnostics.length === 0 ? (
               <p className="text-[11px] text-[var(--tp-text-muted)]">
                 {t.typstNoDiagnostics}
@@ -557,16 +611,41 @@ export function TypstCompileDrawer({
           {/* Compile Options */}
           <div className="space-y-2.5 p-4">
             <div className="font-semibold">{t.typstOptionsTitle}</div>
-            <label className="block">
-              <span className="text-[11px] text-[var(--tp-text-muted)]">--root</span>
-              <input
-                type="text"
-                value={rootDir}
-                onChange={(e) => onChangeRootDir(e.target.value)}
-                placeholder="/path/to/project-root"
-                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
-              />
-            </label>
+            <div className="space-y-0.5">
+              <label
+                htmlFor="typst-root-input"
+                className="block text-[11px] text-[var(--tp-text-muted)]"
+              >
+                --root
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="typst-root-input"
+                  data-testid="typst-root-input"
+                  type="text"
+                  value={displayRootDir}
+                  onChange={(e) => onChangeRootDir(e.target.value)}
+                  placeholder="/path/to/project-root"
+                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  data-testid="typst-root-browse-btn"
+                  disabled={pickingAnyDirectory}
+                  onClick={() => onPickRootDir?.()}
+                  aria-label={t.typstRootBrowseAria}
+                  title={t.typstRootBrowseAria}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {pickingRootDir ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{pickingRootDir ? t.typstDialogOpeningBtn : t.typstBinaryBrowseBtn}</span>
+                </button>
+              </div>
+            </div>
             <label className="block">
               <span className="text-[11px] text-[var(--tp-text-muted)]">
                 {locale === 'ja'
@@ -574,6 +653,7 @@ export function TypstCompileDrawer({
                   : `--input (${t.typstOptionInputHint})`}
               </span>
               <input
+                data-testid="typst-input-vars-input"
                 type="text"
                 value={inputsText}
                 onChange={(e) => onChangeInputsText(e.target.value)}
@@ -581,20 +661,43 @@ export function TypstCompileDrawer({
                 className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
-            <label className="block">
-              <span className="text-[11px] text-[var(--tp-text-muted)]">
+            <div className="space-y-0.5">
+              <label
+                htmlFor="typst-font-path-input"
+                className="block text-[11px] text-[var(--tp-text-muted)]"
+              >
                 {locale === 'ja'
                   ? `--font-path（${t.typstOptionFontPathHint}）`
                   : `--font-path (${t.typstOptionFontPathHint})`}
-              </span>
-              <input
-                type="text"
-                value={fontPathsText}
-                onChange={(e) => onChangeFontPathsText(e.target.value)}
-                placeholder="./fonts"
-                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
-              />
-            </label>
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  id="typst-font-path-input"
+                  data-testid="typst-font-path-input"
+                  type="text"
+                  value={fontPathsText}
+                  onChange={(e) => onChangeFontPathsText(e.target.value)}
+                  placeholder="./fonts"
+                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  data-testid="typst-font-path-browse-btn"
+                  disabled={pickingAnyDirectory}
+                  onClick={() => onPickFontPath?.()}
+                  aria-label={t.typstFontPathBrowseAria}
+                  title={t.typstFontPathBrowseAria}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {pickingFontPath ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  <span>{pickingFontPath ? t.typstDialogOpeningBtn : t.typstBinaryBrowseBtn}</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Available Fonts */}

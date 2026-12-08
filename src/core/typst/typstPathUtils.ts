@@ -64,6 +64,23 @@ export function normalizePathForStorageKey(rawPath: string): string {
 }
 
 /**
+ * Returns true if `candidateDir` is the same directory as or an ancestor directory of `targetDir`.
+ */
+export function isAncestorOrSameDirectory(candidateDir: string, targetDir: string): boolean {
+  const candidateKey = normalizePathForStorageKey(candidateDir);
+  const targetKey = normalizePathForStorageKey(targetDir);
+  if (!candidateKey || !targetKey) return false;
+  if (candidateKey === targetKey) return true;
+  if (candidateKey.endsWith('/') || candidateKey.endsWith('\\')) {
+    return targetKey.startsWith(candidateKey);
+  }
+  return (
+    targetKey.startsWith(`${candidateKey}/`) ||
+    targetKey.startsWith(`${candidateKey}\\`)
+  );
+}
+
+/**
  * Returns the parent directory of a Windows, UNC, or POSIX path, or `null` when
  * the path is empty or already at its filesystem root.
  */
@@ -103,7 +120,7 @@ export function getParentDirectory(rawPath: string): string | null {
   }
 
   if (cleaned.startsWith('/')) {
-    const trimmed = cleaned.replace(/\/+$/, '');
+    const trimmed = cleaned.replace(/\/{2,}/g, '/').replace(/\/+$/, '');
     if (!trimmed) {
       return null;
     }
@@ -114,7 +131,7 @@ export function getParentDirectory(rawPath: string): string | null {
     return trimmed.slice(0, lastSlash);
   }
 
-  const trimmed = cleaned.replace(/[\\/]+$/, '');
+  const trimmed = cleaned.replace(/\/{2,}/g, '/').replace(/[\\/]+$/, '');
   const lastSep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
   if (lastSep <= 0) {
     return null;

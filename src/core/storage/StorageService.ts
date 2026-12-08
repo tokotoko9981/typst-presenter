@@ -138,6 +138,7 @@ export class StorageService {
   private readonly memNotes = new Map<string, DeckNotesBundle>();
   private memPrefs: PresenterPrefs = clonePrefs(DEFAULT_PREFS);
   private readonly memSessions = new Map<string, StoredSessionSnapshot>();
+  private prefsWriteQueue: Promise<unknown> = Promise.resolve();
 
   private openDb(): Promise<IDBDatabase | null> {
     if (this.dbPromise) return this.dbPromise;
@@ -407,49 +408,78 @@ export class StorageService {
   }
 
   async savePrefs(patch: Partial<PresenterPrefs>): Promise<PresenterPrefs> {
-    const current = await this.getPrefs();
-    const updated: PresenterPrefs = {
-      ...current,
-      ...patch,
-      noteFontSizePx: clampNoteFontSize(patch.noteFontSizePx ?? current.noteFontSizePx),
-      paneSplitRatio: clampPaneSplitRatio(
-        patch.paneSplitRatio ?? current.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
-      ),
-      readingSpeedPreset: normalizeReadingSpeedPreset(
-        patch.readingSpeedPreset ?? current.readingSpeedPreset,
-      ),
-      typstBinaryPath:
-        typeof patch.typstBinaryPath === 'string'
-          ? patch.typstBinaryPath.trim()
-          : (current.typstBinaryPath ?? '').trim(),
-      typstCompileOptions: sanitizeTypstCompileOptionPreset(
-        patch.typstCompileOptions !== undefined
-          ? patch.typstCompileOptions
-          : current.typstCompileOptions,
-      ),
-      typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(
+    const run = async (): Promise<PresenterPrefs> => {
+      const current = await this.getPrefs();
+      const mergedByFile =
         patch.typstCompileOptionsByFile !== undefined
-          ? patch.typstCompileOptionsByFile
-          : current.typstCompileOptionsByFile,
-      ),
+          ? {
+              ...(current.typstCompileOptionsByFile ?? {}),
+              ...patch.typstCompileOptionsByFile,
+            }
+          : current.typstCompileOptionsByFile;
+      const updated: PresenterPrefs = {
+        ...current,
+        ...patch,
+        noteFontSizePx: clampNoteFontSize(patch.noteFontSizePx ?? current.noteFontSizePx),
+        paneSplitRatio: clampPaneSplitRatio(
+          patch.paneSplitRatio ?? current.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
+        ),
+        readingSpeedPreset: normalizeReadingSpeedPreset(
+          patch.readingSpeedPreset ?? current.readingSpeedPreset,
+        ),
+        typstBinaryPath:
+          typeof patch.typstBinaryPath === 'string'
+            ? patch.typstBinaryPath.trim()
+            : (current.typstBinaryPath ?? '').trim(),
+        typstCompileOptions: sanitizeTypstCompileOptionPreset(
+          patch.typstCompileOptions !== undefined
+            ? patch.typstCompileOptions
+            : current.typstCompileOptions,
+        ),
+        typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(mergedByFile),
+      };
+      this.memPrefs = clonePrefs(updated);
+
+      const db = await this.openDb();
+      if (!db) return clonePrefs(updated);
+
+      await new Promise<void>((resolve) => {
+        try {
+          const tx = db.transaction(STORE_PREFS, 'readwrite');
+          tx.objectStore(STORE_PREFS).put({ id: 'global', ...updated });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+          tx.onabort = () => resolve();
+        } catch {
+          resolve();
+        }
+      });
+      return clonePrefs(updated);
     };
-    this.memPrefs = clonePrefs(updated);
 
-    const db = await this.openDb();
-    if (!db) return clonePrefs(updated);
+    const queued = this.prefsWriteQueue.then(run, run);
+    this.prefsWriteQueue = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    return queued;
+  }
 
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_PREFS, 'readwrite');
-        tx.objectStore(STORE_PREFS).put({ id: 'global', ...updated });
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
-      } catch {
-        resolve();
-      }
+  async saveTypstCompileOptions(
+    preset: TypstCompileOptionPreset,
+    filePath?: string | null,
+  ): Promise<PresenterPrefs> {
+    const sanitized = sanitizeTypstCompileOptionPreset(preset);
+    const key = filePath ? normalizePathForStorageKey(filePath) : '';
+    if (key) {
+      return await this.savePrefs({
+        typstCompileOptions: sanitized,
+        typstCompileOptionsByFile: { [key]: sanitized },
+      });
+    }
+    return await this.savePrefs({
+      typstCompileOptions: sanitized,
     });
-    return clonePrefs(updated);
   }
 
   async getPrefs(): Promise<PresenterPrefs> {

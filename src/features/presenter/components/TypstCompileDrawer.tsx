@@ -211,6 +211,7 @@ export function TypstCompileDrawer({
   const displayWatchedPath = watchedPath ? formatDisplayPath(watchedPath) : null;
   const displayRootDir = formatDisplayPath(rootDir);
   const pickingAnyDirectory = pickingRootDir || pickingFontPath;
+  const disableRootSuggestionApply = buildStatus === 'compiling' || checkingCli;
 
   return (
     <div
@@ -566,8 +567,9 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     data-testid="typst-apply-root-suggestion-btn"
+                    disabled={disableRootSuggestionApply}
                     onClick={() => onApplyRootSuggestion?.(rootSuggestion.suggestedRoot)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstRootSuggestionApplyBtn}</span>

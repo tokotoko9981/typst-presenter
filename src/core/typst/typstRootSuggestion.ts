@@ -2,6 +2,7 @@ import type { TypstDiagnostic } from './typstDiagnostics.ts';
 import {
   formatDisplayPath,
   getParentDirectory,
+  isAncestorOrSameDirectory,
   normalizePathForStorageKey,
 } from './typstPathUtils.ts';
 
@@ -44,20 +45,6 @@ function detectMaxParentTraversalDepth(text: string): number {
     }
   }
   return maxDepth;
-}
-
-function isAncestorOrSameDirectory(candidateDir: string, targetDir: string): boolean {
-  const candidateKey = normalizePathForStorageKey(candidateDir);
-  const targetKey = normalizePathForStorageKey(targetDir);
-  if (!candidateKey || !targetKey) return false;
-  if (candidateKey === targetKey) return true;
-  if (candidateKey.endsWith('/') || candidateKey.endsWith('\\')) {
-    return targetKey.startsWith(candidateKey);
-  }
-  return (
-    targetKey.startsWith(`${candidateKey}/`) ||
-    targetKey.startsWith(`${candidateKey}\\`)
-  );
 }
 
 function climbParentDirectory(startDir: string, steps: number): { dir: string | null; climbed: number } {
@@ -142,9 +129,10 @@ export function suggestTypstRootForDiagnostics(
     return null;
   }
 
-  // If the computed candidate equals the already-configured --root, climb one more level.
-  if (currentRootKey && normalizePathForStorageKey(candidate) === currentRootKey) {
-    candidate = getParentDirectory(candidate);
+  // If the computed candidate is the same as or narrower (deeper) than the already-configured
+  // --root, climb one level above the configured --root instead.
+  if (currentRootKey && isAncestorOrSameDirectory(trimmedCurrentRoot, candidate)) {
+    candidate = getParentDirectory(trimmedCurrentRoot);
     if (!candidate) {
       return null;
     }

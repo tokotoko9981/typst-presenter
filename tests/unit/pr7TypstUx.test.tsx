@@ -675,3 +675,426 @@ describe('PR-7 UI: TypstCompileDrawer display cleanup, folder pickers & root sug
     expect(src).not.toMatch(/\bslate-/);
   });
 });
+
+describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
+  afterEach(() => {
+    cleanup();
+    setMockTauriInvoke(null);
+    vi.restoreAllMocks();
+  });
+
+  it('[Minor-4] normalizes consecutive POSIX slashes in getParentDirectory', () => {
+    expect(getParentDirectory('/a//b')).toBe('/a');
+    expect(getParentDirectory('/a///b///')).toBe('/a');
+    expect(getParentDirectory('///')).toBeNull();
+  });
+
+  it('[Minor-1] climbs above currentRootDir when ../ candidate is narrower than currentRootDir', () => {
+    const suggestion = suggestTypstRootForDiagnostics(
+      [
+        {
+          severity: 'error',
+          message: 'cannot read file outside of project root: ../common.typ',
+          raw: 'error: cannot read file outside of project root: ../common.typ',
+        },
+      ],
+      'cannot read file outside of project root: ../common.typ',
+      '/work/repo/a/b/slides.typ',
+      '/work/repo',
+    );
+    // ../ from /work/repo/a/b yields /work/repo/a, which is deeper than currentRootDir /work/repo
+    // -> must climb one level above /work/repo to /work
+    expect(suggestion?.suggestedRoot).toBe('/work');
+  });
+
+  it('[Major-3 & Minor-3] serializes concurrent StorageService.savePrefs writes and merges typstCompileOptionsByFile', async () => {
+    const svc = new StorageService();
+    await svc.saveTypstCompileOptions(
+      { rootDir: '/projA', inputsText: 'a=1', fontPathsText: '', updatedAt: 1000 },
+      '/projA/slides.typ',
+    );
+    await Promise.all([
+      svc.saveTypstCompileOptions(
+        { rootDir: '/projB', inputsText: 'b=2', fontPathsText: '', updatedAt: 2000 },
+        '/projB/slides.typ',
+      ),
+      svc.saveTypstCompileOptions(
+        { rootDir: '/projC', inputsText: 'c=3', fontPathsText: '', updatedAt: 3000 },
+        '/projC/slides.typ',
+      ),
+    ]);
+
+    const prefs = await svc.getPrefs();
+    expect(prefs.typstCompileOptionsByFile?.['/projA/slides.typ']?.rootDir).toBe('/projA');
+    expect(prefs.typstCompileOptionsByFile?.['/projB/slides.typ']?.rootDir).toBe('/projB');
+    expect(prefs.typstCompileOptionsByFile?.['/projC/slides.typ']?.rootDir).toBe('/projC');
+  });
+
+  it('[Major-1] waits for initial getPrefs hydration before startWatchPath resolves per-file options', async () => {
+    const deferredPrefs = createDeferred<Awaited<ReturnType<typeof storageService.getPrefs>>>();
+    vi.spyOn(storageService, 'getPrefs').mockReturnValueOnce(deferredPrefs.promise);
+    vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'linux', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        return { available: true, version: 'typst 0.13.1', path: '/usr/bin/typst', source: 'auto', error: null };
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+
+    // Call startWatchPath BEFORE getPrefs() has resolved
+    let watchPromise!: Promise<boolean>;
+    act(() => {
+      watchPromise = result.current.startWatchPath('/repo/deck/slides.typ');
+    });
+
+    // start_typst_watch must not have been invoked yet while hydration is pending
+    expect(invokeMock).not.toHaveBeenCalledWith('start_typst_watch', expect.anything());
+
+    await act(async () => {
+      deferredPrefs.resolve({
+        noteFontSizePx: 16,
+        autoStartTimerOnFirstNav: false,
+        countdownMinutes: 15,
+        lastMinutesWarning: 3,
+        endTimeHHMM: '',
+        laserColor: '#ef4444',
+        penColor: '#ef4444',
+        penWidth: 0.008,
+        spotlightRadius: 0.16,
+        activeDeckId: null,
+        typstBinaryPath: '',
+        typstCompileOptions: { rootDir: '', inputsText: '', fontPathsText: '', updatedAt: 0 },
+        typstCompileOptionsByFile: {
+          '/repo/deck/slides.typ': {
+            rootDir: '/repo',
+            inputsText: 'mode=release',
+            fontPathsText: '/repo/fonts',
+            updatedAt: 5000,
+          },
+        },
+      });
+      await watchPromise;
+    });
+
+    expect(invokeMock).toHaveBeenCalledWith('start_typst_watch', {
+      filePath: '/repo/deck/slides.typ',
+      options: {
+        root: '/repo',
+        inputs: ['mode=release'],
+        fontPaths: ['/repo/fonts'],
+      },
+    });
+  });
+
+  it('[Major-2] resets stale rootDir on unregistered file switch and on unrelated first-open global root', async () => {
+    vi.spyOn(storageService, 'getPrefs').mockResolvedValue({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      typstBinaryPath: '',
+      typstCompileOptions: {
+        rootDir: '/unrelated-project',
+        inputsText: '',
+        fontPathsText: '',
+        updatedAt: 1000,
+      },
+      typstCompileOptionsByFile: {
+        '/projA/slides.typ': {
+          rootDir: '/projA',
+          inputsText: 'env=a',
+          fontPathsText: '/projA/fonts',
+          updatedAt: 2000,
+        },
+      },
+    });
+    vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'linux', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        return { available: true, version: 'typst 0.13.1', path: '/usr/bin/typst', source: 'auto', error: null };
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.rootDir).toBe('/unrelated-project');
+
+    // First open of unregistered file outside /unrelated-project -> must reset rootDir to ''
+    await act(async () => {
+      await result.current.startWatchPath('/other/talk/slides.typ');
+    });
+    expect(result.current.rootDir).toBe('');
+    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
+      filePath: '/other/talk/slides.typ',
+      options: {},
+    });
+
+    // Switch to registered /projA/slides.typ -> restores projA options
+    await act(async () => {
+      await result.current.startWatchPath('/projA/slides.typ');
+    });
+    expect(result.current.rootDir).toBe('/projA');
+    expect(result.current.inputsText).toBe('env=a');
+
+    // Switch to unregistered /projB/slides.typ -> resets options cleanly
+    await act(async () => {
+      await result.current.startWatchPath('/projB/slides.typ');
+    });
+    expect(result.current.rootDir).toBe('');
+    expect(result.current.inputsText).toBe('');
+    expect(result.current.fontPathsText).toBe('');
+    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
+      filePath: '/projB/slides.typ',
+      options: {},
+    });
+  });
+
+  it('[Major-3 & Minor-2] preserves existing per-file map on early edit and persists pre-entered options on first unregistered open', async () => {
+    const deferredPrefs = createDeferred<Awaited<ReturnType<typeof storageService.getPrefs>>>();
+    vi.spyOn(storageService, 'getPrefs').mockReturnValueOnce(deferredPrefs.promise);
+    const savePrefsSpy = vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'linux', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        return { available: true, version: 'typst 0.13.1', path: '/usr/bin/typst', source: 'auto', error: null };
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+
+    // Edit before getPrefs() finishes
+    act(() => {
+      result.current.setRootDir('/manual-root');
+    });
+
+    await act(async () => {
+      deferredPrefs.resolve({
+        noteFontSizePx: 16,
+        autoStartTimerOnFirstNav: false,
+        countdownMinutes: 15,
+        lastMinutesWarning: 3,
+        endTimeHHMM: '',
+        laserColor: '#ef4444',
+        penColor: '#ef4444',
+        penWidth: 0.008,
+        spotlightRadius: 0.16,
+        activeDeckId: null,
+        typstBinaryPath: '',
+        typstCompileOptions: { rootDir: '/old', inputsText: '', fontPathsText: '', updatedAt: 100 },
+        typstCompileOptionsByFile: {
+          '/existing/deck.typ': {
+            rootDir: '/existing',
+            inputsText: 'k=v',
+            fontPathsText: '',
+            updatedAt: 200,
+          },
+        },
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Open an unregistered file with manually configured /manual-root -> persists under both existing & new key
+    await act(async () => {
+      await result.current.startWatchPath('/manual-root/sub/slides.typ');
+      await Promise.resolve();
+    });
+
+    const lastCallArg = savePrefsSpy.mock.calls.at(-1)?.[0];
+    expect(lastCallArg?.typstCompileOptionsByFile?.['/existing/deck.typ']?.rootDir).toBe('/existing');
+    expect(lastCallArg?.typstCompileOptionsByFile?.['/manual-root/sub/slides.typ']?.rootDir).toBe(
+      '/manual-root',
+    );
+  });
+
+  it('[Major-4 & Major-5] clears rawStderr on failure/recompile, closes rootSuggestion immediately on apply, and passes picker titles [Minor-3]', async () => {
+    vi.spyOn(storageService, 'getPrefs').mockResolvedValue({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      typstBinaryPath: '',
+      typstCompileOptions: { rootDir: '', inputsText: '', fontPathsText: '', updatedAt: 0 },
+      typstCompileOptionsByFile: {},
+    });
+    vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const pendingCli = createDeferred<TypstCliStatus>();
+    let holdCli = false;
+    let failStartWatch = false;
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'linux', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        if (holdCli) return pendingCli.promise;
+        return { available: true, version: 'typst 0.13.1', path: '/usr/bin/typst', source: 'auto', error: null };
+      }
+      if (cmd === 'start_typst_watch') {
+        if (failStartWatch) throw new Error('watch failed');
+        return undefined;
+      }
+      if (cmd === 'pick_directory') {
+        return '/work/fonts';
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // [Minor-3] Picker passes title
+    await act(async () => {
+      await result.current.pickFontPath();
+    });
+    expect(invokeMock).toHaveBeenCalledWith('pick_directory', {
+      title: 'Select Typst font folder',
+      defaultPath: null,
+    });
+
+    await act(async () => {
+      await result.current.startWatchPath('/work/repo/decks/slides.typ');
+    });
+
+    // Trigger outside-root error -> rootSuggestion appears
+    await act(async () => {
+      emitCompileResult({
+        buildId: 1,
+        filePath: '/work/repo/decks/slides.typ',
+        fileName: 'slides.pdf',
+        ok: false,
+        durationMs: 10,
+        byteLength: 0,
+        stderr: 'error: cannot read file outside of project root (../shared.typ)',
+        exitCode: 1,
+        pdfpcQueryJson: null,
+      });
+    });
+    expect(result.current.rootSuggestion?.suggestedRoot).toBe('/work/repo');
+
+    // [Major-5] While refreshCliStatus is pending during apply, rootSuggestion must close immediately
+    holdCli = true;
+    let applyPromise!: Promise<boolean>;
+    act(() => {
+      applyPromise = result.current.applySuggestedRootAndRecompile('/work/repo');
+    });
+    expect(result.current.buildStatus).toBe('compiling');
+    expect(result.current.rawStderr).toBe('');
+    expect(result.current.rootSuggestion).toBeNull();
+
+    // [Major-4] If startTypstWatch fails with unrelated error, rawStderr is replaced and rootSuggestion stays null
+    failStartWatch = true;
+    await act(async () => {
+      pendingCli.resolve({
+        available: true,
+        version: 'typst 0.13.1',
+        path: '/usr/bin/typst',
+        source: 'auto',
+        error: null,
+      });
+      await applyPromise;
+    });
+    expect(result.current.buildStatus).toBe('error');
+    expect(result.current.rawStderr).toBe('watch failed');
+    expect(result.current.rootSuggestion).toBeNull();
+
+    // [Major-5] Drawer disables suggestion button when checkingCli is true
+    renderDrawer({
+      buildStatus: 'error',
+      checkingCli: true,
+      rootSuggestion: {
+        suggestedRoot: '/work/repo',
+        levelsUp: 1,
+        matchedReason: 'access denied',
+      },
+    });
+    expect((screen.getByTestId('typst-apply-root-suggestion-btn') as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});

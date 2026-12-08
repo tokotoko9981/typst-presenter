@@ -1,12 +1,14 @@
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Bell, BellOff, Settings } from 'lucide-react';
 import { clampChimeVolume } from '../../../core/audio/ChimeEngine.ts';
 import type { TranslationDict } from '../../../core/i18n/translations.ts';
 import {
+  computeTimerSnapshot,
   formatCountdownMMSS,
   formatDurationMMSS,
 } from '../../../core/timer/TimerEngine.ts';
 import type { TimerSnapshot } from '../../../core/timer/types.ts';
+import type { TimerClockState } from '../hooks/useTimerAndRehearsal.ts';
 
 function formatWallClock(nowMs: number): string {
   const d = new Date(nowMs);
@@ -15,10 +17,23 @@ function formatWallClock(nowMs: number): string {
   return `${hh}:${mm}`;
 }
 
+function buildTimerDisplayKey(state: TimerClockState, nowMs: number): string {
+  const snap = computeTimerSnapshot({ ...state, nowMs });
+  return [
+    formatCountdownMMSS(snap.remainingMs),
+    formatDurationMMSS(snap.totalElapsedMs),
+    formatDurationMMSS(snap.slideElapsedMs),
+    snap.pacingStatus,
+    snap.lastMinutesWarning ? '1' : '0',
+    formatWallClock(nowMs),
+  ].join('|');
+}
+
 export interface TimerPacingPanelProps {
   t: TranslationDict;
   timerSettingsRef: RefObject<HTMLDivElement | null>;
   primaryTimerView: 'remaining' | 'elapsed';
+  timerClockState?: TimerClockState;
   timerSnapshot: TimerSnapshot;
   nowTick: number;
   timerRunning: boolean;
@@ -50,6 +65,7 @@ export function TimerPacingPanel({
   t,
   timerSettingsRef,
   primaryTimerView,
+  timerClockState,
   timerSnapshot,
   nowTick,
   timerRunning,
@@ -76,8 +92,44 @@ export function TimerPacingPanel({
   onToggleTimerRunning,
   onResetTimer,
 }: TimerPacingPanelProps) {
-  const targetMs = Math.max(1, timerSnapshot.countdownTargetMs);
-  const progressPct = Math.min(100, Math.max(0, (timerSnapshot.totalElapsedMs / targetMs) * 100));
+  const [displayNowMs, setDisplayNowMs] = useState<number>(() => Math.max(nowTick, Date.now()));
+  const timerClockStateRef = useRef<TimerClockState | undefined>(timerClockState);
+  timerClockStateRef.current = timerClockState;
+  const lastDisplayKeyRef = useRef<string>('');
+
+  // Keep local display clock aligned whenever discrete parent timer events or settings change
+  useEffect(() => {
+    const syncNow = Math.max(nowTick, Date.now());
+    setDisplayNowMs(syncNow);
+    if (timerClockStateRef.current) {
+      lastDisplayKeyRef.current = buildTimerDisplayKey(timerClockStateRef.current, syncNow);
+    }
+  }, [nowTick, timerClockState]);
+
+  // Local lightweight clock subscription: updates only this panel and only when displayed second/status/minute changes
+  useEffect(() => {
+    if (!timerClockState) return undefined;
+    const intervalMs = timerRunning ? 200 : 1000;
+    const id = setInterval(() => {
+      const state = timerClockStateRef.current;
+      if (!state) return;
+      const now = Date.now();
+      const nextKey = buildTimerDisplayKey(state, now);
+      if (nextKey !== lastDisplayKeyRef.current) {
+        lastDisplayKeyRef.current = nextKey;
+        setDisplayNowMs(now);
+      }
+    }, intervalMs);
+    return () => clearInterval(id);
+  }, [timerRunning, Boolean(timerClockState)]);
+
+  const effectiveNowMs = timerClockState ? displayNowMs : nowTick;
+  const effectiveSnapshot = timerClockState
+    ? computeTimerSnapshot({ ...timerClockState, nowMs: effectiveNowMs })
+    : timerSnapshot;
+
+  const targetMs = Math.max(1, effectiveSnapshot.countdownTargetMs);
+  const progressPct = Math.min(100, Math.max(0, (effectiveSnapshot.totalElapsedMs / targetMs) * 100));
   const warnPct =
     lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes
       ? Math.max(
@@ -86,27 +138,27 @@ export function TimerPacingPanel({
         )
       : null;
   const barFillClass =
-    timerSnapshot.pacingStatus === 'overtime'
+    effectiveSnapshot.pacingStatus === 'overtime'
       ? 'bg-red-500'
-      : timerSnapshot.pacingStatus === 'warning'
+      : effectiveSnapshot.pacingStatus === 'warning'
         ? 'bg-amber-500'
-        : timerSnapshot.pacingStatus === 'ahead'
+        : effectiveSnapshot.pacingStatus === 'ahead'
           ? 'bg-emerald-500'
           : 'bg-[var(--tp-text-primary)]';
   const compatLabel =
-    timerSnapshot.pacingStatus === 'overtime'
+    effectiveSnapshot.pacingStatus === 'overtime'
       ? t.pacingOvertime
-      : timerSnapshot.pacingStatus === 'warning'
+      : effectiveSnapshot.pacingStatus === 'warning'
         ? t.pacingWarning
-        : timerSnapshot.pacingStatus === 'ahead'
+        : effectiveSnapshot.pacingStatus === 'ahead'
           ? t.pacingAhead
           : t.pacingOnTrack;
   const compatEnglish =
-    timerSnapshot.pacingStatus === 'overtime'
+    effectiveSnapshot.pacingStatus === 'overtime'
       ? 'Overtime'
-      : timerSnapshot.pacingStatus === 'warning'
+      : effectiveSnapshot.pacingStatus === 'warning'
         ? 'Warning'
-        : timerSnapshot.pacingStatus === 'ahead'
+        : effectiveSnapshot.pacingStatus === 'ahead'
           ? 'Ahead'
           : 'On track';
 
@@ -129,7 +181,7 @@ export function TimerPacingPanel({
           >
             {primaryTimerView === 'remaining' ? t.remaining : t.elapsed}
           </button>
-          {timerSnapshot.lastMinutesWarning && (
+          {effectiveSnapshot.lastMinutesWarning && (
             <span
               data-status="warning"
               data-warning="true"
@@ -314,14 +366,14 @@ export function TimerPacingPanel({
           <div
             data-testid="countdown-timer"
             className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
-              timerSnapshot.remainingMs < 0
+              effectiveSnapshot.remainingMs < 0
                 ? 'text-red-600 dark:text-red-400 overtime'
-                : timerSnapshot.lastMinutesWarning
+                : effectiveSnapshot.lastMinutesWarning
                   ? 'text-amber-600 dark:text-amber-400 warning'
                   : 'text-[var(--tp-text-primary)]'
             }`}
           >
-            {formatCountdownMMSS(timerSnapshot.remainingMs)}
+            {formatCountdownMMSS(effectiveSnapshot.remainingMs)}
           </div>
         ) : (
           <div
@@ -329,7 +381,7 @@ export function TimerPacingPanel({
             aria-label="Elapsed time"
             className="font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums text-[var(--tp-text-primary)] xl:text-[44px]"
           >
-            {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+            {formatDurationMMSS(effectiveSnapshot.totalElapsedMs)}
           </div>
         )}
       </button>
@@ -342,7 +394,7 @@ export function TimerPacingPanel({
             data-testid="wall-clock"
             className="font-semibold text-[var(--tp-text-primary)]"
           >
-            {formatWallClock(nowTick)}
+            {formatWallClock(effectiveNowMs)}
           </strong>
         </span>{' '}
         {primaryTimerView === 'remaining' ? (
@@ -353,7 +405,7 @@ export function TimerPacingPanel({
               aria-label="Elapsed time"
               className="font-semibold text-[var(--tp-text-primary)]"
             >
-              {formatDurationMMSS(timerSnapshot.totalElapsedMs)}
+              {formatDurationMMSS(effectiveSnapshot.totalElapsedMs)}
             </strong>
           </span>
         ) : (
@@ -362,14 +414,14 @@ export function TimerPacingPanel({
             <strong
               data-testid="countdown-timer"
               className={`font-semibold ${
-                timerSnapshot.remainingMs < 0
+                effectiveSnapshot.remainingMs < 0
                   ? 'text-red-600 dark:text-red-400 overtime'
-                  : timerSnapshot.lastMinutesWarning
+                  : effectiveSnapshot.lastMinutesWarning
                     ? 'text-amber-600 dark:text-amber-400 warning'
                     : 'text-[var(--tp-text-primary)]'
               }`}
             >
-              {formatCountdownMMSS(timerSnapshot.remainingMs)}
+              {formatCountdownMMSS(effectiveSnapshot.remainingMs)}
             </strong>
           </span>
         )}{' '}
@@ -379,7 +431,7 @@ export function TimerPacingPanel({
             data-testid="slide-elapsed"
             className="font-semibold text-[var(--tp-text-primary)]"
           >
-            {formatDurationMMSS(timerSnapshot.slideElapsedMs)}
+            {formatDurationMMSS(effectiveSnapshot.slideElapsedMs)}
           </strong>
           {currentSlideTargetSeconds
             ? ` / ${formatDurationMMSS(currentSlideTargetSeconds * 1000)}`
@@ -390,7 +442,7 @@ export function TimerPacingPanel({
       {/* Horizontal Timeline Pacing Bar */}
       <div
         data-testid="pacing-badge"
-        data-pacing={timerSnapshot.pacingStatus}
+        data-pacing={effectiveSnapshot.pacingStatus}
         title={compatLabel}
         className="my-2 flex items-center"
       >

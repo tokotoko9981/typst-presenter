@@ -234,8 +234,6 @@ export function PresenterConsole() {
             penColor={stage.penColor}
             penWidth={stage.penWidth}
             laserColor={stage.laserColor}
-            laserPoint={stage.laserPoint}
-            spotlightPoint={stage.spotlightPoint}
             spotlightRadius={stage.spotlightRadius}
             strokes={stage.strokesByPage[deck.currentPage] ?? []}
             inkVisible={stage.inkVisible}
@@ -322,6 +320,7 @@ export function PresenterConsole() {
                 t={t}
                 timerSettingsRef={ui.timerSettingsRef}
                 primaryTimerView={timer.primaryTimerView}
+                timerClockState={timer.timerClockState}
                 timerSnapshot={timer.timerSnapshot}
                 nowTick={timer.nowTick}
                 timerRunning={timer.timerRunning}

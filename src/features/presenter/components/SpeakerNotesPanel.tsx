@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useMemo, type RefObject } from 'react';
 import {
   Calculator,
   Check,
@@ -139,6 +139,21 @@ export function SpeakerNotesPanel({
   onChangeShareNotesByPageLabel,
   onToggleReadingTimePopover,
 }: SpeakerNotesPanelProps) {
+  const hasMarkdown = currentSlideMarkdown.trim().length > 0;
+  const renderedMarkdown = useMemo(() => {
+    if (currentSlideMarkdown.trim().length === 0) {
+      return null;
+    }
+    return (
+      <ReactMarkdown
+        urlTransform={sanitizeMarkdownUrl}
+        components={SAFE_MARKDOWN_COMPONENTS}
+      >
+        {currentSlideMarkdown}
+      </ReactMarkdown>
+    );
+  }, [currentSlideMarkdown]);
+
   return (
     <section
       data-testid="notes-panel"
@@ -363,13 +378,8 @@ export function SpeakerNotesPanel({
           style={{ fontSize: `${noteFontSizePx}px` }}
           className="prose prose-sm max-w-none flex-1 overflow-y-auto leading-relaxed text-[var(--tp-text-primary)] [overflow-wrap:anywhere] dark:prose-invert"
         >
-          {currentSlideMarkdown.trim().length > 0 ? (
-            <ReactMarkdown
-              urlTransform={sanitizeMarkdownUrl}
-              components={SAFE_MARKDOWN_COMPONENTS}
-            >
-              {currentSlideMarkdown}
-            </ReactMarkdown>
+          {hasMarkdown ? (
+            renderedMarkdown
           ) : (
             <div className="flex flex-col items-start gap-2.5 py-2">
               <p

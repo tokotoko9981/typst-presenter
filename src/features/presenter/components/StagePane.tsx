@@ -60,8 +60,8 @@ export interface StagePaneProps {
   penColor: string;
   penWidth: number;
   laserColor: string;
-  laserPoint: NormalizedPoint | null;
-  spotlightPoint: NormalizedPoint | null;
+  laserPoint?: NormalizedPoint | null;
+  spotlightPoint?: NormalizedPoint | null;
   spotlightRadius: number;
   strokes: InkStroke[];
   inkVisible: boolean;

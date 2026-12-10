@@ -5,7 +5,19 @@ pub mod window;
 use std::path::Path;
 
 pub fn strip_windows_verbatim_prefix(raw: &str) -> String {
-    if let Some(rest) = raw.strip_prefix(r"\\?\") {
+    let trimmed = raw.trim();
+    let candidate = if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        trimmed[1..trimmed.len() - 1].trim()
+    } else if trimmed.starts_with(r"\\?\") {
+        trimmed
+    } else {
+        raw
+    };
+
+    if let Some(rest) = candidate.strip_prefix(r"\\?\") {
         if let Some(prefix) = rest.as_bytes().get(..4) {
             if prefix.eq_ignore_ascii_case(br"UNC\") {
                 return format!(r"\\{}", &rest[4..]);
@@ -13,7 +25,7 @@ pub fn strip_windows_verbatim_prefix(raw: &str) -> String {
         }
         return rest.to_string();
     }
-    raw.to_string()
+    candidate.to_string()
 }
 
 pub fn format_display_path(path: &Path) -> String {
@@ -97,6 +109,27 @@ mod tests {
             strip_windows_verbatim_prefix(r"\\?\日本語\slides.typ"),
             r"日本語\slides.typ"
         );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"  \\?\C:\Users\me\slides.typ  "),
+            r"C:\Users\me\slides.typ"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r"  \\?\UNC\server\share\slides.typ  "),
+            r"\\server\share\slides.typ"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r#"  "C:\Users\me\My Project\slides.typ"  "#),
+            r"C:\Users\me\My Project\slides.typ"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r#"  "\\?\C:\Users\me\My Project"  "#),
+            r"C:\Users\me\My Project"
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(r#"  '\\?\UNC\server\share\dir'  "#),
+            r"\\server\share\dir"
+        );
+        assert_eq!(strip_windows_verbatim_prefix(r#""""#), r#""""#.trim_matches('"'));
     }
 
     #[test]

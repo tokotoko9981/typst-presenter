@@ -477,6 +477,9 @@ export function SlideStage({
 
   // Cleanup animation, timers & visible canvas buffers on unmount (StrictMode safe)
   useEffect(() => {
+    const detailCanvas = zoomDetailCanvasRef.current;
+    const baseCanvas = pdfCanvasRef.current;
+    const overlayCanvas = overlayCanvasRef.current;
     return () => {
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
@@ -504,9 +507,9 @@ export function SlideStage({
       }
       pendingStrokeLiveRef.current = false;
       activeDraftStrokeRef.current = null;
-      clearCanvasBuffer(zoomDetailCanvasRef.current);
-      clearCanvasBuffer(pdfCanvasRef.current);
-      clearCanvasBuffer(overlayCanvasRef.current);
+      clearCanvasBuffer(detailCanvas);
+      clearCanvasBuffer(baseCanvas);
+      clearCanvasBuffer(overlayCanvas);
     };
   }, []);
 

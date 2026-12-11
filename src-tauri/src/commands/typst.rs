@@ -491,16 +491,175 @@ pub fn is_relevant_watch_path(path: &Path) -> bool {
     matches!(ext.as_deref(), Some(e) if WATCHED_EXTENSIONS.contains(&e))
 }
 
+pub fn normalize_watch_path_key(path: &Path) -> String {
+    let raw = strip_windows_verbatim_prefix(&path.to_string_lossy());
+    let cleaned = raw.trim();
+    if cleaned.is_empty() {
+        return String::new();
+    }
+
+    // Windows UNC path: \\server\share\...
+    if cleaned.starts_with(r"\\") {
+        let normalized = cleaned[2..].replace('/', r"\");
+        let mut collapsed = String::with_capacity(normalized.len());
+        let mut prev_sep = false;
+        for ch in normalized.chars() {
+            if ch == '\\' {
+                if !prev_sep {
+                    collapsed.push('\\');
+                }
+                prev_sep = true;
+            } else {
+                collapsed.push(ch);
+                prev_sep = false;
+            }
+        }
+        let body = collapsed.trim_end_matches('\\');
+        if body.is_empty() {
+            return String::new();
+        }
+        return format!(r"\\{}", body).to_ascii_lowercase();
+    }
+
+    // Windows drive path: C:\... or C:/...
+    let bytes = cleaned.as_bytes();
+    if bytes.len() >= 2
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && (bytes.len() == 2 || bytes[2] == b'\\' || bytes[2] == b'/')
+    {
+        let drive = cleaned[..2].to_ascii_lowercase();
+        let rest_raw = cleaned[2..].replace('/', r"\");
+        let mut collapsed = String::with_capacity(rest_raw.len());
+        let mut prev_sep = false;
+        for ch in rest_raw.chars() {
+            if ch == '\\' {
+                if !prev_sep {
+                    collapsed.push('\\');
+                }
+                prev_sep = true;
+            } else {
+                collapsed.push(ch);
+                prev_sep = false;
+            }
+        }
+        let trimmed_rest = collapsed.trim_end_matches('\\');
+        if trimmed_rest.is_empty() {
+            return format!(r"{drive}\");
+        }
+        if trimmed_rest.starts_with('\\') {
+            return format!("{drive}{}", trimmed_rest.to_ascii_lowercase());
+        }
+        return format!(r"{drive}\{}", trimmed_rest.to_ascii_lowercase());
+    }
+
+    // POSIX or relative path
+    let mut collapsed = String::with_capacity(cleaned.len());
+    let mut prev_sep = false;
+    for ch in cleaned.chars() {
+        if ch == '/' {
+            if !prev_sep {
+                collapsed.push('/');
+            }
+            prev_sep = true;
+        } else {
+            collapsed.push(ch);
+            prev_sep = false;
+        }
+    }
+    if cleaned.starts_with('/') {
+        let trimmed = collapsed.trim_end_matches('/');
+        if trimmed.is_empty() {
+            "/".to_string()
+        } else {
+            trimmed.to_string()
+        }
+    } else {
+        collapsed.trim_end_matches('/').to_string()
+    }
+}
+
+pub fn is_same_or_ancestor_watch_key(ancestor: &str, target: &str) -> bool {
+    if ancestor.is_empty() || target.is_empty() {
+        return false;
+    }
+    if ancestor == target {
+        return true;
+    }
+    if ancestor.ends_with('/') || ancestor.ends_with('\\') {
+        return target.starts_with(ancestor);
+    }
+    target
+        .strip_prefix(ancestor)
+        .map(|rest| rest.starts_with('/') || rest.starts_with('\\'))
+        .unwrap_or(false)
+}
+
+pub fn resolve_watch_directories(parent_dir: &Path, root_dir: Option<&Path>) -> Vec<PathBuf> {
+    let parent_key = normalize_watch_path_key(parent_dir);
+    let Some(root) = root_dir else {
+        return vec![parent_dir.to_path_buf()];
+    };
+    let root_key = normalize_watch_path_key(root);
+    if root_key.is_empty() || is_same_or_ancestor_watch_key(&parent_key, &root_key) {
+        return vec![parent_dir.to_path_buf()];
+    }
+    if is_same_or_ancestor_watch_key(&root_key, &parent_key) {
+        return vec![root.to_path_buf()];
+    }
+    vec![parent_dir.to_path_buf(), root.to_path_buf()]
+}
+
+fn strip_watch_root_relative(path: &Path, watch_root: &Path) -> Option<PathBuf> {
+    if let Ok(rel) = path.strip_prefix(watch_root) {
+        return Some(rel.to_path_buf());
+    }
+    let path_key = normalize_watch_path_key(path);
+    let root_key = normalize_watch_path_key(watch_root);
+    if !is_same_or_ancestor_watch_key(&root_key, &path_key) {
+        return None;
+    }
+    let rest = path_key
+        .strip_prefix(&root_key)
+        .unwrap_or("")
+        .trim_start_matches(['/', '\\']);
+    Some(PathBuf::from(rest))
+}
+
+#[cfg(test)]
 pub fn is_relevant_watch_path_in_root(path: &Path, watch_root: &Path) -> bool {
-    let relative = path.strip_prefix(watch_root).unwrap_or(path);
-    is_relevant_watch_path(relative)
+    match strip_watch_root_relative(path, watch_root) {
+        Some(relative) => is_relevant_watch_path(&relative),
+        None => is_relevant_watch_path(path),
+    }
+}
+
+pub fn is_relevant_watch_path_in_roots(path: &Path, watch_roots: &[PathBuf]) -> bool {
+    let mut best_match: Option<(usize, PathBuf)> = None;
+    for root in watch_roots {
+        if let Some(rel) = strip_watch_root_relative(path, root) {
+            let root_len = normalize_watch_path_key(root).len();
+            if best_match
+                .as_ref()
+                .map(|(len, _)| root_len > *len)
+                .unwrap_or(true)
+            {
+                best_match = Some((root_len, rel));
+            }
+        }
+    }
+    match best_match {
+        Some((_, relative)) => is_relevant_watch_path(&relative),
+        None => is_relevant_watch_path(path),
+    }
 }
 
 fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
     if let Some(root) = options
         .root
         .as_deref()
-        .map(str::trim)
+        .map(strip_windows_verbatim_prefix)
+        .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
     {
         cmd.arg("--root").arg(root);
@@ -515,7 +674,8 @@ fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
     }
     if let Some(font_paths) = &options.font_paths {
         for dir in font_paths {
-            let trimmed = dir.trim();
+            let cleaned = strip_windows_verbatim_prefix(dir);
+            let trimmed = cleaned.trim();
             if !trimmed.is_empty() {
                 cmd.arg("--font-path").arg(trimmed);
             }
@@ -858,7 +1018,8 @@ pub async fn list_typst_fonts(
         cmd.arg("fonts");
         if let Some(paths) = font_paths {
             for dir in paths {
-                let trimmed = dir.trim();
+                let cleaned = strip_windows_verbatim_prefix(&dir);
+                let trimmed = cleaned.trim();
                 if !trimmed.is_empty() {
                     cmd.arg("--font-path").arg(trimmed);
                 }
@@ -992,7 +1153,8 @@ pub async fn start_typst_watch(
 ) -> Result<(), String> {
     ensure_main_window(&window)?;
 
-    let target = PathBuf::from(&file_path);
+    let normalized_file_path = strip_windows_verbatim_prefix(&file_path);
+    let target = PathBuf::from(normalized_file_path.trim());
     if !target.is_file() {
         stop_existing_watch(&state);
         return Err(format!("Typst file not found: {file_path}"));
@@ -1032,7 +1194,19 @@ pub async fn start_typst_watch(
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
-    let watch_root_for_filter = parent_dir.clone();
+
+    let valid_root_dir = compile_opts
+        .root
+        .as_deref()
+        .map(strip_windows_verbatim_prefix)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir())
+        .map(|p| std::fs::canonicalize(&p).unwrap_or(p));
+
+    let watch_dirs = resolve_watch_directories(&parent_dir, valid_root_dir.as_deref());
+    let watch_roots_for_filter = watch_dirs.clone();
 
     let (tx, rx) = mpsc::channel::<()>();
     let mut watcher = RecommendedWatcher::new(
@@ -1041,7 +1215,7 @@ pub async fn start_typst_watch(
                 if event
                     .paths
                     .iter()
-                    .any(|p| is_relevant_watch_path_in_root(p, &watch_root_for_filter))
+                    .any(|p| is_relevant_watch_path_in_roots(p, &watch_roots_for_filter))
                 {
                     let _ = tx.send(());
                 }
@@ -1050,19 +1224,14 @@ pub async fn start_typst_watch(
         Config::default(),
     )
     .map_err(|e| format!("Failed to create file watcher: {e}"))?;
-    watcher
-        .watch(&parent_dir, RecursiveMode::Recursive)
-        .map_err(|e| format!("Failed to watch directory: {e}"))?;
 
-    if let Some(root_str) = compile_opts
-        .root
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let root_path = PathBuf::from(root_str);
-        if root_path.is_dir() && root_path != parent_dir {
-            let _ = watcher.watch(&root_path, RecursiveMode::Recursive);
+    for (idx, dir) in watch_dirs.iter().enumerate() {
+        if idx == 0 {
+            watcher
+                .watch(dir, RecursiveMode::Recursive)
+                .map_err(|e| format!("Failed to watch directory: {e}"))?;
+        } else {
+            let _ = watcher.watch(dir, RecursiveMode::Recursive);
         }
     }
 
@@ -1521,7 +1690,84 @@ mod tests {
             resolve_dialog_default_directory(Some(&verbatim_file)),
             Some(root.clone())
         );
+        let quoted_dir = format!(r#"  "{}"  "#, root.to_string_lossy());
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&quoted_dir)),
+            Some(root.clone())
+        );
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolves_watch_directories_without_windows_verbatim_duplicates_and_respects_ancestry() {
+        // Same directory with and without Windows verbatim prefix (\\?\) and case/slash differences
+        let dirs = resolve_watch_directories(
+            Path::new(r"\\?\C:\Users\Me\Proj\Decks"),
+            Some(Path::new(r"c:/users/me/proj/decks/")),
+        );
+        assert_eq!(dirs.len(), 1);
+        assert_eq!(dirs[0], PathBuf::from(r"\\?\C:\Users\Me\Proj\Decks"));
+
+        // When --root is an ancestor of parent_dir, watching --root recursively covers both
+        let dirs_ancestor = resolve_watch_directories(
+            Path::new(r"\\?\C:\Users\Me\Proj\Decks"),
+            Some(Path::new(r"C:\Users\Me\Proj")),
+        );
+        assert_eq!(dirs_ancestor.len(), 1);
+        assert_eq!(dirs_ancestor[0], PathBuf::from(r"C:\Users\Me\Proj"));
+
+        // When --root is a child of parent_dir, watching parent_dir recursively covers both
+        let dirs_child = resolve_watch_directories(
+            Path::new("/work/proj"),
+            Some(Path::new("/work/proj/sub")),
+        );
+        assert_eq!(dirs_child.len(), 1);
+        assert_eq!(dirs_child[0], PathBuf::from("/work/proj"));
+
+        // Disjoint directories watch both
+        let dirs_disjoint = resolve_watch_directories(
+            Path::new("/work/decks"),
+            Some(Path::new("/work/shared")),
+        );
+        assert_eq!(dirs_disjoint.len(), 2);
+        assert_eq!(dirs_disjoint[0], PathBuf::from("/work/decks"));
+        assert_eq!(dirs_disjoint[1], PathBuf::from("/work/shared"));
+    }
+
+    #[test]
+    fn filters_watch_paths_across_root_and_parent_including_hidden_ancestors() {
+        // Project lives inside a dot-prefixed ancestor directory (e.g. .hidden-workspace)
+        let watch_roots = resolve_watch_directories(
+            Path::new("/home/.hidden-workspace/project/decks"),
+            Some(Path::new("/home/.hidden-workspace/project")),
+        );
+        assert_eq!(watch_roots.len(), 1);
+
+        // Shared file under --root (outside decks/) must NOT be ignored despite .hidden-workspace ancestor
+        assert!(is_relevant_watch_path_in_roots(
+            Path::new("/home/.hidden-workspace/project/shared/theme.typ"),
+            &watch_roots,
+        ));
+        assert!(is_relevant_watch_path_in_roots(
+            Path::new("/home/.hidden-workspace/project/decks/slides.typ"),
+            &watch_roots,
+        ));
+        // Dot-prefixed directories inside --root (like .git) must still be ignored
+        assert!(!is_relevant_watch_path_in_roots(
+            Path::new("/home/.hidden-workspace/project/.git/index.typ"),
+            &watch_roots,
+        ));
+
+        // Windows verbatim vs non-verbatim event path matching against watch_roots
+        let win_roots = vec![PathBuf::from(r"\\?\C:\.hidden\Proj")];
+        assert!(is_relevant_watch_path_in_roots(
+            Path::new(r"C:\.hidden\Proj\shared\macros.typ"),
+            &win_roots,
+        ));
+        assert!(!is_relevant_watch_path_in_roots(
+            Path::new(r"C:\.hidden\Proj\.git\HEAD.typ"),
+            &win_roots,
+        ));
     }
 }

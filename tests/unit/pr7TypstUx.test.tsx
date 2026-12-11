@@ -1098,3 +1098,225 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
     );
   });
 });
+
+describe('PR-7 Edge-Case Regressions: stopWatch isolation, quoted/whitespace paths, and debounced persistence', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    setMockTauriInvoke(null);
+    vi.restoreAllMocks();
+    cleanup();
+  });
+
+  it('handles leading-whitespace \\\\?\\ paths and Windows "Copy as path" quoted paths while preserving in-progress typing', () => {
+    expect(formatDisplayPath('  \\\\?\\C:\\Users\\me\\slides.typ  ')).toBe(
+      'C:\\Users\\me\\slides.typ',
+    );
+    expect(formatDisplayPath('  \\\\?\\UNC\\server\\share\\slides.typ  ')).toBe(
+      '\\\\server\\share\\slides.typ',
+    );
+    expect(formatDisplayPath('"C:\\Users\\me\\My Project"')).toBe('C:\\Users\\me\\My Project');
+    expect(formatDisplayPath('  "\\\\?\\C:\\Users\\me\\My Project"  ')).toBe(
+      'C:\\Users\\me\\My Project',
+    );
+    expect(formatDisplayPath("  '\\\\?\\UNC\\server\\share\\dir'  ")).toBe(
+      '\\\\server\\share\\dir',
+    );
+    expect(formatDisplayPath('""')).toBe('');
+    // Preserve trailing space during normal typing
+    expect(formatDisplayPath('C:\\My ')).toBe('C:\\My ');
+
+    expect(normalizePathForStorageKey('  "\\\\?\\C:\\Users\\Me\\My Project\\"  ')).toBe(
+      'c:\\users\\me\\my project',
+    );
+    expect(getParentDirectory('  "C:\\Users\\Me\\My Project\\slides.typ"  ')).toBe(
+      'C:\\Users\\Me\\My Project',
+    );
+  });
+
+  it('prevents A -> stopWatch -> B from leaking or persisting A options into unregistered file B, while restoring A on reopen', async () => {
+    vi.spyOn(storageService, 'getPrefs').mockResolvedValue({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      typstBinaryPath: '',
+      typstCompileOptions: { rootDir: '', inputsText: '', fontPathsText: '', updatedAt: 0 },
+      typstCompileOptionsByFile: {},
+    });
+
+    const savePrefsSpy = vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'windows', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        return { available: true, version: 'typst 0.13.1', path: 'C:\\typst.exe', source: 'auto', error: null };
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Open file A and configure --root (quoted path) + inputs
+    await act(async () => {
+      await result.current.startWatchPath('C:\\Work\\ProjectA\\decks\\a.typ');
+    });
+    act(() => {
+      result.current.setRootDir('  "\\\\?\\C:\\Work\\ProjectA"  ');
+      result.current.setInputsText('theme=dark');
+    });
+    expect(result.current.rootDir).toBe('C:\\Work\\ProjectA');
+
+    // Stop watching A (flushes A's pending persist and clears active inputs)
+    await act(async () => {
+      await result.current.stopWatch();
+      await Promise.resolve();
+    });
+    expect(result.current.watchedPath).toBeNull();
+    expect(result.current.rootDir).toBe('');
+    expect(result.current.inputsText).toBe('');
+
+    const saveCountAfterStop = savePrefsSpy.mock.calls.length;
+
+    // Open unregistered file B -> must NOT inherit A's --root/inputs and must NOT persist under B
+    await act(async () => {
+      await result.current.startWatchPath('C:\\Other\\b.typ');
+      await Promise.resolve();
+    });
+
+    expect(result.current.rootDir).toBe('');
+    expect(result.current.inputsText).toBe('');
+    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
+      filePath: 'C:\\Other\\b.typ',
+      options: {},
+    });
+    expect(savePrefsSpy).toHaveBeenCalledTimes(saveCountAfterStop);
+    for (const call of savePrefsSpy.mock.calls) {
+      expect(call[0]?.typstCompileOptionsByFile?.['c:\\other\\b.typ']).toBeUndefined();
+    }
+
+    // Reopening file A restores A's saved options
+    await act(async () => {
+      await result.current.startWatchPath('C:\\Work\\ProjectA\\decks\\a.typ');
+    });
+    expect(result.current.rootDir).toBe('C:\\Work\\ProjectA');
+    expect(result.current.inputsText).toBe('theme=dark');
+  });
+
+  it('debounces rapid persistCompileOptions writes and flushes pending edits on unmount', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(storageService, 'getPrefs').mockResolvedValue({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      typstBinaryPath: '',
+      typstCompileOptions: { rootDir: '', inputsText: '', fontPathsText: '', updatedAt: 0 },
+      typstCompileOptionsByFile: {},
+    });
+
+    const savePrefsSpy = vi.spyOn(storageService, 'savePrefs').mockImplementation(async (patch) => ({
+      noteFontSizePx: 16,
+      autoStartTimerOnFirstNav: false,
+      countdownMinutes: 15,
+      lastMinutesWarning: 3,
+      endTimeHHMM: '',
+      laserColor: '#ef4444',
+      penColor: '#ef4444',
+      penWidth: 0.008,
+      spotlightRadius: 0.16,
+      activeDeckId: null,
+      ...patch,
+    }));
+
+    const invokeMock = vi.fn(async (cmd: string) => {
+      if (cmd === 'get_platform_info') {
+        return { runtime: 'tauri', os: 'linux', arch: 'x86_64', version: '0.7.1' };
+      }
+      if (cmd === 'check_typst_cli') {
+        return { available: true, version: 'typst 0.13.1', path: '/usr/bin/typst', source: 'auto', error: null };
+      }
+      return undefined;
+    });
+    setMockTauriInvoke(invokeMock);
+
+    const { result, unmount } = renderHook(() => useTypstLiveCompile({ onCompiledPdf: vi.fn() }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await result.current.startWatchPath('/work/proj/slides.typ');
+    });
+    savePrefsSpy.mockClear();
+
+    // Rapid keystrokes should not trigger immediate writes
+    act(() => {
+      result.current.setRootDir('/w');
+      result.current.setRootDir('/wo');
+      result.current.setRootDir('/work');
+      result.current.setRootDir('/work/proj');
+    });
+    expect(savePrefsSpy).not.toHaveBeenCalled();
+
+    // Advancing past debounce coalesces into a single savePrefs call
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(savePrefsSpy).toHaveBeenCalledTimes(1);
+    expect(
+      savePrefsSpy.mock.calls[0]?.[0]?.typstCompileOptionsByFile?.['/work/proj/slides.typ']?.rootDir,
+    ).toBe('/work/proj');
+
+    // Pending edit flushed on unmount
+    savePrefsSpy.mockClear();
+    act(() => {
+      result.current.setInputsText('draft=true');
+    });
+    expect(savePrefsSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      unmount();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(savePrefsSpy).toHaveBeenCalledTimes(1);
+    expect(
+      savePrefsSpy.mock.calls[0]?.[0]?.typstCompileOptionsByFile?.['/work/proj/slides.typ']
+        ?.inputsText,
+    ).toBe('draft=true');
+  });
+});

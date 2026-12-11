@@ -3,17 +3,34 @@ const WIN_EXTENDED_PREFIX_RE = /^\\\\\?\\/;
 const WIN_DRIVE_PATH_RE = /^[a-zA-Z]:([\\/]|$)/;
 const WIN_UNC_PATH_RE = /^\\\\/;
 
+function stripWindowsExtendedPrefix(path: string): string {
+  if (WIN_EXTENDED_UNC_PREFIX_RE.test(path)) {
+    return `\\\\${path.replace(WIN_EXTENDED_UNC_PREFIX_RE, '')}`;
+  }
+  if (WIN_EXTENDED_PREFIX_RE.test(path)) {
+    return path.replace(WIN_EXTENDED_PREFIX_RE, '');
+  }
+  return path;
+}
+
 /**
- * Strips Windows extended-length path prefixes (`\\?\` and `\\?\UNC\`) for clean UI display
- * while leaving POSIX and standard Windows paths untouched.
+ * Strips matching outer quotes (e.g. from Windows "Copy as path") and Windows extended-length
+ * path prefixes (`\\?\` and `\\?\UNC\`, including when preceded by leading whitespace) for
+ * clean UI display, while preserving normal in-progress typing (such as trailing spaces).
  */
 export function formatDisplayPath(rawPath: string): string {
   if (!rawPath) return rawPath;
-  if (WIN_EXTENDED_UNC_PREFIX_RE.test(rawPath)) {
-    return `\\\\${rawPath.replace(WIN_EXTENDED_UNC_PREFIX_RE, '')}`;
+  const trimmed = rawPath.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    const unwrapped = trimmed.slice(1, -1).trim();
+    return stripWindowsExtendedPrefix(unwrapped);
   }
-  if (WIN_EXTENDED_PREFIX_RE.test(rawPath)) {
-    return rawPath.replace(WIN_EXTENDED_PREFIX_RE, '');
+  if (WIN_EXTENDED_UNC_PREFIX_RE.test(trimmed) || WIN_EXTENDED_PREFIX_RE.test(trimmed)) {
+    return stripWindowsExtendedPrefix(trimmed);
   }
   return rawPath;
 }

@@ -532,11 +532,13 @@ describe('PR-2 Sync & Deck Lifecycle (Worker A)', () => {
 
     it('suppresses stale DECK_READY when handleCloseDeck overtakes handleOpenRecentDeck mid-await', async () => {
       const bridge = makeBridge();
-      const saveDeckDeferred = createDeferred<void>();
+      const updateDeckStateDeferred = createDeferred<void>();
 
       vi.spyOn(storageService, 'getDeck').mockResolvedValue(makeStoredDeck('recent-1'));
       vi.spyOn(PdfEngine.prototype, 'loadDeck').mockResolvedValue(makeLoadedMeta('recent-1'));
-      vi.spyOn(storageService, 'saveDeck').mockImplementation(() => saveDeckDeferred.promise);
+      vi.spyOn(storageService, 'updateDeckState').mockImplementation(
+        () => updateDeckStateDeferred.promise,
+      );
 
       const { result } = renderHook(() => {
         const ref = useRef<DeckLoaderBridge | null>(bridge);
@@ -550,17 +552,17 @@ describe('PR-2 Sync & Deck Lifecycle (Worker A)', () => {
       });
 
       await waitFor(() => {
-        expect(storageService.saveDeck).toHaveBeenCalledTimes(1);
+        expect(storageService.updateDeckState).toHaveBeenCalledTimes(1);
       });
 
-      // Close deck before saveDeck resolves
+      // Close deck before updateDeckState resolves
       await act(async () => {
         await result.current.handleCloseDeck();
       });
 
-      // Resolve saveDeck late -> must bail out before postSync(DECK_READY)
+      // Resolve updateDeckState late -> must bail out before postSync(DECK_READY)
       await act(async () => {
-        saveDeckDeferred.resolve();
+        updateDeckStateDeferred.resolve();
         await openPromise;
       });
 

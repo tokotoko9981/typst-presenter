@@ -95,7 +95,7 @@ export function splitMarkdownBySlideMarkersOutsideCodeFences(
 ): SlideMarkerBlock[] | null {
   const lines = body.split('\n');
   let activeFence: { char: '`' | '~'; length: number } | null = null;
-  const markers: Array<{ lineIdx: number; pageNum: number }> = [];
+  const markers: Array<{ lineIdx: number; pageNum: number | null }> = [];
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
@@ -112,10 +112,7 @@ export function splitMarkdownBySlideMarkersOutsideCodeFences(
       }
       const slideMatch = line.match(/^[ \t]*<!--\s*slide:\s*(\d+)\s*-->[ \t]*$/i);
       if (slideMatch) {
-        const pageNum = parsePositivePageNumber(slideMatch[1]!);
-        if (pageNum !== null) {
-          markers.push({ lineIdx: i, pageNum });
-        }
+        markers.push({ lineIdx: i, pageNum: parsePositivePageNumber(slideMatch[1]!) });
       }
     } else {
       const fenceClose = line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
@@ -135,6 +132,9 @@ export function splitMarkdownBySlideMarkersOutsideCodeFences(
   const blocks: SlideMarkerBlock[] = [];
   for (let i = 0; i < markers.length; i += 1) {
     const current = markers[i]!;
+    if (current.pageNum === null) {
+      continue;
+    }
     const nextLineIdx = i + 1 < markers.length ? markers[i + 1]!.lineIdx : lines.length;
     let rawBlock = lines.slice(current.lineIdx + 1, nextLineIdx).join('\n').trim();
     rawBlock = rawBlock.replace(/(?:^|\n)[ \t]*---[ \t]*$/, '').trim();
@@ -406,6 +406,15 @@ export function parseJsonOrPdfpcCore(
   }
 
   if (Array.isArray(parsed)) {
+    if (mode === 'lenient' && presioMatch) {
+      const pageNum = parsePositivePageNumber(presioMatch[1]!);
+      const md = extractNoteTextFromUnknown(parsed);
+      const slides: Record<number, ParsedJsonSlideEntry> = {};
+      if (pageNum !== null && md.length > 0) {
+        slides[pageNum] = { markdown: md };
+      }
+      return { slides, config: {} };
+    }
     if (mode === 'strict') {
       throw new Error(`Invalid notes file structure in "${fileName}": expected JSON object.`);
     }

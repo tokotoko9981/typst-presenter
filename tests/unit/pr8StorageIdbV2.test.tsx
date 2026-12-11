@@ -229,6 +229,8 @@ function createInMemoryIndexedDb(options: MockIdbOptions = {}) {
     return tx;
   }
 
+  let activeUpgradeTx: ReturnType<typeof createTransaction> | null = null;
+
   const db = {
     get objectStoreNames() {
       const names = Array.from(stores.keys());
@@ -240,7 +242,7 @@ function createInMemoryIndexedDb(options: MockIdbOptions = {}) {
     },
     createObjectStore(name: string, opts: { keyPath: string }) {
       stores.set(name, { keyPath: opts.keyPath, records: new Map() });
-      return {};
+      return activeUpgradeTx ? activeUpgradeTx.objectStore(name) : {};
     },
     deleteObjectStore(name: string) {
       stores.delete(name);
@@ -286,9 +288,11 @@ function createInMemoryIndexedDb(options: MockIdbOptions = {}) {
             ]),
           );
           const upgradeTx = createTransaction(allNames, 'versionchange', () => {
+            activeUpgradeTx = null;
             currentVersion = version;
             req.onsuccess?.({ target: req } as unknown as Event);
           });
+          activeUpgradeTx = upgradeTx;
           req.transaction = upgradeTx;
           try {
             req.onupgradeneeded?.({ target: req } as unknown as Event);

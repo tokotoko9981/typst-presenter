@@ -344,7 +344,7 @@ describe('PR-8 Pillar 2: Slide Grid virtualization, ThumbnailRenderQueue, PdfEng
       </StrictMode>,
     );
 
-    const detailCanvas = screen.getByTestId('stage-pdf-canvas-detail') as HTMLCanvasElement;
+    const detailCanvas = screen.getByTestId('slide-zoom-detail-canvas') as HTMLCanvasElement;
     // Simulate populated 4K detail buffer
     detailCanvas.width = 3840;
     detailCanvas.height = 2160;

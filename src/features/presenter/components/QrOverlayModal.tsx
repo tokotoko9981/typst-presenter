@@ -90,7 +90,7 @@ export function QrOverlayModal({
               maxLength={MAX_QR_URL_LENGTH}
               value={url}
               onChange={(e) => onChangeUrl(e.target.value)}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
             />
           </label>
 
@@ -105,7 +105,7 @@ export function QrOverlayModal({
               placeholder={t.qrCaptionPlaceholder}
               value={label}
               onChange={(e) => onChangeLabel(e.target.value)}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none"
+              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
             />
           </label>
 
@@ -130,7 +130,7 @@ export function QrOverlayModal({
               data-testid="qr-toggle-audience-button"
               disabled={!hasValidUrl && !visibleOnAudience}
               onClick={onToggleAudience}
-              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                 visibleOnAudience
                   ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
                   : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'

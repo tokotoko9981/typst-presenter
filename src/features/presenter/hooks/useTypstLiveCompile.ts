@@ -27,7 +27,6 @@ import {
 import {
   formatDisplayPath,
   getParentDirectory,
-  isAncestorOrSameDirectory,
   normalizePathForStorageKey,
 } from '../../../core/typst/typstPathUtils.ts';
 import {
@@ -477,6 +476,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
     ) => {
       flushPendingPersist();
       const session = ++watchSessionRef.current;
+      const prevWatchStopped = watchStoppedRef.current;
       watchStoppedRef.current = true;
       const displayFilePath = formatDisplayPath(filePath);
       const activeKey = watchedPathRef.current
@@ -497,11 +497,29 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         }
       }
 
-      const status = await refreshCliStatus(overrideTypstPath);
+      let status: TypstCliStatus | null;
+      try {
+        status = await refreshCliStatus(overrideTypstPath);
+      } catch (err) {
+        if (mountedRef.current && watchSessionRef.current === session) {
+          if (watchedPathRef.current && !prevWatchStopped) {
+            watchStoppedRef.current = false;
+          }
+          const msg = err instanceof Error ? err.message : String(err);
+          setBuildStatus('error');
+          setRawStderr(msg);
+          setDiagnostics([{ severity: 'error', message: msg, raw: msg }]);
+          setDrawerOpen(true);
+        }
+        return false;
+      }
       if (!mountedRef.current || watchSessionRef.current !== session) {
         return false;
       }
       if (status && !status.available) {
+        if (watchedPathRef.current && !prevWatchStopped) {
+          watchStoppedRef.current = false;
+        }
         setBuildStatus('idle');
         setDrawerOpen(true);
         return false;
@@ -529,6 +547,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
           };
         } else if (
           activeKey.length > 0 ||
+          !optionsTouchedRef.current ||
           (prevKey.length > 0 && prevKey !== nextKey && !optionsTouchedRef.current)
         ) {
           optionsTouchedRef.current = false;
@@ -547,28 +566,10 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
           const currentRoot = formatDisplayPath(rootDirRef.current).trim();
           const currentInputs = inputsTextRef.current.trim();
           const currentFontPaths = fontPathsTextRef.current.trim();
-          const parentDir = getParentDirectory(displayFilePath);
-          const effectiveRoot =
-            !optionsTouchedRef.current &&
-            currentRoot &&
-            (!parentDir || !isAncestorOrSameDirectory(currentRoot, parentDir))
-              ? ''
-              : currentRoot;
-
-          if (effectiveRoot !== currentRoot) {
-            rootDirRef.current = '';
-            setRootDirState('');
-            effectiveOverride = {
-              rootDir: '',
-              inputsText: currentInputs,
-              fontPathsText: currentFontPaths,
-            };
-          }
-
-          if (optionsTouchedRef.current || effectiveRoot || currentInputs || currentFontPaths) {
+          if (currentRoot || currentInputs || currentFontPaths) {
             persistCompileOptions(
               {
-                rootDir: effectiveRoot,
+                rootDir: currentRoot,
                 inputsText: currentInputs,
                 fontPathsText: currentFontPaths,
               },

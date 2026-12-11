@@ -1,5 +1,8 @@
 use crate::commands::{ensure_main_window, format_display_path, strip_windows_verbatim_prefix};
-use crate::commands::files::AllowedPathsState;
+use crate::commands::files::{
+    is_windows_unc_path, is_windows_unc_path_str, reject_windows_unc_path,
+    validate_non_symlink_regular_file, AllowedPathsState,
+};
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -276,19 +279,48 @@ pub fn validate_windows_exe_extension(path: &Path) -> Result<(), String> {
 }
 
 pub fn validate_custom_typst_path(raw_path: &str) -> Result<PathBuf, String> {
-    let path = PathBuf::from(raw_path);
+    if is_windows_unc_path_str(raw_path) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            raw_path.trim()
+        ));
+    }
+    let normalized = strip_windows_verbatim_prefix(raw_path);
+    let trimmed = normalized.trim();
+    if is_windows_unc_path_str(trimmed) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            trimmed
+        ));
+    }
+    let path = PathBuf::from(trimmed);
     if !path.is_absolute() {
         return Err(format!(
             "Custom Typst path must be an absolute path: {}",
             path.display()
         ));
     }
-    if !path.exists() {
-        return Err(format!("Custom Typst binary not found: {}", path.display()));
+    let metadata = match std::fs::symlink_metadata(&path) {
+        Ok(meta) => meta,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(format!("Custom Typst binary not found: {}", path.display()));
+        }
+        Err(err) => {
+            return Err(format!("Failed to inspect custom Typst binary: {err}"));
+        }
+    };
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "Symbolic links are not allowed for custom Typst binary: {}",
+            path.display()
+        ));
     }
-    if path.is_dir() {
+    if metadata.is_dir() {
         let child_candidate = path.join(TYPST_EXE_NAME);
-        if child_candidate.is_file() {
+        let child_is_regular_file = std::fs::symlink_metadata(&child_candidate)
+            .map(|m| !m.file_type().is_symlink() && m.is_file())
+            .unwrap_or(false);
+        if child_is_regular_file {
             return Err(format!(
                 "Path is a directory, not an executable: {} (try {})",
                 path.display(),
@@ -300,8 +332,6 @@ pub fn validate_custom_typst_path(raw_path: &str) -> Result<PathBuf, String> {
             path.display()
         ));
     }
-    let metadata = std::fs::metadata(&path)
-        .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?;
     if !metadata.is_file() {
         return Err(format!(
             "Custom Typst path is not a regular file: {}",
@@ -329,8 +359,15 @@ pub fn is_valid_typst_version_output(stdout: &str) -> bool {
 }
 
 fn verify_custom_typst_binary(path: &Path) -> Result<(), String> {
-    let metadata = std::fs::metadata(path)
+    reject_windows_unc_path(path)?;
+    let metadata = std::fs::symlink_metadata(path)
         .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?;
+    if metadata.file_type().is_symlink() {
+        return Err(format!(
+            "Symbolic links are not allowed for custom Typst binary: {}",
+            path.display()
+        ));
+    }
     let cache_path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let cache_fingerprint = metadata.modified().ok().map(|mtime| (mtime, metadata.len()));
 
@@ -654,15 +691,55 @@ pub fn is_relevant_watch_path_in_roots(path: &Path, watch_roots: &[PathBuf]) -> 
     }
 }
 
-fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
-    if let Some(root) = options
-        .root
-        .as_deref()
-        .map(strip_windows_verbatim_prefix)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-    {
-        cmd.arg("--root").arg(root);
+pub fn resolve_typst_option_path(
+    raw: &str,
+    typ_file_parent: Option<&Path>,
+) -> Result<Option<PathBuf>, String> {
+    if is_windows_unc_path_str(raw) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            raw.trim()
+        ));
+    }
+    let cleaned = strip_windows_verbatim_prefix(raw);
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if is_windows_unc_path_str(trimmed) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            trimmed
+        ));
+    }
+    let path = PathBuf::from(trimmed);
+    let resolved = if path.is_relative() {
+        match typ_file_parent.filter(|p| !p.as_os_str().is_empty()) {
+            Some(parent) => parent.join(&path),
+            None => path,
+        }
+    } else {
+        path
+    };
+    if is_windows_unc_path(&resolved) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            resolved.display()
+        ));
+    }
+    let final_path = std::fs::canonicalize(&resolved).unwrap_or(resolved);
+    Ok(Some(final_path))
+}
+
+fn append_common_typst_args(
+    cmd: &mut Command,
+    options: &TypstCompileOptions,
+    typ_file_parent: Option<&Path>,
+) -> Result<(), String> {
+    if let Some(raw_root) = options.root.as_deref() {
+        if let Some(resolved_root) = resolve_typst_option_path(raw_root, typ_file_parent)? {
+            cmd.arg("--root").arg(format_display_path(&resolved_root));
+        }
     }
     if let Some(inputs) = &options.inputs {
         for kv in inputs {
@@ -674,13 +751,13 @@ fn append_common_typst_args(cmd: &mut Command, options: &TypstCompileOptions) {
     }
     if let Some(font_paths) = &options.font_paths {
         for dir in font_paths {
-            let cleaned = strip_windows_verbatim_prefix(dir);
-            let trimmed = cleaned.trim();
-            if !trimmed.is_empty() {
-                cmd.arg("--font-path").arg(trimmed);
+            if let Some(resolved_dir) = resolve_typst_option_path(dir, typ_file_parent)? {
+                cmd.arg("--font-path")
+                    .arg(format_display_path(&resolved_dir));
             }
         }
     }
+    Ok(())
 }
 
 pub fn compile_typst_blocking(
@@ -745,7 +822,21 @@ pub fn compile_typst_blocking(
         .arg("compile")
         .arg("--diagnostic-format")
         .arg("short");
-    append_common_typst_args(&mut compile_cmd, options);
+    if let Err(err_msg) = append_common_typst_args(&mut compile_cmd, options, file_path.parent()) {
+        let evt = TypstCompileResultEvent {
+            build_id,
+            file_path: file_path_str,
+            file_name,
+            ok: false,
+            duration_ms: started.elapsed().as_millis() as u64,
+            byte_length: None,
+            stderr: err_msg,
+            exit_code: None,
+            pdfpc_query_json: None,
+        };
+        emit_compile_result(app, &evt, cancel_token);
+        return evt;
+    }
     compile_cmd.arg(file_path).arg(&tmp_pdf);
 
     let output = match run_command_with_timeout(&mut compile_cmd, COMPILE_CMD_TIMEOUT, stop_flag) {
@@ -854,10 +945,8 @@ pub fn compile_typst_blocking(
         .arg("json")
         .arg("--field")
         .arg("value");
-    append_common_typst_args(&mut query_cmd, options);
-    query_cmd.arg(file_path).arg("<pdfpc>");
-
-    let pdfpc_query_json =
+    let pdfpc_query_json = if append_common_typst_args(&mut query_cmd, options, file_path.parent()).is_ok() {
+        query_cmd.arg(file_path).arg("<pdfpc>");
         run_command_with_timeout(&mut query_cmd, COMPILE_CMD_TIMEOUT, stop_flag)
             .ok()
             .and_then(|q_out| {
@@ -868,7 +957,10 @@ pub fn compile_typst_blocking(
                     }
                 }
                 None
-            });
+            })
+    } else {
+        None
+    };
 
     let evt = TypstCompileResultEvent {
         build_id,
@@ -1018,10 +1110,9 @@ pub async fn list_typst_fonts(
         cmd.arg("fonts");
         if let Some(paths) = font_paths {
             for dir in paths {
-                let cleaned = strip_windows_verbatim_prefix(&dir);
-                let trimmed = cleaned.trim();
-                if !trimmed.is_empty() {
-                    cmd.arg("--font-path").arg(trimmed);
+                if let Some(resolved_dir) = resolve_typst_option_path(&dir, None)? {
+                    cmd.arg("--font-path")
+                        .arg(format_display_path(&resolved_dir));
                 }
             }
         }
@@ -1099,21 +1190,28 @@ pub async fn pick_typst_binary(
 
 pub fn resolve_dialog_default_directory(default_path: Option<&str>) -> Option<PathBuf> {
     let trimmed = default_path?.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || is_windows_unc_path_str(trimmed) {
         return None;
     }
     let normalized = strip_windows_verbatim_prefix(trimmed);
-    if normalized.is_empty() {
+    let normalized_trimmed = normalized.trim();
+    if normalized_trimmed.is_empty() || is_windows_unc_path_str(normalized_trimmed) {
         return None;
     }
-    let candidate = PathBuf::from(normalized);
-    if candidate.is_dir() {
+    let candidate = PathBuf::from(normalized_trimmed);
+    let meta = std::fs::symlink_metadata(&candidate).ok()?;
+    if meta.file_type().is_symlink() {
+        return None;
+    }
+    if meta.is_dir() {
         return Some(candidate);
     }
-    if candidate.is_file() {
+    if meta.is_file() {
         if let Some(parent) = candidate.parent() {
-            if parent.is_dir() {
-                return Some(parent.to_path_buf());
+            if let Ok(parent_meta) = std::fs::symlink_metadata(parent) {
+                if !parent_meta.file_type().is_symlink() && parent_meta.is_dir() {
+                    return Some(parent.to_path_buf());
+                }
             }
         }
     }
@@ -1143,24 +1241,75 @@ pub async fn pick_directory(
     .map_err(|e| e.to_string())?
 }
 
+pub fn validate_allowed_typst_file(
+    allowed: &AllowedPathsState,
+    raw_file_path: &str,
+) -> Result<PathBuf, String> {
+    if is_windows_unc_path_str(raw_file_path) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            raw_file_path.trim()
+        ));
+    }
+    let normalized_file_path = strip_windows_verbatim_prefix(raw_file_path);
+    let trimmed = normalized_file_path.trim();
+    if trimmed.is_empty() {
+        return Err("Typst file path is empty.".to_string());
+    }
+    let target = PathBuf::from(trimmed);
+    let canonical = validate_non_symlink_regular_file(&target)?;
+    if !allowed.is_allowed_canonical(&canonical)? {
+        return Err(format!(
+            "Access denied: Typst file path is not authorized ({})",
+            raw_file_path
+        ));
+    }
+    Ok(canonical)
+}
+
 #[tauri::command]
 pub async fn start_typst_watch(
     window: WebviewWindow,
     app: AppHandle,
     state: State<'_, TypstWatchState>,
+    allowed_paths: State<'_, AllowedPathsState>,
     file_path: String,
     options: Option<TypstCompileOptions>,
 ) -> Result<(), String> {
     ensure_main_window(&window)?;
 
-    let normalized_file_path = strip_windows_verbatim_prefix(&file_path);
-    let target = PathBuf::from(normalized_file_path.trim());
-    if !target.is_file() {
-        stop_existing_watch(&state);
-        return Err(format!("Typst file not found: {file_path}"));
-    }
-    let canonical = std::fs::canonicalize(&target).unwrap_or(target);
+    let canonical = match validate_allowed_typst_file(&allowed_paths, &file_path) {
+        Ok(path) => path,
+        Err(err) => {
+            stop_existing_watch(&state);
+            return Err(err);
+        }
+    };
     let compile_opts = options.unwrap_or_default();
+
+    let parent_dir = canonical
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+
+    let resolved_root_opt = match compile_opts.root.as_deref() {
+        Some(raw_root) => match resolve_typst_option_path(raw_root, Some(&parent_dir)) {
+            Ok(resolved) => resolved,
+            Err(err) => {
+                stop_existing_watch(&state);
+                return Err(err);
+            }
+        },
+        None => None,
+    };
+    if let Some(font_paths) = &compile_opts.font_paths {
+        for dir in font_paths {
+            if let Err(err) = resolve_typst_option_path(dir, Some(&parent_dir)) {
+                stop_existing_watch(&state);
+                return Err(err);
+            }
+        }
+    }
 
     let cancel_token = begin_watch_session(&state)?;
 
@@ -1190,19 +1339,12 @@ pub async fn start_typst_watch(
         return Ok(());
     }
 
-    let parent_dir = canonical
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-
-    let valid_root_dir = compile_opts
-        .root
-        .as_deref()
-        .map(strip_windows_verbatim_prefix)
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir())
+    let valid_root_dir = resolved_root_opt
+        .filter(|p| {
+            std::fs::symlink_metadata(p)
+                .map(|m| !m.file_type().is_symlink() && m.is_dir())
+                .unwrap_or(false)
+        })
         .map(|p| std::fs::canonicalize(&p).unwrap_or(p));
 
     let watch_dirs = resolve_watch_directories(&parent_dir, valid_root_dir.as_deref());
@@ -1769,5 +1911,148 @@ mod tests {
             Path::new(r"C:\.hidden\Proj\.git\HEAD.typ"),
             &win_roots,
         ));
+    }
+
+    #[test]
+    fn validates_allowed_typst_file_against_allowlist() {
+        let root = unique_temp_dir("tp-typst-allowlist");
+        let sub = root.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        let allowed_typ = root.join("slides.typ");
+        let unauth_typ = root.join("secret.typ");
+        std::fs::write(&allowed_typ, "= Allowed").unwrap();
+        std::fs::write(&unauth_typ, "= Secret").unwrap();
+
+        let allowed = AllowedPathsState::default();
+
+        let err_unregistered =
+            validate_allowed_typst_file(&allowed, &allowed_typ.to_string_lossy()).unwrap_err();
+        assert!(err_unregistered.contains("not authorized"));
+
+        let canonical_allowed = allowed.allow_path(&allowed_typ).unwrap();
+        let validated =
+            validate_allowed_typst_file(&allowed, &allowed_typ.to_string_lossy()).unwrap();
+        assert_eq!(validated, canonical_allowed);
+
+        // Normalized dot segments resolve to the registered canonical path
+        let dot_path = sub.join("..").join("slides.typ");
+        let validated_dot =
+            validate_allowed_typst_file(&allowed, &dot_path.to_string_lossy()).unwrap();
+        assert_eq!(validated_dot, canonical_allowed);
+
+        // Unregistered sibling remains rejected
+        let err_other =
+            validate_allowed_typst_file(&allowed, &unauth_typ.to_string_lossy()).unwrap_err();
+        assert!(err_other.contains("not authorized"));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolves_relative_root_and_font_path_against_typst_file_parent() {
+        let workspace = unique_temp_dir("tp-typst-rel-opts");
+        let decks_dir = workspace.join("decks");
+        let fonts_dir = workspace.join("shared").join("fonts");
+        std::fs::create_dir_all(&decks_dir).unwrap();
+        std::fs::create_dir_all(&fonts_dir).unwrap();
+
+        let expected_workspace = std::fs::canonicalize(&workspace).unwrap();
+        let expected_fonts = std::fs::canonicalize(&fonts_dir).unwrap();
+
+        // Relative --root ".." resolves against decks_dir (the .typ parent), not process CWD
+        let resolved_root = resolve_typst_option_path("..", Some(&decks_dir))
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved_root, expected_workspace);
+
+        // Relative --font-path "../shared/fonts" resolves against decks_dir
+        let resolved_font = resolve_typst_option_path("../shared/fonts", Some(&decks_dir))
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved_font, expected_fonts);
+
+        // Absolute path is preserved without joining typ_file_parent
+        let resolved_abs = resolve_typst_option_path(&fonts_dir.to_string_lossy(), Some(&decks_dir))
+            .unwrap()
+            .unwrap();
+        assert_eq!(resolved_abs, expected_fonts);
+
+        // Empty / whitespace returns None
+        assert_eq!(resolve_typst_option_path("   ", Some(&decks_dir)).unwrap(), None);
+
+        let _ = std::fs::remove_dir_all(&workspace);
+    }
+
+    #[test]
+    fn rejects_windows_unc_paths_before_fs_access_in_typst_helpers() {
+        let allowed = AllowedPathsState::default();
+        for unc in [
+            r"\\server\share\a.typ",
+            r"\\?\UNC\server\share\a.typ",
+            "//server/share/a.typ",
+        ] {
+            let err_custom = validate_custom_typst_path(unc).unwrap_err();
+            assert!(
+                err_custom.contains("UNC"),
+                "validate_custom_typst_path failed for {unc}: {err_custom}"
+            );
+
+            let err_watch = validate_allowed_typst_file(&allowed, unc).unwrap_err();
+            assert!(
+                err_watch.contains("UNC"),
+                "validate_allowed_typst_file failed for {unc}: {err_watch}"
+            );
+
+            let err_opt = resolve_typst_option_path(unc, Some(Path::new("/tmp"))).unwrap_err();
+            assert!(
+                err_opt.contains("UNC"),
+                "resolve_typst_option_path failed for {unc}: {err_opt}"
+            );
+
+            assert_eq!(resolve_dialog_default_directory(Some(unc)), None);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlinks_in_custom_typst_path_watch_target_and_dialog_dir() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+
+        let root = unique_temp_dir("tp-typst-symlink");
+        let real_dir = root.join("real-dir");
+        std::fs::create_dir_all(&real_dir).unwrap();
+
+        let real_bin = real_dir.join(TYPST_EXE_NAME);
+        std::fs::write(&real_bin, b"#!/bin/sh\necho 'typst 0.14.2'\n").unwrap();
+        std::fs::set_permissions(&real_bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let link_bin = root.join("link-typst");
+        symlink(&real_bin, &link_bin).unwrap();
+        let err_bin = validate_custom_typst_path(&link_bin.to_string_lossy()).unwrap_err();
+        assert!(err_bin.contains("Symbolic links are not allowed"));
+
+        let real_typ = real_dir.join("slides.typ");
+        std::fs::write(&real_typ, "= Hello").unwrap();
+        let link_typ = root.join("link.typ");
+        symlink(&real_typ, &link_typ).unwrap();
+
+        let allowed = AllowedPathsState::default();
+        allowed.allow_path(&real_typ).unwrap();
+        let err_watch =
+            validate_allowed_typst_file(&allowed, &link_typ.to_string_lossy()).unwrap_err();
+        assert!(err_watch.contains("Symbolic links are not allowed"));
+
+        let link_dir = root.join("link-dir");
+        symlink(&real_dir, &link_dir).unwrap();
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&link_dir.to_string_lossy())),
+            None
+        );
+        assert_eq!(
+            resolve_dialog_default_directory(Some(&link_typ.to_string_lossy())),
+            None
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

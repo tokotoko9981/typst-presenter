@@ -59,6 +59,7 @@ export function AudienceView() {
   isFullscreenRef.current = isFullscreen;
   const [cursorHidden, setCursorHidden] = useState<boolean>(false);
   const engineRef = useRef<PdfEngine | null>(null);
+  const activeDeckIdRef = useRef<string | null>(null);
   const loadedDeckIdRef = useRef<string | null>(null);
   const inFlightDeckIdRef = useRef<string | null>(null);
   const inFlightLoadPromiseRef = useRef<Promise<void> | null>(null);
@@ -103,9 +104,11 @@ export function AudienceView() {
     return () => {
       mountedRef.current = false;
       loadSeqRef.current += 1;
+      activeDeckIdRef.current = null;
       loadedDeckIdRef.current = null;
       inFlightDeckIdRef.current = null;
       inFlightLoadPromiseRef.current = null;
+      strokesByPageRef.current = {};
       void engineRef.current?.destroy();
     };
   }, []);
@@ -287,29 +290,49 @@ export function AudienceView() {
 
   useEffect(() => {
     let active = true;
+    let hasReceivedLiveSync = false;
     const bridge = new SyncBridge(sessionId, 'audience');
 
     // Attempt initial recovery from IndexedDB session snapshot
-    void storageService.getSessionSnapshot(sessionId).then((snap) => {
-      if (!active || !mountedRef.current || !snap || !snap.deckId) return;
-      frozenRef.current = snap.frozen;
-      pendingPageRef.current = snap.currentPage;
-      setTotalPages(snap.totalPages ?? 0);
-      setCropMode(snap.cropMode);
-      setSwapSplitHalves(snap.swapSplitHalves);
-      setCurtainMode(snap.curtainMode);
-      updateDisplayedPage(snap.currentPage);
-      if (snap.audienceProgressBar !== undefined) {
-        setAudienceProgressBar(Boolean(snap.audienceProgressBar));
-      }
-      void loadDeckFromStorage(snap.deckId, snap.currentPage);
-    });
+    void storageService
+      .getSessionSnapshot(sessionId)
+      .then((snap) => {
+        if (!active || !mountedRef.current || hasReceivedLiveSync || !snap || !snap.deckId) return;
+        activeDeckIdRef.current = snap.deckId;
+        frozenRef.current = snap.frozen;
+        pendingPageRef.current = snap.currentPage;
+        setTotalPages(snap.totalPages ?? 0);
+        setCropMode(snap.cropMode);
+        setSwapSplitHalves(snap.swapSplitHalves);
+        setCurtainMode(snap.curtainMode);
+        updateDisplayedPage(snap.currentPage);
+        if (snap.audienceProgressBar !== undefined) {
+          setAudienceProgressBar(Boolean(snap.audienceProgressBar));
+        }
+        void loadDeckFromStorage(snap.deckId, snap.currentPage);
+      })
+      .catch(() => {});
 
     const handleSyncMessage = (msg: SyncMessage) => {
       if (!active) return;
 
+      if (
+        msg.type !== 'HELLO' &&
+        msg.type !== 'BYE' &&
+        msg.type !== 'HEARTBEAT' &&
+        msg.type !== 'REQUEST_NAVIGATE' &&
+        msg.type !== 'REQUEST_ACTION'
+      ) {
+        hasReceivedLiveSync = true;
+      }
+
       switch (msg.type) {
         case 'STATE_SNAPSHOT': {
+          const isDeckChanged = msg.deckId !== activeDeckIdRef.current;
+          if (isDeckChanged) {
+            strokesByPageRef.current = {};
+            activeDeckIdRef.current = msg.deckId;
+          }
           const wasFrozen = frozenRef.current;
           frozenRef.current = msg.frozen;
           pendingPageRef.current = msg.currentPage;
@@ -326,7 +349,10 @@ export function AudienceView() {
           setLaserPoint(msg.laserPoint);
           setSpotlightPoint(msg.spotlightPoint);
           setSpotlightRadius(msg.spotlightRadius);
-          if (msg.zoomState && (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null)) {
+          if (
+            msg.zoomState &&
+            (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null || isDeckChanged)
+          ) {
             setZoomState(msg.zoomState);
           }
           if (msg.qrOverlay) {
@@ -336,22 +362,29 @@ export function AudienceView() {
             setAudienceProgressBar(msg.audienceProgressBar);
           }
 
-          if (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null) {
+          if (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null || isDeckChanged) {
             updateDisplayedPage(msg.currentPage);
             strokesByPageRef.current[msg.currentPage] = msg.strokesForPage;
             setStrokes(msg.strokesForPage);
+          } else {
+            strokesByPageRef.current[msg.currentPage] = msg.strokesForPage;
           }
 
           if (msg.deckId) {
             void loadDeckFromStorage(
               msg.deckId,
-              msg.frozen && loadedDeckIdRef.current !== null ? undefined : msg.currentPage,
+              msg.frozen && loadedDeckIdRef.current !== null && !isDeckChanged
+                ? undefined
+                : msg.currentPage,
             );
           } else {
             loadSeqRef.current += 1;
             inFlightDeckIdRef.current = null;
             inFlightLoadPromiseRef.current = null;
             loadedDeckIdRef.current = null;
+            activeDeckIdRef.current = null;
+            strokesByPageRef.current = {};
+            setStrokes([]);
             setDeckId(null);
             setTotalPages(0);
             setHasLoadError(false);
@@ -360,7 +393,15 @@ export function AudienceView() {
           break;
         }
         case 'DECK_READY': {
-          void loadDeckFromStorage(msg.deckId, 1);
+          const isNewDeck = msg.deckId !== activeDeckIdRef.current;
+          if (isNewDeck) {
+            strokesByPageRef.current = {};
+            setStrokes([]);
+            activeDeckIdRef.current = msg.deckId;
+            void loadDeckFromStorage(msg.deckId, 1);
+          } else {
+            void loadDeckFromStorage(msg.deckId);
+          }
           break;
         }
         case 'NAVIGATE': {

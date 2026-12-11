@@ -173,7 +173,7 @@ export function RehearsalStatsModal({
                 data-testid="rehearsal-logical-toggle"
                 aria-pressed={groupByLogical}
                 onClick={() => setGroupByLogical((prev) => !prev)}
-                className={`shrink-0 rounded-[3px] border px-2.5 py-1 text-[11px] font-medium transition ${
+                className={`shrink-0 rounded-[3px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   groupByLogical
                     ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -271,7 +271,7 @@ export function RehearsalStatsModal({
                   type="button"
                   data-testid={`rehearsal-slide-row-${slide.page}`}
                   onClick={() => onJumpToSlide(slide.page)}
-                  className="flex w-full flex-col gap-1.5 bg-[var(--tp-bg-panel)] px-5 py-2.5 text-left transition hover:bg-[var(--tp-bg-hover)]"
+                  className="flex w-full flex-col gap-1.5 bg-[var(--tp-bg-panel)] px-5 py-2.5 text-left transition-colors hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
                 >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">

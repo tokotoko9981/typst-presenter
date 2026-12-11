@@ -24,7 +24,7 @@ export function LaserColorPopover({
       data-testid="laser-color-popover"
       aria-label={t.laserColorMenuTooltip}
       style={{ top: `${anchor.top}px`, left: `${anchor.left}px` }}
-      className="fixed z-50 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
+      className="fixed z-30 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
     >
       {LASER_COLOR_SWATCHES.map((swatch) => {
         const selected = laserColor.toLowerCase() === swatch.hex.toLowerCase();
@@ -44,7 +44,7 @@ export function LaserColorPopover({
             aria-label={label}
             title={label}
             onClick={() => onSelectColor(swatch.hex)}
-            className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
               selected
                 ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-hover)] text-[var(--tp-text-primary)]'
                 : 'border-transparent text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'

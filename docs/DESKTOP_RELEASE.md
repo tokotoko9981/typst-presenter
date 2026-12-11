@@ -65,8 +65,8 @@ npm run tauri:dev
 npm run tauri:build
 ```
 
-- `npm run tauri:dev` は [`scripts/run-tauri.mjs`](../scripts/run-tauri.mjs) 経由で `npx --yes @tauri-apps/cli@2 dev` を呼び出し、`~/.cargo/bin` へのパスを補完します。実行前に `src-tauri/tauri.conf.json` の開発ポート（`5173`）が空いているかを確認し、`beforeDevCommand`（`npm run dev`, `http://localhost:5173`）と Tauri ウィンドウを起動します。
-- `npm run tauri:build` も [`scripts/run-tauri.mjs`](../scripts/run-tauri.mjs) 経由で `npx --yes @tauri-apps/cli@2 build` を実行します。`beforeBuildCommand`（`npm run build`）で `dist/` を生成したあと、OS ごとのインストーラー・バンドルを `src-tauri/target/release/bundle/` 配下に出力します。
+- `npm run tauri:dev` は [`scripts/run-tauri.mjs`](../scripts/run-tauri.mjs) 経由で `node_modules/@tauri-apps/cli` に固定したローカルの Tauri CLI を `dev` サブコマンドで直接起動し、`~/.cargo/bin` へのパスを補完します。実行前に `src-tauri/tauri.conf.json` の開発ポート（`5173`）が空いているかを確認し、`beforeDevCommand`（`npm run dev`, `http://localhost:5173`）と Tauri ウィンドウを起動します。
+- `npm run tauri:build` も [`scripts/run-tauri.mjs`](../scripts/run-tauri.mjs) 経由でローカル固定版の `@tauri-apps/cli` に `build` を渡して実行します。`beforeBuildCommand`（`npm run build`）で `dist/` を生成したあと、OS ごとのインストーラー・バンドルを `src-tauri/target/release/bundle/` 配下に出力します。
 - フロントエンド（[`src/core/platform/DesktopBridge.ts`](../src/core/platform/DesktopBridge.ts)）は Tauri コマンド呼び出しに `window.__TAURI_INTERNALS__?.invoke`、イベント購読に `@tauri-apps/api/event` を使用します。ブラウザ実行時は Web Window Management API（`getScreenDetails`）および `window.open()` へ自動フォールバックします。
 
 ---
@@ -77,18 +77,19 @@ npm run tauri:build
 | --- | --- |
 | [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.7.1`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`・`tauri-plugin-updater` v2・`tauri-plugin-process` v2（デスクトップ限定）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
 | [`src-tauri/build.rs`](../src-tauri/build.rs) | `tauri_build::build()` によるビルド時スキーマ・リソース生成 |
-| [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1440x900`・最小 `1024x680`）、`frontendDist: "../dist"`、`bundle.createUpdaterArtifacts: true`、`plugins.updater`（GitHub Releases `latest.json` エンドポイント + minisign 公開鍵）、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（`installMode: "currentUser"`, `English` / `Japanese`） |
-| [`src-tauri/capabilities/default.json`](../src-tauri/capabilities/default.json) | `main` および `audience` ウィンドウに対する最小権限セット（`core:default`, `core:window:default`, `allow-set-fullscreen`, `allow-set-position`, `allow-set-size`, `allow-set-focus`, `allow-close`, `core:webview:allow-create-webview-window`, `dialog:default`） |
-| [`src-tauri/capabilities/updater.json`](../src-tauri/capabilities/updater.json) | `main` ウィンドウのみに限定した Updater / 再起動権限（`updater:default`, `process:allow-restart`）。聴衆ウィンドウ（`audience`）へは付与しない |
+| [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1440x900`・最小 `1024x680`）、`app.security.csp`（`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`, `connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost blob: data:`, `object-src 'none'`, `frame-ancestors 'none'` 等）、`frontendDist: "../dist"`、`bundle.createUpdaterArtifacts: true`、`plugins.updater`（GitHub Releases `latest.json` エンドポイント + minisign 公開鍵）、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（`installMode: "currentUser"`, `English` / `Japanese`） |
+| [`src-tauri/capabilities/default.json`](../src-tauri/capabilities/default.json) | `main` ウィンドウのみに限定した最小権限セット（`core:event:allow-listen`, `core:event:allow-unlisten`）。ウィンドウ操作・ダイアログは Rust 側コマンド経由で実行 |
+| [`src-tauri/capabilities/audience.json`](../src-tauri/capabilities/audience.json) | `audience` ウィンドウ向けの最小権限セット（`permissions: []`） |
+| [`src-tauri/capabilities/updater.json`](../src-tauri/capabilities/updater.json) | `main` ウィンドウのみに限定した Updater / 再起動権限（`updater:default`, `process:allow-restart`, `core:resources:allow-close`）。聴衆ウィンドウ（`audience`）へは付与しない |
 | [`src-tauri/src/main.rs`](../src-tauri/src/main.rs) | エントリーポイント。Release ビルド時の Windows コンソール非表示設定と `typst_presenter_lib::run()` 呼び出し |
-| [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) | 単一インスタンス制御（`tauri-plugin-single-instance`）・`tauri-plugin-updater`・`tauri-plugin-process`・`CloseGuardState`・`TypstWatchState`・`LaunchFileState` 初期化とコマンド登録 |
-| `src-tauri/src/commands/*` | `window.rs`（マルチディスプレイ・聴衆ウィンドウ制御・OS ネイティブフルスクリーン検知・終了ガード）、`typst.rs`（OS 標準パス補完付き `typst` CLI 検出・監視・ライブコンパイル）、`files.rs`（起動引数・ローカル `.md`/バイナリ読み書き） |
+| [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) | 単一インスタンス制御（`tauri-plugin-single-instance`）・`tauri-plugin-updater`・`tauri-plugin-process`・`CloseGuardState`・`TypstWatchState`・`AllowedPathsState`・`LaunchFileState` 初期化とコマンド登録 |
+| `src-tauri/src/commands/*` | `window.rs`（マルチディスプレイ・聴衆ウィンドウ制御・OS ネイティブフルスクリーン検知・終了ガード）、`typst.rs`（OS 標準パス補完付き `typst` CLI 検出・フォルダ選択・許可パス検証付き監視・ライブコンパイル）、`files.rs`（起動引数・`AllowedPathsState` による許可パス検証付きローカル `.md`/バイナリ読み書き） |
 | `src-tauri/icons/*` | `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.icns`, `icon.png`, `icon.ico` |
 
 ### `src-tauri/src/commands/` の主な登録コマンド
 
 - `window.rs`: `list_monitors`, `open_audience_window`, `close_audience_window`, `set_audience_fullscreen`, `is_audience_fullscreen`, `is_any_window_fullscreen`（全ウィンドウの OS ネイティブフルスクリーン検知・発表中アップデート保護に使用）, `get_platform_info`, `set_close_guard`, `force_close_app`
-- `typst.rs`: `check_typst_cli`, `list_typst_fonts`, `pick_typst_file`, `pick_typst_binary`, `start_typst_watch`, `stop_typst_watch`, `read_compiled_pdf`
+- `typst.rs`: `check_typst_cli`, `list_typst_fonts`, `pick_typst_file`, `pick_typst_binary`, `pick_directory`, `start_typst_watch`, `stop_typst_watch`, `read_compiled_pdf`
 - `files.rs`: `get_launch_file`, `pick_notes_file`, `read_local_text_file`, `write_local_text_file`, `read_local_binary_file`
 
 ---
@@ -97,14 +98,14 @@ npm run tauri:build
 
 ### デスクトップ版クロスプラットフォームリリース（`.github/workflows/release-desktop.yml`）
 
-[`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) は `v*` タグの push（または Actions タブからの `workflow_dispatch`）で起動し、以下の 4 ターゲットを並列ビルドして GitHub Release にアップロードします。
+[`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) は `v*` タグの push（または Actions タブからの `workflow_dispatch`）で起動し、まず `verify` ジョブでマニフェスト・タグのバージョン一致、署名シークレット設定、Frontend 型チェック・ユニットテスト、Rust テストを検証します。通過後、`publish-tauri` ジョブで以下の 4 ターゲットを並列ビルドして GitHub Release にアップロードします。
 
 - Windows: `windows-latest`
 - Linux: `ubuntu-22.04`（`libwebkit2gtk-4.1-dev` 等を自動インストール）
 - macOS (Apple Silicon): `macos-latest` (`--target aarch64-apple-darwin`)
 - macOS (Intel): `macos-latest` (`--target x86_64-apple-darwin`)
 
-ワークフロー内では `npx --yes @tauri-apps/cli@2 icon public/icon-512.png` を実行して各 OS 向けアイコン（macOS `.icns` 等を含む）を生成し、`tauri-apps/tauri-action@v0`（`projectPath: '.'`）で `Typst Presenter v__VERSION__` のリリースを作成・添付します。
+ワークフロー内では `npm ci` で導入したローカル固定版の `@tauri-apps/cli` を使用し、`npx --no-install tauri icon public/icon-512.png` で各 OS 向けアイコン（macOS `.icns` 等を含む）を生成したうえで、コミット SHA 固定の `tauri-apps/tauri-action`（`projectPath: '.'`, `tauriScript: npx --no-install tauri`）により `Typst Presenter v__VERSION__` のリリースを作成・添付します。
 
 #### 自動更新（`tauri-plugin-updater`）の署名・`latest.json` 生成
 

@@ -28,10 +28,10 @@ import type { AppUpdaterStatus } from '../hooks/useAppUpdater.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 
 const ICON_BTN_CLASS =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
 const NEUTRAL_BTN_CLASS =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
 
 export interface MasterBarProps {
   t: TranslationDict;
@@ -146,9 +146,10 @@ export function MasterBar({
 
   return (
     <header
+      data-testid="master-bar"
       role="toolbar"
       aria-label="Presenter controls"
-      className="relative z-20 flex h-10 shrink-0 items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)] select-none min-[860px]:gap-2 min-[860px]:px-2"
+      className="relative z-30 flex h-10 shrink-0 items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)] select-none min-[860px]:gap-2 min-[860px]:px-2"
     >
       {/* Left: Input Menu, File Open & Live Watch Status */}
       <div className="flex min-w-0 shrink items-center gap-1 whitespace-nowrap min-[860px]:shrink-0 min-[860px]:gap-1.5">
@@ -174,7 +175,7 @@ export function MasterBar({
             <div
               role="menu"
               aria-label={t.masterMenuAria}
-              className="absolute top-full left-0 z-50 mt-px w-64 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+              className="absolute top-full left-0 z-30 mt-px w-64 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
             >
               {meta && (
                 <button
@@ -378,7 +379,7 @@ export function MasterBar({
                 <div
                   role="menu"
                   aria-label={t.openFileTooltip}
-                  className="absolute top-full left-0 z-50 mt-px w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+                  className="absolute top-full left-0 z-30 mt-px w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
                 >
                   <button
                     type="button"
@@ -431,7 +432,7 @@ export function MasterBar({
             type="button"
             data-testid="typst-status-badge"
             onClick={onOpenTypstDrawer}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition ${
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition-colors ${
               typstHasError
                 ? 'border-red-500/70 bg-red-500/15 text-red-700 hover:bg-red-500/20 dark:text-red-400'
                 : typstBuildStatus === 'compiling'
@@ -466,7 +467,7 @@ export function MasterBar({
             title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
             aria-label={t.stopWatch}
             onClick={onToggleWatchPdf}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition hover:bg-emerald-500/20 dark:text-emerald-400"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span>{t.liveBadgeLabel}</span>
@@ -523,7 +524,7 @@ export function MasterBar({
                   }
                 }}
                 onBlur={() => onCommitSlideJump(jumpInputText)}
-                className="w-8 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-border-strong)] focus:outline-none min-[860px]:w-9"
+                className="w-8 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1 py-0.5 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40 min-[860px]:w-9"
               />
               <span className="text-[var(--tp-text-muted)]">/ {meta.numPages}</span>
               <span className="sr-only">
@@ -564,7 +565,7 @@ export function MasterBar({
                 const raw = e.target.value;
                 onSelectMonitorIndex(raw === '' ? undefined : Number.parseInt(raw, 10));
               }}
-              className="h-full max-w-[76px] truncate bg-transparent px-1.5 text-xs text-[var(--tp-text-primary)] focus:outline-none min-[860px]:max-w-[116px] min-[860px]:px-2"
+              className="h-full max-w-[76px] truncate bg-transparent px-1.5 text-xs text-[var(--tp-text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] min-[860px]:max-w-[116px] min-[860px]:px-2"
             >
               {monitors.length === 0 ? (
                 <option value="">{t.defaultDisplay}</option>
@@ -585,7 +586,7 @@ export function MasterBar({
               aria-label={t.refreshDisplaysAria}
               title={t.refreshDisplaysAria}
               onClick={onRefreshMonitors}
-              className="inline-flex h-full w-7 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] transition hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
+              className="inline-flex h-full w-7 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] transition-colors hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
             >
               <RefreshCw className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -596,7 +597,7 @@ export function MasterBar({
             title={`${t.launchAudienceWindow} (${t.audienceStatusTooltip})`}
             aria-label={t.launchAudienceWindow}
             onClick={onLaunchAudienceWindow}
-            className={`inline-flex h-full items-center gap-1.5 px-1.5 text-xs font-medium transition min-[860px]:px-2.5 ${
+            className={`inline-flex h-full items-center gap-1.5 px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] min-[860px]:px-2.5 ${
               tauriMode || monitors.length > 0 || webScreenDetailsSupported
                 ? 'border-l border-[var(--tp-border-hairline)]'
                 : ''
@@ -634,7 +635,7 @@ export function MasterBar({
           title={t.guardBtn}
           aria-pressed={guardEnabled}
           onClick={onToggleGuard}
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-1.5 text-xs font-medium transition min-[860px]:px-2 ${
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-1.5 text-xs font-medium transition-colors min-[860px]:px-2 ${
             guardEnabled
               ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -658,7 +659,7 @@ export function MasterBar({
           title={t.uiGuideBtn}
           aria-pressed={activeModal === 'ui-guide'}
           onClick={onToggleUiGuide}
-          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border font-mono text-xs font-semibold transition ${
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border font-mono text-xs font-semibold transition-colors ${
             activeModal === 'ui-guide'
               ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -707,7 +708,7 @@ export function MasterBar({
           aria-label={t.localeToggleTitle}
           title={t.localeToggleTitle}
           onClick={onToggleLocale}
-          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
         >
           {locale === 'ja' ? 'JP' : 'EN'}
         </button>

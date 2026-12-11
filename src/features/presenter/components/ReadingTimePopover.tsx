@@ -142,7 +142,7 @@ export function ReadingTimePopover({
       aria-label={t.readingTimePopoverAria}
       data-testid="reading-time-popover"
       style={{ top: `${clampedTop}px`, left: `${clampedLeft}px`, width: `${POPOVER_WIDTH_PX}px` }}
-      className="fixed z-50 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
+      className="fixed z-30 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-semibold text-[var(--tp-text-primary)]">{t.readingTimeTitle}</span>
@@ -162,7 +162,7 @@ export function ReadingTimePopover({
               data-testid={`reading-speed-${opt.id}`}
               aria-pressed={active}
               onClick={() => onChangePreset(opt.id)}
-              className={`px-2 py-1 text-[11px] font-medium transition ${
+              className={`px-2 py-1 text-[11px] font-medium transition-colors ${
                 active
                   ? 'bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
                   : 'bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
@@ -210,7 +210,7 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-current"
           disabled={currentEstimate.estimatedSeconds <= 0}
           onClick={onApplyCurrent}
-          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition-colors hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyCurrent}</span>
           {currentEstimate.estimatedSeconds > 0 && (
@@ -223,7 +223,7 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-missing"
           disabled={missingEstimate.updatedCount === 0}
           onClick={onApplyMissing}
-          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyMissing}</span>
           <span className="font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">
@@ -236,7 +236,7 @@ export function ReadingTimePopover({
           data-testid="apply-estimate-all"
           disabled={overwriteEstimate.updatedCount === 0}
           onClick={onApplyAll}
-          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
+          className="flex items-center justify-between rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>{t.readingTimeApplyAll}</span>
           <span className="font-mono text-[10px] tabular-nums text-[var(--tp-text-muted)]">

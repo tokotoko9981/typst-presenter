@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HelpModalTab } from '../HelpModal.tsx';
 import type { PresenterModalKind } from './usePresenterShortcuts.ts';
 
@@ -35,6 +35,21 @@ export function usePresenterUiShell() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [popupBlockedUrl, setPopupBlockedUrl] = useState<string | null>(null);
+
+  const closeAllPopovers = useCallback(() => {
+    setExportMenuOpen(false);
+    setMasterMenuOpen(false);
+    setOpenFileMenuOpen(false);
+    setTimerSettingsOpen(false);
+    setLaserMenuAnchor(null);
+    setReadingTimeAnchor(null);
+  }, []);
+
+  useEffect(() => {
+    if (activeModal !== 'none' || closeGuardModalOpen) {
+      closeAllPopovers();
+    }
+  }, [activeModal, closeGuardModalOpen, closeAllPopovers]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -161,6 +176,7 @@ export function usePresenterUiShell() {
     setReadingTimeAnchor,
     closeGuardModalOpen,
     setCloseGuardModalOpen,
+    closeAllPopovers,
     infoMessage,
     setInfoMessage,
     errorMessage,

@@ -30,7 +30,67 @@ impl AllowedPathsState {
     }
 }
 
+pub fn is_windows_unc_path_str(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let s = if trimmed.len() >= 2
+        && ((trimmed.starts_with('"') && trimmed.ends_with('"'))
+            || (trimmed.starts_with('\'') && trimmed.ends_with('\'')))
+    {
+        trimmed[1..trimmed.len() - 1].trim()
+    } else {
+        trimmed
+    };
+
+    let bytes = s.as_bytes();
+    if bytes.len() < 2 {
+        return false;
+    }
+
+    let is_sep = |b: u8| b == b'\\' || b == b'/';
+    if !is_sep(bytes[0]) || !is_sep(bytes[1]) {
+        return false;
+    }
+
+    // Handle extended-length / device prefixes: \\?\, \\.\, //?/, //./
+    if bytes.len() >= 4 && (bytes[2] == b'?' || bytes[2] == b'.') && is_sep(bytes[3]) {
+        let rest = &s[4..];
+        if rest.len() >= 4
+            && rest.as_bytes()[..3].eq_ignore_ascii_case(b"UNC")
+            && is_sep(rest.as_bytes()[3])
+        {
+            return true;
+        }
+        return is_windows_unc_path_str(rest);
+    }
+
+    // Pure POSIX triple-or-more leading slashes (e.g. "///tmp/foo") are local paths,
+    // whereas "\\server\share", "//server/share", "\/server\share", "/\server/share" are UNC.
+    if bytes[0] == b'/' && bytes[1] == b'/' && bytes.get(2) == Some(&b'/') {
+        return false;
+    }
+
+    true
+}
+
+pub fn is_windows_unc_path(path: &Path) -> bool {
+    is_windows_unc_path_str(&path.to_string_lossy())
+}
+
+pub fn reject_windows_unc_path(path: &Path) -> Result<(), String> {
+    if is_windows_unc_path(path) {
+        return Err(format!(
+            "Windows UNC network paths are not allowed: {}",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
 pub fn validate_non_symlink_regular_file(path: &Path) -> Result<PathBuf, String> {
+    reject_windows_unc_path(path)?;
     let meta = std::fs::symlink_metadata(path)
         .map_err(|e| format!("Failed to inspect {}: {e}", path.display()))?;
     if meta.file_type().is_symlink() {
@@ -44,6 +104,7 @@ pub fn validate_non_symlink_regular_file(path: &Path) -> Result<PathBuf, String>
 }
 
 fn resolve_non_symlink_write_path(path: &Path) -> Result<PathBuf, String> {
+    reject_windows_unc_path(path)?;
     match std::fs::symlink_metadata(path) {
         Ok(meta) => {
             if meta.file_type().is_symlink() {
@@ -202,15 +263,26 @@ pub fn parse_launch_file_from_args_with_cwd<I: IntoIterator<Item = String>>(
         if trimmed.is_empty() || trimmed.starts_with('-') {
             continue;
         }
+        if is_windows_unc_path_str(trimmed) {
+            continue;
+        }
         let raw_path = Path::new(trimmed);
         let candidate = if raw_path.is_relative() {
             match cwd {
-                Some(base) => base.join(raw_path),
+                Some(base) => {
+                    if is_windows_unc_path(base) {
+                        continue;
+                    }
+                    base.join(raw_path)
+                }
                 None => raw_path.to_path_buf(),
             }
         } else {
             raw_path.to_path_buf()
         };
+        if is_windows_unc_path(&candidate) {
+            continue;
+        }
         let ext = candidate
             .extension()
             .and_then(|s| s.to_str())
@@ -220,10 +292,9 @@ pub fn parse_launch_file_from_args_with_cwd<I: IntoIterator<Item = String>>(
             Some("pdf") => "pdf",
             _ => continue,
         };
-        if !candidate.is_file() {
+        let Ok(resolved) = validate_non_symlink_regular_file(&candidate) else {
             continue;
-        }
-        let resolved = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+        };
         return Some(LaunchFileRequest {
             path: format_display_path(&resolved),
             kind: kind.to_string(),
@@ -733,6 +804,71 @@ mod tests {
                 .unwrap_err();
         assert!(err_write.contains("Symbolic links are not allowed"));
         assert_eq!(std::fs::read_to_string(&real_file).unwrap(), "real content");
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn detects_and_rejects_windows_unc_paths_without_false_positives() {
+        assert!(is_windows_unc_path_str(r"\\server\share\a.typ"));
+        assert!(is_windows_unc_path_str(r"\\?\UNC\server\share\a.typ"));
+        assert!(is_windows_unc_path_str(r"\\?\unc\server\share\a.typ"));
+        assert!(is_windows_unc_path_str(r"\\.\UNC\server\share\a.typ"));
+        assert!(is_windows_unc_path_str("//server/share/a.typ"));
+        assert!(is_windows_unc_path_str(r#"  "\\server\share\a.typ"  "#));
+
+        assert!(!is_windows_unc_path_str(r"C:\foo\bar.typ"));
+        assert!(!is_windows_unc_path_str(r"\\?\C:\foo\bar.typ"));
+        assert!(!is_windows_unc_path_str("/tmp/foo.typ"));
+        assert!(!is_windows_unc_path_str("relative/slides.typ"));
+        assert!(!is_windows_unc_path_str(""));
+
+        let allowed = AllowedPathsState::default();
+        for unc in [
+            r"\\server\share\notes.md",
+            r"\\?\UNC\server\share\notes.md",
+            "//server/share/notes.md",
+        ] {
+            let unc_path = Path::new(unc);
+            let err_allow = allowed.allow_path(unc_path).unwrap_err();
+            assert!(err_allow.contains("UNC"), "allow_path failed for {unc}: {err_allow}");
+
+            let err_read =
+                read_allowed_text_file(&allowed, unc_path, MAX_TEXT_FILE_BYTES).unwrap_err();
+            assert!(err_read.contains("UNC"), "read_text failed for {unc}: {err_read}");
+
+            let err_bin =
+                read_allowed_binary_file(&allowed, unc_path, MAX_BINARY_FILE_BYTES).unwrap_err();
+            assert!(err_bin.contains("UNC"), "read_bin failed for {unc}: {err_bin}");
+
+            let err_write =
+                write_allowed_markdown_file(&allowed, unc_path, "body", MAX_TEXT_FILE_BYTES)
+                    .unwrap_err();
+            assert!(err_write.contains("UNC"), "write failed for {unc}: {err_write}");
+
+            assert!(parse_launch_file_from_args(vec![unc.to_string()]).is_none());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_symlink_in_launch_file_args() {
+        use std::os::unix::fs::symlink;
+
+        let tmp_dir = make_unique_test_dir("tp-launch-symlink");
+        let real_typ = tmp_dir.join("real.typ");
+        let link_typ = tmp_dir.join("link.typ");
+        std::fs::write(&real_typ, "= Hello").unwrap();
+        symlink(&real_typ, &link_typ).unwrap();
+
+        let parsed_link =
+            parse_launch_file_from_args(vec![link_typ.to_string_lossy().to_string()]);
+        assert!(parsed_link.is_none());
+
+        let parsed_real =
+            parse_launch_file_from_args(vec![real_typ.to_string_lossy().to_string()]);
+        assert!(parsed_real.is_some());
+        assert_eq!(parsed_real.unwrap().kind, "typ");
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }

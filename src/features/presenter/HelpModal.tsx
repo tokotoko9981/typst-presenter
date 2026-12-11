@@ -396,7 +396,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tabId)}
-                className={`-mb-px border-b-2 py-2.5 font-medium transition ${
+                className={`-mb-px border-b-2 py-2.5 font-medium transition-colors ${
                   active
                     ? 'border-[var(--tp-text-primary)] text-[var(--tp-text-primary)]'
                     : 'border-transparent text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]'

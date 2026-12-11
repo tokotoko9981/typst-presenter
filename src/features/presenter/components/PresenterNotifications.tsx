@@ -276,8 +276,13 @@ export function PresenterNotifications({
                 <button
                   type="button"
                   data-testid="updater-retry-button"
-                  onClick={() => void updater.checkForUpdates()}
-                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                  disabled={Boolean(updater.availableUpdate && !updater.canInstallNow)}
+                  onClick={() =>
+                    void (updater.availableUpdate
+                      ? updater.installAndRestart()
+                      : updater.checkForUpdates())
+                  }
+                  className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2 py-0.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {t.updaterRetryBtn}
                 </button>

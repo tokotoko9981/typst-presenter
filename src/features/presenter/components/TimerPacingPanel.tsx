@@ -211,7 +211,7 @@ export function TimerPacingPanel({
             aria-label={t.timerSettingsAria}
             title={t.timerSettingsAria}
             onClick={onToggleTimerSettings}
-            className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition ${
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition-colors ${
               timerSettingsOpen
                 ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
@@ -226,7 +226,7 @@ export function TimerPacingPanel({
               role="dialog"
               data-testid="timer-settings-popover"
               aria-label={t.timerSettingsTitle}
-              className="absolute top-full right-0 z-40 mt-1 w-64 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
+              className="absolute top-full right-0 z-30 mt-1 w-64 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
             >
               <div className="mb-2 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-1.5">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
@@ -295,7 +295,7 @@ export function TimerPacingPanel({
                     aria-pressed={chimeEnabled}
                     title={t.chimeToggleTooltip}
                     onClick={onToggleChime}
-                    className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-1 font-medium transition ${
+                    className={`inline-flex items-center gap-1 rounded-[3px] border px-2 py-1 font-medium transition-colors ${
                       chimeEnabled
                         ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
                         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
@@ -360,7 +360,7 @@ export function TimerPacingPanel({
         type="button"
         onClick={onTogglePrimaryTimerView}
         title={t.timerPrimarySwapTitle}
-        className="my-1 text-left focus:outline-none"
+        className="my-1 rounded-[3px] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-accent)]"
       >
         {primaryTimerView === 'remaining' ? (
           <div
@@ -468,7 +468,7 @@ export function TimerPacingPanel({
           type="button"
           data-testid="timer-toggle-button"
           onClick={onToggleTimerRunning}
-          className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-2 text-xs font-medium transition ${
+          className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[3px] border px-2 text-xs font-medium transition-colors ${
             timerRunning
               ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
               : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
@@ -482,7 +482,7 @@ export function TimerPacingPanel({
         <button
           type="button"
           onClick={onResetTimer}
-          className="inline-flex h-7 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
+          className="inline-flex h-7 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
         >
           {t.reset}
         </button>

@@ -109,7 +109,7 @@ export function PresenterModals({
             }
           }}
           style={{ paddingLeft: `${12 + depth * 16}px` }}
-          className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+          className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
         >
           <span className="truncate">{node.title || t.untitledSection}</span>
           {node.pageNumber && (
@@ -159,7 +159,7 @@ export function PresenterModals({
                   onNavigateToSlide(pageNum);
                   onCloseModal();
                 }}
-                className={`flex w-full cursor-pointer flex-col items-center border p-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] ${
+                className={`flex w-full cursor-pointer flex-col items-center border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
                   pageNum === currentPage
                     ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-elevated)]'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] hover:border-[var(--tp-border-strong)]'
@@ -189,34 +189,44 @@ export function PresenterModals({
       {/* Outline Drawer (O) */}
       {activeModal === 'outline' && (
         <div
-          ref={outlineDialogRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Document outline"
-          data-testid="outline-drawer"
-          className="fixed inset-y-0 left-0 z-40 flex w-80 flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-4 text-[var(--tp-text-primary)]"
+          data-testid="outline-drawer-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              onCloseModal();
+            }
+          }}
+          className="fixed inset-0 z-40 flex bg-black/50"
         >
-          <div className="mb-3 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-2">
-            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
-              {t.outlineTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={onCloseModal}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-            >
-              {t.close}
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto">
-            {meta && meta.outline.length > 0 ? (
-              renderOutlineNodes(meta.outline)
-            ) : (
-              <p className="py-6 text-center text-sm text-[var(--tp-text-muted)]">
-                {t.noOutlineAvailable}
-              </p>
-            )}
+          <div
+            ref={outlineDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Document outline"
+            data-testid="outline-drawer"
+            className="flex h-full w-80 max-w-full flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-4 text-[var(--tp-text-primary)]"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-2">
+              <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
+                {t.outlineTitle}
+              </h2>
+              <button
+                type="button"
+                onClick={onCloseModal}
+                className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              >
+                {t.close}
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {meta && meta.outline.length > 0 ? (
+                renderOutlineNodes(meta.outline)
+              ) : (
+                <p className="py-6 text-center text-sm text-[var(--tp-text-muted)]">
+                  {t.noOutlineAvailable}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}

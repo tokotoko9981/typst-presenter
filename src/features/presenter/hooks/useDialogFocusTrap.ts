@@ -14,6 +14,10 @@ const FOCUSABLE_SELECTOR = [
   '[contenteditable=""]',
 ].join(', ');
 
+export interface UseDialogFocusTrapOptions {
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
+}
+
 function isVisibleAndFocusable(el: HTMLElement, container: HTMLElement): boolean {
   if (el.getAttribute('tabindex') === '-1') {
     return false;
@@ -78,19 +82,62 @@ function removeActiveTrap(container: HTMLElement): void {
 }
 
 function canRestoreFocus(el: HTMLElement | null): el is HTMLElement {
-  if (!el || typeof document === 'undefined' || !document.contains(el)) {
+  if (
+    !el ||
+    typeof document === 'undefined' ||
+    el === document.body ||
+    el === document.documentElement ||
+    !document.contains(el)
+  ) {
     return false;
   }
   if ('disabled' in el && (el as HTMLButtonElement).disabled) {
     return false;
   }
+  if (!isVisibleAndFocusable(el, document.body)) {
+    return false;
+  }
   return typeof el.focus === 'function';
+}
+
+function findFallbackFocusTarget(
+  fallbackFocusRef?: RefObject<HTMLElement | null>,
+  excludedContainer?: HTMLElement,
+): HTMLElement | null {
+  if (typeof document === 'undefined') {
+    return null;
+  }
+  const explicit = fallbackFocusRef?.current ?? null;
+  if (canRestoreFocus(explicit) && (!excludedContainer || !excludedContainer.contains(explicit))) {
+    return explicit;
+  }
+
+  const selectors = [
+    '[data-testid="master-bar"] button:not([disabled])',
+    'header[role="toolbar"] button:not([disabled])',
+  ];
+  for (const selector of selectors) {
+    const candidates = Array.from(document.querySelectorAll<HTMLElement>(selector));
+    for (const candidate of candidates) {
+      if (
+        (!excludedContainer || !excludedContainer.contains(candidate)) &&
+        canRestoreFocus(candidate)
+      ) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
 }
 
 export function useDialogFocusTrap(
   containerRef: RefObject<HTMLElement | null>,
   isOpen: boolean,
+  options?: UseDialogFocusTrapOptions,
 ): void {
+  const fallbackFocusRef = options?.fallbackFocusRef;
+
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') {
       return;
@@ -106,7 +153,12 @@ export function useDialogFocusTrap(
     const activeOnOpen =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousFocus =
-      activeOnOpen && !container.contains(activeOnOpen) ? activeOnOpen : null;
+      activeOnOpen &&
+      activeOnOpen !== document.body &&
+      activeOnOpen !== document.documentElement &&
+      !container.contains(activeOnOpen)
+        ? activeOnOpen
+        : null;
 
     if (!container.hasAttribute('tabindex')) {
       container.setAttribute('tabindex', '-1');
@@ -122,6 +174,9 @@ export function useDialogFocusTrap(
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
       if (e.key !== 'Tab') {
         return;
       }
@@ -164,7 +219,12 @@ export function useDialogFocusTrap(
       document.removeEventListener('keydown', handleKeyDown);
       if (canRestoreFocus(previousFocus)) {
         previousFocus.focus();
+      } else {
+        const fallback = findFallbackFocusTarget(fallbackFocusRef, container);
+        if (fallback) {
+          fallback.focus();
+        }
       }
     };
-  }, [containerRef, isOpen]);
+  }, [containerRef, isOpen, fallbackFocusRef]);
 }

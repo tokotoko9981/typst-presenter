@@ -1,6 +1,106 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PdfEngine } from '../core/pdf/PdfEngine.ts';
 import type { CropRegion } from '../core/pdf/types.ts';
+
+interface QueuedRenderJob {
+  priority: number;
+  seq: number;
+  signal?: AbortSignal;
+  run: () => Promise<void>;
+  resolve: () => void;
+  cleanupAbort?: () => void;
+}
+
+export class ThumbnailRenderQueue {
+  private readonly maxConcurrency: number;
+  private activeCount = 0;
+  private seq = 0;
+  private readonly pending: QueuedRenderJob[] = [];
+
+  constructor(maxConcurrency = 3) {
+    this.maxConcurrency = Math.max(1, Math.floor(maxConcurrency));
+  }
+
+  getActiveCount(): number {
+    return this.activeCount;
+  }
+
+  getPendingCount(): number {
+    return this.pending.length;
+  }
+
+  enqueue(
+    run: () => Promise<void>,
+    options: { priority?: number; signal?: AbortSignal } = {},
+  ): Promise<void> {
+    const { priority = 0, signal } = options;
+    if (signal?.aborted) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      const job: QueuedRenderJob = {
+        priority: Number.isFinite(priority) ? priority : 0,
+        seq: (this.seq += 1),
+        signal,
+        run,
+        resolve,
+      };
+
+      if (signal) {
+        const onAbort = () => {
+          const idx = this.pending.indexOf(job);
+          if (idx >= 0) {
+            this.pending.splice(idx, 1);
+            job.cleanupAbort?.();
+            job.resolve();
+          }
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+        job.cleanupAbort = () => {
+          signal.removeEventListener('abort', onAbort);
+        };
+      }
+
+      // Insert maintaining ascending (priority, seq) order so visible rows run first
+      let insertAt = this.pending.length;
+      for (let i = 0; i < this.pending.length; i += 1) {
+        const cur = this.pending[i]!;
+        if (job.priority < cur.priority || (job.priority === cur.priority && job.seq < cur.seq)) {
+          insertAt = i;
+          break;
+        }
+      }
+      this.pending.splice(insertAt, 0, job);
+      this.drain();
+    });
+  }
+
+  private drain(): void {
+    while (this.activeCount < this.maxConcurrency && this.pending.length > 0) {
+      const job = this.pending.shift()!;
+      job.cleanupAbort?.();
+      if (job.signal?.aborted) {
+        job.resolve();
+        continue;
+      }
+
+      this.activeCount += 1;
+      void Promise.resolve()
+        .then(() => job.run())
+        .catch(() => {
+          // Individual render cancellations/errors are handled inside job.run
+        })
+        .finally(() => {
+          this.activeCount = Math.max(0, this.activeCount - 1);
+          job.resolve();
+          this.drain();
+        });
+    }
+  }
+}
+
+export const defaultThumbnailRenderQueue = new ThumbnailRenderQueue(3);
 
 export interface ThumbnailCanvasProps {
   engine: PdfEngine | null;
@@ -9,6 +109,8 @@ export interface ThumbnailCanvasProps {
   cropRegion: CropRegion;
   targetWidth?: number;
   targetHeight?: number;
+  renderPriority?: number;
+  renderQueue?: ThumbnailRenderQueue;
   testId: string;
   ariaLabel: string;
   onClick?: () => void;
@@ -21,6 +123,8 @@ export function ThumbnailCanvas({
   cropRegion,
   targetWidth = 320,
   targetHeight = 180,
+  renderPriority = 0,
+  renderQueue = defaultThumbnailRenderQueue,
   testId,
   ariaLabel,
   onClick,
@@ -28,7 +132,8 @@ export function ThumbnailCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(null);
 
-  useEffect(() => {
+  // Measure parent container synchronously before paint to eliminate initial double-render
+  useLayoutEffect(() => {
     const parent = canvasRef.current?.parentElement;
     if (!parent) return;
 
@@ -69,27 +174,45 @@ export function ThumbnailCanvas({
     const controller = new AbortController();
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
 
-    void engine
-      .renderPageToCanvas(pageNumber, canvas, {
-        targetWidth: renderTargetWidth,
-        targetHeight: renderTargetHeight,
-        dpr,
-        cropRegion,
-        signal: controller.signal,
-      })
-      .then((res) => {
-        if (res && !controller.signal.aborted) {
-          canvas.style.aspectRatio = `${res.cssWidth} / ${res.cssHeight}`;
+    void renderQueue.enqueue(
+      async () => {
+        if (controller.signal.aborted || !engine.isLoaded()) {
+          return;
         }
-      })
-      .catch(() => {
-        // Ignore cancelled render
-      });
+        try {
+          const res = await engine.renderPageToCanvas(pageNumber, canvas, {
+            targetWidth: renderTargetWidth,
+            targetHeight: renderTargetHeight,
+            dpr,
+            cropRegion,
+            signal: controller.signal,
+          });
+          if (res && !controller.signal.aborted) {
+            canvas.style.aspectRatio = `${res.cssWidth} / ${res.cssHeight}`;
+          }
+        } catch {
+          // Ignore cancelled render
+        }
+      },
+      {
+        priority: renderPriority,
+        signal: controller.signal,
+      },
+    );
 
     return () => {
       controller.abort();
     };
-  }, [engine, deckId, pageNumber, cropRegion, renderTargetWidth, renderTargetHeight]);
+  }, [
+    engine,
+    deckId,
+    pageNumber,
+    cropRegion,
+    renderTargetWidth,
+    renderTargetHeight,
+    renderPriority,
+    renderQueue,
+  ]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

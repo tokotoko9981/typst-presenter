@@ -1678,6 +1678,8 @@ describe('PdfEngine (Mocked Unit Suite)', () => {
       resolveDeferredGetPage!(mockPage);
       resolveDeferredGetPage = null;
       await expect(renderP).resolves.toEqual({ cssWidth: 800, cssHeight: 450, pageNumber: 1 });
+      // PR-8: renderPageToCanvas cleans up page 1 on completion when remainingUsers === 0
+      expect(page1Cleanup).toHaveBeenCalledTimes(2);
 
       // 2. Active extractPageLinks() blocks both cleanup() and cleanupPage(1)
       deferNextGetPage = true;
@@ -1690,17 +1692,17 @@ describe('PdfEngine (Mocked Unit Suite)', () => {
       expect(docCleanup).not.toHaveBeenCalled();
 
       await engine.cleanupPage(1);
-      expect(page1Cleanup).toHaveBeenCalledTimes(1);
+      expect(page1Cleanup).toHaveBeenCalledTimes(2);
 
       resolveDeferredGetPage!(mockPage);
       resolveDeferredGetPage = null;
       await expect(linksP).resolves.toEqual([]);
       // extractPageLinks cleaned up page 1 on completion
-      expect(page1Cleanup).toHaveBeenCalledTimes(2);
+      expect(page1Cleanup).toHaveBeenCalledTimes(3);
 
       // 3. cleanupPage(1) works when page 1 has no active users
       await engine.cleanupPage(1);
-      expect(page1Cleanup).toHaveBeenCalledTimes(3);
+      expect(page1Cleanup).toHaveBeenCalledTimes(4);
 
       // 4. Opposite direction: in-flight doc.cleanup() delays renderPageToCanvas / extractPageLinks getPage()
       let resolveDocCleanup!: () => void;

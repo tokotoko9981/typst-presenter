@@ -1,13 +1,13 @@
 import { BookOpen, CircleHelp, FileCode2, FolderOpen, Radio } from 'lucide-react';
 import type { TranslationDict } from '../../../core/i18n/translations.ts';
-import type { StoredDeckRecord } from '../../../core/storage/types.ts';
+import type { StoredDeckMeta } from '../../../core/storage/types.ts';
 
 export interface StandbyViewProps {
   t: TranslationDict;
   tauriMode: boolean;
   fsAccessSupported: boolean;
   pdfWatchActive: boolean;
-  recentDecks: StoredDeckRecord[];
+  recentDecks: StoredDeckMeta[];
   onTriggerPdfPicker: () => void;
   onPickTypstFile: () => void;
   onLoadSampleDeck: () => void;

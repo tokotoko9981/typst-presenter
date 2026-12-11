@@ -89,6 +89,12 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+function clearCanvasBuffer(canvas: HTMLCanvasElement | null): void {
+  if (!canvas) return;
+  if (canvas.width !== 0) canvas.width = 0;
+  if (canvas.height !== 0) canvas.height = 0;
+}
+
 function zoomStatesClose(a: ZoomState, b: ZoomState): boolean {
   return (
     Math.abs(a.scale - b.scale) < 1e-4 &&
@@ -283,6 +289,9 @@ export function SlideStage({
         detailCanvas.setAttribute('data-detail-exact', 'false');
         detailCanvas.style.transform = '';
         detailCanvas.style.opacity = '0';
+        if (!zoomed) {
+          clearCanvasBuffer(detailCanvas);
+        }
       }
     }
 
@@ -466,17 +475,20 @@ export function SlideStage({
     }
   }, [renderKey]);
 
-  // Cleanup animation & timers on unmount
+  // Cleanup animation, timers & visible canvas buffers on unmount (StrictMode safe)
   useEffect(() => {
     return () => {
       if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
       }
       if (syncTimerRef.current !== null) {
         clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
       }
       if (settleTimerRef.current !== null) {
         clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
       }
       if (overlayRafIdRef.current !== null) {
         cancelAnimationFrame(overlayRafIdRef.current);
@@ -492,6 +504,9 @@ export function SlideStage({
       }
       pendingStrokeLiveRef.current = false;
       activeDraftStrokeRef.current = null;
+      clearCanvasBuffer(zoomDetailCanvasRef.current);
+      clearCanvasBuffer(pdfCanvasRef.current);
+      clearCanvasBuffer(overlayCanvasRef.current);
     };
   }, []);
 
@@ -584,6 +599,7 @@ export function SlideStage({
       !settledZoom ||
       !isZoomed(settledZoom)
     ) {
+      clearCanvasBuffer(detailCanvas);
       return;
     }
 

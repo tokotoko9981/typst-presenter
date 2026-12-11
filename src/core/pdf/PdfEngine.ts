@@ -206,6 +206,7 @@ export class PdfEngine {
   private inFlightCleanupPromise: Promise<void> | null = null;
   private readonly prefetchCache = new Map<string, PrefetchEntry>();
   private readonly prefetchControllers = new Map<string, AbortController>();
+  private prefetchGeneration = 0;
 
   constructor(options: PdfEngineOptions = {}) {
     this.pdfjs = options.pdfjs ?? (defaultPdfjs as unknown as PdfJsLike);
@@ -632,7 +633,6 @@ export class PdfEngine {
     let markedPreRender = true;
     this.acquirePageUse(doc, pageNumber);
     let page: PdfPageLike | null = null;
-    let renderCompleted = false;
 
     try {
       if (this.inFlightCleanupPromise) {
@@ -756,7 +756,6 @@ export class PdfEngine {
         ) {
           return null;
         }
-        renderCompleted = true;
         return {
           cssWidth: plan.cssWidth,
           cssHeight: plan.cssHeight,
@@ -785,7 +784,7 @@ export class PdfEngine {
         markedPreRender = false;
       }
       const remainingUsers = this.releasePageUse(doc, pageNumber);
-      if (!renderCompleted && remainingUsers === 0 && page) {
+      if (remainingUsers === 0 && page) {
         page.cleanup();
       }
       this.inFlightRenderCount -= 1;
@@ -960,6 +959,8 @@ export class PdfEngine {
       return;
     }
 
+    const gen = (this.prefetchGeneration += 1);
+
     const targets = [currentPage + 1, currentPage - 1].filter(
       (p) => Number.isInteger(p) && p >= 1 && p <= doc.numPages,
     );
@@ -984,7 +985,8 @@ export class PdfEngine {
 
     void (async () => {
       for (const [key, targetPage] of missing) {
-        if (this.doc !== doc || this.prefetchCache.has(key)) continue;
+        if (gen !== this.prefetchGeneration || this.doc !== doc) break;
+        if (this.prefetchCache.has(key)) continue;
         const controller = new AbortController();
         this.prefetchControllers.set(key, controller);
         const offscreen = document.createElement('canvas');
@@ -993,7 +995,13 @@ export class PdfEngine {
             ...options,
             signal: controller.signal,
           });
-          if (res && !controller.signal.aborted && this.doc === doc && offscreen.width > 0) {
+          if (
+            res &&
+            !controller.signal.aborted &&
+            gen === this.prefetchGeneration &&
+            this.doc === doc &&
+            offscreen.width > 0
+          ) {
             this.setPrefetchEntry(key, {
               canvas: offscreen,
               cssWidth: res.cssWidth,
@@ -1028,6 +1036,7 @@ export class PdfEngine {
   }
 
   clearPrefetchCache(): void {
+    this.prefetchGeneration += 1;
     for (const ctrl of this.prefetchControllers.values()) {
       ctrl.abort();
     }

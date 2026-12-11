@@ -613,12 +613,14 @@ describe('PR-7.5 Patch B: useTypstLiveCompile restart leak & CLI failure event r
     expect(onCompiledPdf).toHaveBeenCalledTimes(1);
     expect(result.current.buildStatus).toBe('ok');
 
-    // 2. CLI check throws during recompileNow() -> subsequent compile event must still be processed
+    // 2. CLI check throws during recompileNow() (checkTypstCli normalizes to available: false) -> subsequent compile event must still be processed
     cliMode = 'throw';
     await act(async () => {
       await result.current.recompileNow();
     });
-    expect(result.current.buildStatus).toBe('error');
+    expect(result.current.buildStatus).toBe('idle');
+    expect(result.current.cliStatus?.available).toBe(false);
+    expect(result.current.cliStatus?.error).toBeTruthy();
 
     await act(async () => {
       emitCompileResult({

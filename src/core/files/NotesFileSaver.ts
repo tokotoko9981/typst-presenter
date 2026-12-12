@@ -5,7 +5,7 @@ export interface LinkedNotesSource {
   fileName: string;
   handle?: WritableFileHandleLike;
   filePath?: string;
-  format: 'md' | 'json' | 'pdfpc';
+  format: 'md' | 'json' | 'pdfpc' | 'unknown';
   isMarpOrSlidev: boolean;
 }
 
@@ -20,11 +20,12 @@ export interface DirectOverwriteEvaluation {
   reason?: DirectOverwriteRejectionReason;
 }
 
-export function detectNotesSourceFormat(fileName: string): 'md' | 'json' | 'pdfpc' {
-  const lower = fileName.toLowerCase();
+export function detectNotesSourceFormat(fileName: string): 'md' | 'json' | 'pdfpc' | 'unknown' {
+  const lower = fileName.trim().toLowerCase();
   if (lower.endsWith('.pdfpc')) return 'pdfpc';
   if (lower.endsWith('.json')) return 'json';
-  return 'md';
+  if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) return 'md';
+  return 'unknown';
 }
 
 export function evaluateDirectOverwrite(
@@ -85,13 +86,13 @@ export async function overwriteLinkedMarkdown(
   const writable = await handle.createWritable!();
   try {
     await writable.write(markdownContent);
+    await writable.close();
   } catch (err) {
     try {
       await writable.abort?.();
     } catch {
-      // Preserve the original write error if abort() itself fails.
+      // Preserve the original write/close error if abort() itself fails.
     }
     throw err;
   }
-  await writable.close();
 }

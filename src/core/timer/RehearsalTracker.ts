@@ -34,6 +34,10 @@ export class RehearsalTracker {
   private readonly elapsedMsByPage = new Map<number, number>();
   private readonly visitsByPage = new Map<number, number>();
 
+  private resolveNowMs(nowMs?: number): number {
+    return typeof nowMs === 'number' && Number.isFinite(nowMs) ? nowMs : Date.now();
+  }
+
   private normalizePage(page: number): number | null {
     if (!Number.isFinite(page)) return null;
     const normalized = Math.trunc(page);
@@ -44,12 +48,13 @@ export class RehearsalTracker {
     if (!this.running || this.activePage === null || this.lastResumeMs === null) {
       return;
     }
-    const delta = Math.max(0, nowMs - this.lastResumeMs);
+    const safeNow = this.resolveNowMs(nowMs);
+    const delta = Math.max(0, safeNow - this.lastResumeMs);
     this.elapsedMsByPage.set(
       this.activePage,
       (this.elapsedMsByPage.get(this.activePage) ?? 0) + delta,
     );
-    this.lastResumeMs = nowMs;
+    this.lastResumeMs = safeNow;
   }
 
   private incrementVisit(page: number): void {
@@ -60,7 +65,7 @@ export class RehearsalTracker {
   start(currentPage: number, nowMs?: number): void {
     const page = this.normalizePage(currentPage);
     if (page === null) return;
-    const now = nowMs ?? Date.now();
+    const now = this.resolveNowMs(nowMs);
 
     if (this.running) {
       if (this.activePage === page) {
@@ -85,7 +90,7 @@ export class RehearsalTracker {
 
   pause(nowMs?: number): void {
     if (!this.running) return;
-    const now = nowMs ?? Date.now();
+    const now = this.resolveNowMs(nowMs);
     this.commitActiveElapsed(now);
     this.running = false;
     this.lastResumeMs = null;
@@ -94,7 +99,7 @@ export class RehearsalTracker {
   onPageChange(nextPage: number, isRunning: boolean, nowMs?: number): void {
     const page = this.normalizePage(nextPage);
     if (page === null) return;
-    const now = nowMs ?? Date.now();
+    const now = this.resolveNowMs(nowMs);
 
     if (this.running) {
       this.commitActiveElapsed(now);
@@ -129,7 +134,7 @@ export class RehearsalTracker {
   }
 
   getElapsedMsByPage(nowMs?: number): Record<number, number> {
-    const now = nowMs ?? Date.now();
+    const now = this.resolveNowMs(nowMs);
     const out: Record<number, number> = {};
     for (const [page, ms] of this.elapsedMsByPage.entries()) {
       out[page] = ms;

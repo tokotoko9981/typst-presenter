@@ -128,6 +128,7 @@ npm run tauri:build
 
 ## 主な変更履歴
 
+- **v0.7.2（パフォーマンス・ストレージ・CI 基盤・アクセシビリティ強化）**: グローバル `:focus-visible` フォーカスリング・`MasterBar` z-index／Escape レイヤー統一・`AudienceView` 起動時同期レース解消・`start_typst_watch` 許可パス／UNC／symlink 検証（PR-7.5 / #35）、IndexedDB v1→v2 メタ／バイナリ分離（原子 LRU・`deck_blobs` 非接触状態更新）・Slide Grid 仮想化＆roving `tabIndex` キーボード操作・サムネイル並列制限・ノートパーサ統合＆SyncBridge スキーマ正規化（PR-8 / #36）、および Rust CI 2-OS マトリクス化（Ubuntu 22.04 / Windows）・`DesktopBridge` `@tauri-apps/api/core` 移行＆`tauri-mock:*` 本番無効化・Playwright E2E `page.clock` 決定論化・Rust 一時 PDF 分離／出力上限・境界値ガード（PR-9 / #37）を実施。
 - **v0.7.1（品質・セキュリティ・性能・Typst UX 強化）**: PDF/Canvas メモリリーク・ファイル保存保全・IndexedDB ハング修正（PR-1）、聴衆同期・フック・Updater 異常系強化（PR-2）、CI/リリース署名ワークフロー硬化（PR-3）、Tauri CSP 有効化・権限最小化・Rust Typst 並行性修正（PR-4）、タイマー／ポインター／インク同期・バンドル最適化（PR-5）、ショートカット統一・モーダルフォーカストラップ・コントラスト／i18n 整合（PR-6）、および Typst `--root` 等コンパイルオプションのファイル別永続化・フォルダピッカー・親参照 `--root` 自動提案・Windows 拡張パス／引用符パス整理・監視重複防止（PR-7 & #33）を実施。
 - **v0.7.0（Phase 6B Typst 連携拡充 ＆ 手動承認式自動更新）**: カスタム `typst` バイナリパス指定・OS 別インストールコマンドコピー、Plain / Polylux / Touying の単一ファイルスターター雛形 3 種、`@preview/presenter-notes` パッケージ構造整備（後方互換 shim 付き）、SignPath OSS 署名申請準備、および Tauri v2 `tauri-plugin-updater` による発表中保護付き手動承認式自動更新（非侵襲更新バナー・手動確認 UI・minisign 署名配信）を追加。
 - **v0.6.3（操作性・ファイル保護パッチ）**: 日本語 IME 変換中の `Escape`/`Enter` 誤動作防止、`Escape` 段階解除とモーダル表示中の背後ショートカット貫通防止、右下通知バナーとノート下部ボタンの重なり解消、別デッキ切替時のノート誤上書き防止、設定のみサイドカー／同時ドロップ時のノート保護、および Desktop 版 `.typ` 監視フィルタ・Freeze 中ズーム維持の改善。

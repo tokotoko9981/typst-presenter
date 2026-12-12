@@ -4,7 +4,6 @@ import {
   SHORTCUTS,
   attachErrorCollector,
   focusSlideStage,
-  getGridDialog,
   getSlideCounter,
   pressShortcut,
   resetAppStorage,
@@ -76,7 +75,7 @@ test.describe('PR-9 E2E: Focus trap, Escape layering, and Slide Grid keyboard na
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.grid);
 
-    const gridDialog = getGridDialog(page);
+    const gridDialog = page.getByTestId('slide-grid-dialog');
     await expect(gridDialog).toBeVisible({ timeout: 5_000 });
 
     // Focus the first slide tile and jump to the last slide via End + Enter

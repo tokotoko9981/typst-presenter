@@ -231,8 +231,8 @@ fn run_command_with_timeout(
         .spawn()
         .map_err(|e| format!("Failed to spawn command: {e}"))?;
 
-    let mut stdout_pipe = child.stdout.take();
-    let mut stderr_pipe = child.stderr.take();
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
 
     let stdout_handle = std::thread::spawn(move || {
         if let Some(pipe) = stdout_pipe {

@@ -298,9 +298,10 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
       .locator('[data-testid*="elapsed" i], [aria-label*="elapsed" i]')
       .first();
 
+    await page.clock.install();
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
-    await page.waitForTimeout(1_400);
+    await page.clock.runFor(1_400);
 
     const afterStartText =
       (await elapsedEl.count()) > 0
@@ -314,7 +315,7 @@ test.describe('Tier 1 — Area D: Timers & Pacing Engine', () => {
       (await elapsedEl.count()) > 0
         ? await elapsedEl.innerText()
         : await timerPanel.innerText();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
     const afterWaitSnapshot =
       (await elapsedEl.count()) > 0
         ? await elapsedEl.innerText()

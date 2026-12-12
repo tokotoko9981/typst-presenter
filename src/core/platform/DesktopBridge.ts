@@ -1,3 +1,4 @@
+import { invoke as tauriCoreInvoke, isTauri as tauriCoreIsTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { formatDisplayPath } from '../typst/typstPathUtils.ts';
 import type {
@@ -77,9 +78,16 @@ function getDesktopGlobals(): DesktopWindowGlobals | null {
   return window as unknown as DesktopWindowGlobals;
 }
 
+function hasTauriInternalsInvoke(): boolean {
+  return typeof getDesktopGlobals()?.__TAURI_INTERNALS__?.invoke === 'function';
+}
+
 function getTauriInvoke(): TauriInvokeFn | null {
-  const invoke = getDesktopGlobals()?.__TAURI_INTERNALS__?.invoke;
-  return typeof invoke === 'function' ? invoke : null;
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return <T = unknown>(command: string, args?: Record<string, unknown>): Promise<T> =>
+    tauriCoreInvoke<T>(command, args);
 }
 
 function normalizeTauriMonitor(raw: TauriMonitorPayload, fallbackIndex: number): MonitorDescriptor {
@@ -147,7 +155,7 @@ function normalizeWebScreen(raw: ScreenDetailedLike, index: number): MonitorDesc
 }
 
 export function isTauriRuntime(): boolean {
-  return getTauriInvoke() !== null;
+  return tauriCoreIsTauri() || hasTauriInternalsInvoke();
 }
 
 export function supportsWebScreenDetails(): boolean {
@@ -570,11 +578,16 @@ async function subscribeTauriEvent<T>(
     // Fallback to DOM CustomEvent when running under lightweight mocked __TAURI_INTERNALS__
   }
 
-  const domListener = (ev: Event) => {
-    const custom = ev as CustomEvent<T>;
-    handler(custom.detail);
-  };
-  if (typeof window !== 'undefined') {
+  // Never register DOM `tauri-mock:*` listeners inside a real Tauri runtime
+  // (`isTauri() === true`) or when native `@tauri-apps/api/event` `listen()` succeeded.
+  const allowMockDomFallback = !tauriCoreIsTauri() && unlistenTauri === null;
+  const domListener = allowMockDomFallback
+    ? (ev: Event) => {
+        const custom = ev as CustomEvent<T>;
+        handler(custom.detail);
+      }
+    : null;
+  if (domListener && typeof window !== 'undefined') {
     window.addEventListener(`tauri-mock:${eventName}`, domListener);
   }
 
@@ -584,7 +597,7 @@ async function subscribeTauriEvent<T>(
     } catch {
       // Ignore cleanup error
     }
-    if (typeof window !== 'undefined') {
+    if (domListener && typeof window !== 'undefined') {
       window.removeEventListener(`tauri-mock:${eventName}`, domListener);
     }
   };

@@ -93,7 +93,7 @@ describe('DesktopBridge', () => {
     getMutableWindow().__TAURI_INTERNALS__ = { invoke: invokeMock };
 
     const monitors = await listAvailableMonitors();
-    expect(invokeMock).toHaveBeenCalledWith('list_monitors');
+    expect(invokeMock).toHaveBeenCalledWith('list_monitors', {}, undefined);
     expect(monitors).toEqual([
       {
         index: 0,
@@ -233,11 +233,15 @@ describe('DesktopBridge', () => {
       audienceUrl: 'http://localhost:5173/#/audience?session=sess-123',
     });
     expect(resultDefault).toEqual({ opened: true, mode: 'tauri' });
-    expect(invokeMock).toHaveBeenCalledWith('open_audience_window', {
-      sessionId: 'sess-123',
-      monitorIndex: null,
-      fullscreen: true,
-    });
+    expect(invokeMock).toHaveBeenCalledWith(
+      'open_audience_window',
+      {
+        sessionId: 'sess-123',
+        monitorIndex: null,
+        fullscreen: true,
+      },
+      undefined,
+    );
 
     const resultExplicit = await launchAudienceDisplay({
       sessionId: 'sess-123',
@@ -246,17 +250,21 @@ describe('DesktopBridge', () => {
       fullscreen: false,
     });
     expect(resultExplicit).toEqual({ opened: true, mode: 'tauri' });
-    expect(invokeMock).toHaveBeenCalledWith('open_audience_window', {
-      sessionId: 'sess-123',
-      monitorIndex: 2,
-      fullscreen: false,
-    });
+    expect(invokeMock).toHaveBeenCalledWith(
+      'open_audience_window',
+      {
+        sessionId: 'sess-123',
+        monitorIndex: 2,
+        fullscreen: false,
+      },
+      undefined,
+    );
 
     expect(await setAudienceWindowFullscreen(true)).toBe(true);
-    expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: true });
+    expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: true }, undefined);
 
     expect(await closeAudienceDisplay()).toBe(true);
-    expect(invokeMock).toHaveBeenCalledWith('close_audience_window');
+    expect(invokeMock).toHaveBeenCalledWith('close_audience_window', {}, undefined);
 
     invokeMock.mockRejectedValueOnce(new Error('Window open failed'));
     expect(
@@ -421,11 +429,11 @@ describe('DesktopBridge', () => {
       arch: 'x86_64',
       version: '0.2.0',
     });
-    expect(invokeMock).toHaveBeenCalledWith('get_platform_info');
+    expect(invokeMock).toHaveBeenCalledWith('get_platform_info', {}, undefined);
 
     invokeMock.mockResolvedValueOnce(true);
     expect(await getAudienceWindowFullscreen()).toBe(true);
-    expect(invokeMock).toHaveBeenCalledWith('is_audience_fullscreen');
+    expect(invokeMock).toHaveBeenCalledWith('is_audience_fullscreen', {}, undefined);
 
     invokeMock.mockRejectedValueOnce(new Error('IPC error'));
     expect(await getAudienceWindowFullscreen()).toBeNull();
@@ -490,20 +498,30 @@ describe('DesktopBridge', () => {
       source: 'custom',
       error: null,
     });
-    expect(invokeMock).toHaveBeenNthCalledWith(1, 'check_typst_cli', {
-      typstPath: '/opt/typst',
-    });
+    expect(invokeMock).toHaveBeenNthCalledWith(
+      1,
+      'check_typst_cli',
+      {
+        typstPath: '/opt/typst',
+      },
+      undefined,
+    );
 
     const fonts = await listTypstFonts(['./fonts'], '/opt/typst');
     expect(fonts).toEqual(['Inter', 'Noto Sans JP']);
-    expect(invokeMock).toHaveBeenNthCalledWith(2, 'list_typst_fonts', {
-      fontPaths: ['./fonts'],
-      typstPath: '/opt/typst',
-    });
+    expect(invokeMock).toHaveBeenNthCalledWith(
+      2,
+      'list_typst_fonts',
+      {
+        fontPaths: ['./fonts'],
+        typstPath: '/opt/typst',
+      },
+      undefined,
+    );
 
     const picked = await pickTypstBinary();
     expect(picked).toBe('/custom/bin/typst');
-    expect(invokeMock).toHaveBeenNthCalledWith(3, 'pick_typst_binary');
+    expect(invokeMock).toHaveBeenNthCalledWith(3, 'pick_typst_binary', {}, undefined);
   });
 
   it('wraps checkForAppUpdate with separated download() and install() and maps progress events', async () => {
@@ -581,7 +599,7 @@ describe('DesktopBridge', () => {
     getMutableWindow().__TAURI_INTERNALS__ = { invoke: invokeMock };
 
     expect(await isAnyWindowFullscreen()).toBe(true);
-    expect(invokeMock).toHaveBeenCalledWith('is_any_window_fullscreen');
+    expect(invokeMock).toHaveBeenCalledWith('is_any_window_fullscreen', {}, undefined);
     expect(await isAnyWindowFullscreen()).toBe(false);
 
     const unlisten = await listenWindowFullscreenChanged((fs) => events.push(fs));

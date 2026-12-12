@@ -518,10 +518,14 @@ describe('PR-7.5 Patch B: useTypstLiveCompile restart leak & CLI failure event r
     expect(result.current.rootDir).toBe('');
     expect(result.current.inputsText).toBe('');
     expect(result.current.fontPathsText).toBe('');
-    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
-      filePath: '/workspace/projA/new-talk/slides.typ',
-      options: {},
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'start_typst_watch',
+      {
+        filePath: '/workspace/projA/new-talk/slides.typ',
+        options: {},
+      },
+      undefined,
+    );
     // Must NOT persist leaked options under the unregistered file key
     expect(savePrefsSpy).not.toHaveBeenCalled();
 

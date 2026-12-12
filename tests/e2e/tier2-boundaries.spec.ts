@@ -594,19 +594,20 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
       .locator('[data-testid*="elapsed" i], [aria-label*="elapsed" i]')
       .first();
 
+    await page.clock.install();
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     const pauseBtn = timerPanel.getByRole('button', { name: /pause|一時停止/i }).first();
 
     await startBtn.click();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
     await pauseBtn.click();
 
-    await page.waitForTimeout(2_200);
+    await page.clock.runFor(2_200);
     const resumeBtn = timerPanel
       .getByRole('button', { name: /start|resume|再開|開始/i })
       .first();
     await resumeBtn.click();
-    await page.waitForTimeout(900);
+    await page.clock.runFor(900);
     await pauseBtn.click();
 
     const elapsedText =
@@ -632,18 +633,20 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     const pauseBtn = timerPanel.getByRole('button', { name: /pause|一時停止/i }).first();
     const resetBtn = timerPanel.getByRole('button', { name: /reset|リセット/i }).first();
 
+    await page.clock.install();
+
     // Reset while running
     await startBtn.click();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
     await resetBtn.click();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
     const afterRunningReset =
       (await elapsedEl.count()) > 0 ? await elapsedEl.innerText() : await timerPanel.innerText();
     expect(afterRunningReset).toContain('00:00');
 
     // Reset while paused
     await startBtn.click();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
     await pauseBtn.click();
     await resetBtn.click();
     const afterPausedReset =
@@ -659,14 +662,15 @@ test.describe('Tier 2 — Boundary, Negative & Edge Cases (Areas A–G)', () => 
     const errors = attachErrorCollector(page);
     await uploadPdfFixture(page, FIXTURE_PATHS.standardDeck);
 
+    await page.clock.install();
     const timerPanel = getTimerPanel(page);
     const startBtn = timerPanel.getByRole('button', { name: /start|開始/i }).first();
     await startBtn.click();
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
 
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.next);
-    await page.waitForTimeout(400);
+    await page.clock.runFor(400);
 
     const txt = await timerPanel.innerText();
     expect(txt).not.toContain('NaN');

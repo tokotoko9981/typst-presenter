@@ -872,4 +872,31 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_allows_regular_local_files_and_rejects_unc_paths() {
+        let tmp_dir = make_unique_test_dir("tp-win-files");
+        let notes = tmp_dir.join("NOTES.MD");
+        std::fs::write(&notes, "# Windows Notes").unwrap();
+
+        let allowed = AllowedPathsState::default();
+        allowed.allow_path(&notes).unwrap();
+        let text = read_allowed_text_file(&allowed, &notes, MAX_TEXT_FILE_BYTES).unwrap();
+        assert_eq!(text, "# Windows Notes");
+
+        let parsed = parse_launch_file_from_args(vec![notes.to_string_lossy().to_string()]);
+        assert!(parsed.is_none());
+
+        let deck = tmp_dir.join("SLIDES.TYP");
+        std::fs::write(&deck, "= Slide").unwrap();
+        let parsed_typ = parse_launch_file_from_args(vec![deck.to_string_lossy().to_string()]);
+        assert!(parsed_typ.is_some());
+        assert_eq!(parsed_typ.unwrap().kind, "typ");
+
+        let unc_err = allowed.allow_path(Path::new(r"\server\share\slides.typ")).unwrap_err();
+        assert!(unc_err.contains("UNC"));
+
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
 }

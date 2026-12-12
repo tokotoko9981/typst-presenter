@@ -181,18 +181,26 @@ describe('PR-7 Feature 2: DesktopBridge.pickDirectory', () => {
       defaultPath: 'C:\\Projects',
     });
 
-    expect(invoke).toHaveBeenCalledWith('pick_directory', {
-      title: 'Select root',
-      defaultPath: 'C:\\Projects',
-    });
+    expect(invoke).toHaveBeenCalledWith(
+      'pick_directory',
+      {
+        title: 'Select root',
+        defaultPath: 'C:\\Projects',
+      },
+      undefined,
+    );
     expect(res).toBe('C:\\Projects\\MyDeck');
 
     invoke.mockResolvedValueOnce('\\\\?\\UNC\\server\\share\\fonts');
     await expect(pickDirectory()).resolves.toBe('\\\\server\\share\\fonts');
-    expect(invoke).toHaveBeenLastCalledWith('pick_directory', {
-      title: null,
-      defaultPath: null,
-    });
+    expect(invoke).toHaveBeenLastCalledWith(
+      'pick_directory',
+      {
+        title: null,
+        defaultPath: null,
+      },
+      undefined,
+    );
   });
 
   it('returns null when pick_directory returns empty string or throws', async () => {
@@ -439,14 +447,18 @@ describe('PR-7 Integration: useTypstLiveCompile options persistence, pickers & r
     expect(result.current.rootDir).toBe('C:\\DecksBRoot');
     expect(result.current.inputsText).toBe('deck=b');
     expect(result.current.fontPathsText).toBe('C:\\FontsB');
-    expect(invokeMock).toHaveBeenCalledWith('start_typst_watch', {
-      filePath: 'C:\\Decks\\B\\slides.typ',
-      options: {
-        root: 'C:\\DecksBRoot',
-        inputs: ['deck=b'],
-        fontPaths: ['C:\\FontsB'],
+    expect(invokeMock).toHaveBeenCalledWith(
+      'start_typst_watch',
+      {
+        filePath: 'C:\\Decks\\B\\slides.typ',
+        options: {
+          root: 'C:\\DecksBRoot',
+          inputs: ['deck=b'],
+          fontPaths: ['C:\\FontsB'],
+        },
       },
-    });
+      undefined,
+    );
   });
 
   it('does not overwrite user-edited options if initial getPrefs resolves later', async () => {
@@ -595,12 +607,16 @@ describe('PR-7 Integration: useTypstLiveCompile options persistence, pickers & r
     });
 
     expect(result.current.rootDir).toBe('C:\\Work\\Repo');
-    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
-      filePath: 'C:\\Work\\Repo\\Decks\\slides.typ',
-      options: expect.objectContaining({
-        root: 'C:\\Work\\Repo',
-      }),
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'start_typst_watch',
+      {
+        filePath: 'C:\\Work\\Repo\\Decks\\slides.typ',
+        options: expect.objectContaining({
+          root: 'C:\\Work\\Repo',
+        }),
+      },
+      undefined,
+    );
   });
 });
 
@@ -767,7 +783,7 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
     });
 
     // start_typst_watch must not have been invoked yet while hydration is pending
-    expect(invokeMock).not.toHaveBeenCalledWith('start_typst_watch', expect.anything());
+    expect(invokeMock.mock.calls.some(([cmd]) => cmd === 'start_typst_watch')).toBe(false);
 
     await act(async () => {
       deferredPrefs.resolve({
@@ -795,14 +811,18 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
       await watchPromise;
     });
 
-    expect(invokeMock).toHaveBeenCalledWith('start_typst_watch', {
-      filePath: '/repo/deck/slides.typ',
-      options: {
-        root: '/repo',
-        inputs: ['mode=release'],
-        fontPaths: ['/repo/fonts'],
+    expect(invokeMock).toHaveBeenCalledWith(
+      'start_typst_watch',
+      {
+        filePath: '/repo/deck/slides.typ',
+        options: {
+          root: '/repo',
+          inputs: ['mode=release'],
+          fontPaths: ['/repo/fonts'],
+        },
       },
-    });
+      undefined,
+    );
   });
 
   it('[Major-2] resets stale rootDir on unregistered file switch and on unrelated first-open global root', async () => {
@@ -870,10 +890,14 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
       await result.current.startWatchPath('/other/talk/slides.typ');
     });
     expect(result.current.rootDir).toBe('');
-    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
-      filePath: '/other/talk/slides.typ',
-      options: {},
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'start_typst_watch',
+      {
+        filePath: '/other/talk/slides.typ',
+        options: {},
+      },
+      undefined,
+    );
 
     // Switch to registered /projA/slides.typ -> restores projA options
     await act(async () => {
@@ -889,10 +913,14 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
     expect(result.current.rootDir).toBe('');
     expect(result.current.inputsText).toBe('');
     expect(result.current.fontPathsText).toBe('');
-    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
-      filePath: '/projB/slides.typ',
-      options: {},
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'start_typst_watch',
+      {
+        filePath: '/projB/slides.typ',
+        options: {},
+      },
+      undefined,
+    );
   });
 
   it('[Major-3 & Minor-2] preserves existing per-file map on early edit and persists pre-entered options on first unregistered open', async () => {
@@ -1032,10 +1060,14 @@ describe('PR-7 Round 1 fixes (Major 1-5 & Minor 1-4)', () => {
     await act(async () => {
       await result.current.pickFontPath();
     });
-    expect(invokeMock).toHaveBeenCalledWith('pick_directory', {
-      title: 'Select Typst font folder',
-      defaultPath: null,
-    });
+    expect(invokeMock).toHaveBeenCalledWith(
+      'pick_directory',
+      {
+        title: 'Select Typst font folder',
+        defaultPath: null,
+      },
+      undefined,
+    );
 
     await act(async () => {
       await result.current.startWatchPath('/work/repo/decks/slides.typ');
@@ -1210,10 +1242,14 @@ describe('PR-7 Edge-Case Regressions: stopWatch isolation, quoted/whitespace pat
 
     expect(result.current.rootDir).toBe('');
     expect(result.current.inputsText).toBe('');
-    expect(invokeMock).toHaveBeenLastCalledWith('start_typst_watch', {
-      filePath: 'C:\\Other\\b.typ',
-      options: {},
-    });
+    expect(invokeMock).toHaveBeenLastCalledWith(
+      'start_typst_watch',
+      {
+        filePath: 'C:\\Other\\b.typ',
+        options: {},
+      },
+      undefined,
+    );
     expect(savePrefsSpy).toHaveBeenCalledTimes(saveCountAfterStop);
     for (const call of savePrefsSpy.mock.calls) {
       expect(call[0]?.typstCompileOptionsByFile?.['c:\\other\\b.typ']).toBeUndefined();

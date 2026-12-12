@@ -2162,18 +2162,24 @@ mod tests {
         let fonts_dir = deck_dir.join("fonts");
         std::fs::create_dir_all(&fonts_dir).unwrap();
 
-        let resolved_fonts = resolve_typst_option_path(r".onts", Some(&deck_dir)).unwrap();
+        let resolved_fonts = resolve_typst_option_path(r".\fonts", Some(&deck_dir))
+            .unwrap()
+            .expect("relative fonts path should resolve");
         assert_eq!(
             std::fs::canonicalize(&resolved_fonts).unwrap(),
             std::fs::canonicalize(&fonts_dir).unwrap()
         );
 
-        let err_unc = validate_custom_typst_path(r"\server\share	ypst.exe").unwrap_err();
+        let err_unc = validate_custom_typst_path(r"\\server\share\typst.exe").unwrap_err();
         assert!(err_unc.contains("UNC"));
 
         let missing = workspace.join("missing-typst.exe");
         let err_missing = validate_custom_typst_path(&missing.to_string_lossy()).unwrap_err();
-        assert!(err_missing.contains("does not exist") || err_missing.contains("not found") || err_missing.contains("inspect"));
+        assert!(
+            err_missing.contains("does not exist")
+                || err_missing.contains("not found")
+                || err_missing.contains("inspect")
+        );
 
         let _ = std::fs::remove_dir_all(&workspace);
     }

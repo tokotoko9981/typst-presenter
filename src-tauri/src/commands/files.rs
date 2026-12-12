@@ -894,7 +894,7 @@ mod tests {
         assert!(parsed_typ.is_some());
         assert_eq!(parsed_typ.unwrap().kind, "typ");
 
-        let unc_err = allowed.allow_path(Path::new(r"\server\share\slides.typ")).unwrap_err();
+        let unc_err = allowed.allow_path(Path::new(r"\\server\share\slides.typ")).unwrap_err();
         assert!(unc_err.contains("UNC"));
 
         let _ = std::fs::remove_dir_all(&tmp_dir);

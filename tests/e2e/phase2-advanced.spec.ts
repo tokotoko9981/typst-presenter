@@ -200,17 +200,18 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     const errors = attachErrorCollector(page);
     await loadSampleDeck(page);
 
+    await page.clock.install();
     const timerPanel = getTimerPanel(page);
     await timerPanel.getByRole('button', { name: /start|開始/i }).first().click();
 
     // Spend > 1s on Slide 1, then advance to Slide 2 and spend > 1s
-    await page.waitForTimeout(1_400);
+    await page.clock.runFor(1_400);
     await focusSlideStage(page);
     await pressShortcut(page, SHORTCUTS.next);
     await expect(async () => {
       expect(await getSlideCounter(page)).toEqual({ current: 2, total: 9 });
     }).toPass({ timeout: 5_000 });
-    await page.waitForTimeout(1_200);
+    await page.clock.runFor(1_200);
 
     // Open Rehearsal Stats modal via 'R' shortcut
     await focusSlideStage(page);

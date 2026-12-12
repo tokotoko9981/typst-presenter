@@ -10,7 +10,9 @@ export const DEFAULT_ZOOM_STATE: ZoomState = {
 };
 
 function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
+  if (Number.isNaN(value)) return min;
+  if (value === Number.POSITIVE_INFINITY) return max;
+  if (value === Number.NEGATIVE_INFINITY) return min;
   return Math.max(min, Math.min(max, value));
 }
 

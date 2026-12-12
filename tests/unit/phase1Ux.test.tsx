@@ -490,13 +490,13 @@ describe('Phase 1 UX — AudienceView fullscreen, idle cursor, and key forwardin
         fireEvent.keyDown(window, { key: 'f' });
         await Promise.resolve();
       });
-      expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: true });
+      expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: true }, undefined);
 
       await act(async () => {
         fireEvent.keyDown(window, { key: 'Escape' });
         await Promise.resolve();
       });
-      expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: false });
+      expect(invokeMock).toHaveBeenCalledWith('set_audience_fullscreen', { fullscreen: false }, undefined);
     } finally {
       delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     }

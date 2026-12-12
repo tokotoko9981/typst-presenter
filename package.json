@@ -5,6 +5,9 @@
   "license": "MIT",
   "repository": "https://github.com/tokotoko9981/typst-presenter.git",
   "type": "module",
+  "engines": {
+    "node": "^22.13.0 || ^24.0.0 || >=26.0.0"
+  },
   "scripts": {
     "copy:pdfjs": "node scripts/copy-pdfjs-assets.mjs",
     "postinstall": "node scripts/copy-pdfjs-assets.mjs",

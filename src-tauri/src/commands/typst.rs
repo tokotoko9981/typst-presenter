@@ -29,6 +29,9 @@ const TYPST_EXE_NAME: &str = "typst";
 const SHORT_CMD_TIMEOUT: Duration = Duration::from_secs(10);
 const COMPILE_CMD_TIMEOUT: Duration = Duration::from_secs(60);
 const CMD_POLL_INTERVAL: Duration = Duration::from_millis(25);
+const MAX_COMMAND_OUTPUT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_COMPILED_PDF_BYTES: u64 = 256 * 1024 * 1024;
+static TEMP_PDF_NONCE: AtomicU64 = AtomicU64::new(1);
 
 const WATCHED_EXTENSIONS: &[&str] = &[
     "typ", "bib", "yml", "yaml", "json", "csv", "toml", "png", "jpg", "jpeg", "svg",
@@ -155,6 +158,61 @@ fn format_timeout(timeout: Duration) -> String {
     }
 }
 
+fn read_pipe_capped<R: Read>(mut reader: R, max_bytes: usize) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut chunk = [0u8; 8192];
+    loop {
+        match reader.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                if out.len() < max_bytes {
+                    let take = (max_bytes - out.len()).min(n);
+                    out.extend_from_slice(&chunk[..take]);
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    out
+}
+
+fn create_isolated_temp_pdf_path(build_id: u64) -> Result<(PathBuf, PathBuf), String> {
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let nonce = TEMP_PDF_NONCE.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "typst-presenter-build-{}-{build_id}-{nanos}-{nonce}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir)
+        .map_err(|e| format!("Failed to create temporary build directory: {e}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    let pdf_path = dir.join("output.pdf");
+    Ok((dir, pdf_path))
+}
+
+fn read_compiled_pdf_capped(path: &Path, max_bytes: u64) -> Result<Vec<u8>, String> {
+    let meta = std::fs::symlink_metadata(path)
+        .map_err(|e| format!("Failed to inspect compiled PDF metadata: {e}"))?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return Err("Compiled PDF output is not a regular file.".to_string());
+    }
+    if meta.len() > max_bytes {
+        return Err(format!(
+            "Compiled PDF exceeds maximum allowed size ({} bytes > {} bytes).",
+            meta.len(),
+            max_bytes
+        ));
+    }
+    std::fs::read(path).map_err(|e| format!("Failed to read compiled PDF: {e}"))
+}
+
 fn run_command_with_timeout(
     cmd: &mut Command,
     timeout: Duration,
@@ -173,23 +231,23 @@ fn run_command_with_timeout(
         .spawn()
         .map_err(|e| format!("Failed to spawn command: {e}"))?;
 
-    let mut stdout_pipe = child.stdout.take();
-    let mut stderr_pipe = child.stderr.take();
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
 
     let stdout_handle = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(ref mut pipe) = stdout_pipe {
-            let _ = pipe.read_to_end(&mut buf);
+        if let Some(pipe) = stdout_pipe {
+            read_pipe_capped(pipe, MAX_COMMAND_OUTPUT_BYTES)
+        } else {
+            Vec::new()
         }
-        buf
     });
 
     let stderr_handle = std::thread::spawn(move || {
-        let mut buf = Vec::new();
-        if let Some(ref mut pipe) = stderr_pipe {
-            let _ = pipe.read_to_end(&mut buf);
+        if let Some(pipe) = stderr_pipe {
+            read_pipe_capped(pipe, MAX_COMMAND_OUTPUT_BYTES)
+        } else {
+            Vec::new()
         }
-        buf
     });
 
     let started = Instant::now();
@@ -813,16 +871,31 @@ pub fn compile_typst_blocking(
             }
         };
 
-    let tmp_pdf = std::env::temp_dir().join(format!(
-        "typst-presenter-{}-{build_id}.pdf",
-        std::process::id()
-    ));
+    let (tmp_dir, tmp_pdf) = match create_isolated_temp_pdf_path(build_id) {
+        Ok(pair) => pair,
+        Err(err_msg) => {
+            let evt = TypstCompileResultEvent {
+                build_id,
+                file_path: file_path_str,
+                file_name,
+                ok: false,
+                duration_ms: started.elapsed().as_millis() as u64,
+                byte_length: None,
+                stderr: err_msg,
+                exit_code: None,
+                pdfpc_query_json: None,
+            };
+            emit_compile_result(app, &evt, cancel_token);
+            return evt;
+        }
+    };
 
     compile_cmd
         .arg("compile")
         .arg("--diagnostic-format")
         .arg("short");
     if let Err(err_msg) = append_common_typst_args(&mut compile_cmd, options, file_path.parent()) {
+        let _ = std::fs::remove_dir_all(&tmp_dir);
         let evt = TypstCompileResultEvent {
             build_id,
             file_path: file_path_str,
@@ -842,7 +915,7 @@ pub fn compile_typst_blocking(
     let output = match run_command_with_timeout(&mut compile_cmd, COMPILE_CMD_TIMEOUT, stop_flag) {
         Ok(out) => out,
         Err(err) => {
-            let _ = std::fs::remove_file(&tmp_pdf);
+            let _ = std::fs::remove_dir_all(&tmp_dir);
             let evt = TypstCompileResultEvent {
                 build_id,
                 file_path: file_path_str,
@@ -864,7 +937,7 @@ pub fn compile_typst_blocking(
 
     if !output.status.success() {
         // Live Compile Guard: keep `last_good_pdf` untouched on failure.
-        let _ = std::fs::remove_file(&tmp_pdf);
+        let _ = std::fs::remove_dir_all(&tmp_dir);
         let evt = TypstCompileResultEvent {
             build_id,
             file_path: file_path_str,
@@ -880,13 +953,13 @@ pub fn compile_typst_blocking(
         return evt;
     }
 
-    let pdf_bytes = match std::fs::read(&tmp_pdf) {
+    let pdf_bytes = match read_compiled_pdf_capped(&tmp_pdf, MAX_COMPILED_PDF_BYTES) {
         Ok(bytes) => {
-            let _ = std::fs::remove_file(&tmp_pdf);
+            let _ = std::fs::remove_dir_all(&tmp_dir);
             bytes
         }
         Err(err) => {
-            let _ = std::fs::remove_file(&tmp_pdf);
+            let _ = std::fs::remove_dir_all(&tmp_dir);
             let evt = TypstCompileResultEvent {
                 build_id,
                 file_path: file_path_str,
@@ -2054,5 +2127,60 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn read_pipe_capped_truncates_at_limit_and_drains_remaining() {
+        let payload = vec![b'a'; 20_000];
+        let capped = read_pipe_capped(std::io::Cursor::new(payload), 1024);
+        assert_eq!(capped.len(), 1024);
+        assert!(capped.iter().all(|&b| b == b'a'));
+    }
+
+    #[test]
+    fn read_compiled_pdf_capped_enforces_size_limit_and_isolated_dir() {
+        let (dir, pdf) = create_isolated_temp_pdf_path(42).unwrap();
+        assert!(dir.is_dir());
+        std::fs::write(&pdf, b"%PDF-1.4
+1234567890").unwrap();
+
+        let ok_bytes = read_compiled_pdf_capped(&pdf, 64).unwrap();
+        assert_eq!(ok_bytes, b"%PDF-1.4
+1234567890");
+
+        let err = read_compiled_pdf_capped(&pdf, 8).unwrap_err();
+        assert!(err.contains("exceeds maximum allowed size"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_resolves_relative_options_and_rejects_unc_and_missing_exe() {
+        let workspace = unique_temp_dir("tp-typst-win-opts");
+        let deck_dir = workspace.join("slides");
+        let fonts_dir = deck_dir.join("fonts");
+        std::fs::create_dir_all(&fonts_dir).unwrap();
+
+        let resolved_fonts = resolve_typst_option_path(r".\fonts", Some(&deck_dir))
+            .unwrap()
+            .expect("relative fonts path should resolve");
+        assert_eq!(
+            std::fs::canonicalize(&resolved_fonts).unwrap(),
+            std::fs::canonicalize(&fonts_dir).unwrap()
+        );
+
+        let err_unc = validate_custom_typst_path(r"\\server\share\typst.exe").unwrap_err();
+        assert!(err_unc.contains("UNC"));
+
+        let missing = workspace.join("missing-typst.exe");
+        let err_missing = validate_custom_typst_path(&missing.to_string_lossy()).unwrap_err();
+        assert!(
+            err_missing.contains("does not exist")
+                || err_missing.contains("not found")
+                || err_missing.contains("inspect")
+        );
+
+        let _ = std::fs::remove_dir_all(&workspace);
     }
 }

@@ -27,6 +27,7 @@ export function parseTypstDiagnostics(stderr: string): TypstDiagnostic[] {
 
   const results: TypstDiagnostic[] = [];
   const shortLineRe = /^(.+?):(\d+):(\d+):\s*(error|warning):\s*(.+)$/i;
+  const plainSeverityRe = /^(error|warning):\s*(.+)$/i;
 
   for (const rawLine of normalized.split('\n')) {
     const line = rawLine.trim();
@@ -42,6 +43,16 @@ export function parseTypstDiagnostics(stderr: string): TypstDiagnostic[] {
         column: Number.isFinite(parsedCol) ? parsedCol : undefined,
         severity: match[4]!.toLowerCase() === 'warning' ? 'warning' : 'error',
         message: match[5]!.trim(),
+        raw: line,
+      });
+      continue;
+    }
+
+    const plainMatch = line.match(plainSeverityRe);
+    if (plainMatch) {
+      results.push({
+        severity: plainMatch[1]!.toLowerCase() === 'warning' ? 'warning' : 'error',
+        message: plainMatch[2]!.trim(),
         raw: line,
       });
     }

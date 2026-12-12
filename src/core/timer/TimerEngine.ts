@@ -79,12 +79,15 @@ export function computeTimerSnapshot(params: {
   slideTargetSeconds?: number;
   nowMs?: number;
 }): TimerSnapshot {
-  const now = params.nowMs ?? Date.now();
+  const now =
+    typeof params.nowMs === 'number' && Number.isFinite(params.nowMs) ? params.nowMs : Date.now();
   const safeAccum = Number.isFinite(params.accumulatedElapsedMs)
     ? Math.max(0, params.accumulatedElapsedMs)
     : 0;
   const activeDelta =
-    params.running && params.lastResumeTimestampMs !== null
+    params.running &&
+    params.lastResumeTimestampMs !== null &&
+    Number.isFinite(params.lastResumeTimestampMs)
       ? Math.max(0, now - params.lastResumeTimestampMs)
       : 0;
   const totalElapsedMs = safeAccum + activeDelta;
@@ -93,7 +96,9 @@ export function computeTimerSnapshot(params: {
     ? Math.max(0, params.slideAccumulatedElapsedMs)
     : 0;
   const slideDelta =
-    params.running && params.slideLastResumeTimestampMs !== null
+    params.running &&
+    params.slideLastResumeTimestampMs !== null &&
+    Number.isFinite(params.slideLastResumeTimestampMs)
       ? Math.max(0, now - params.slideLastResumeTimestampMs)
       : 0;
   const slideElapsedMs = safeSlideAccum + slideDelta;

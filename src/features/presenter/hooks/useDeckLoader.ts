@@ -33,7 +33,7 @@ import {
   DEFAULT_PREFS,
   storageService,
 } from '../../../core/storage/StorageService.ts';
-import type { PresenterPrefs, StoredDeckRecord } from '../../../core/storage/types.ts';
+import type { PresenterPrefs, StoredDeckMeta } from '../../../core/storage/types.ts';
 import type { InkStroke, QrOverlayState, SyncMessage } from '../../../core/sync/types.ts';
 import {
   mergeEmbeddedWithTypstQuery,
@@ -105,7 +105,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   const [cropMode, setCropMode] = useState<CropMode>('full');
   const [swapSplitHalves, setSwapSplitHalves] = useState<boolean>(false);
   const [splitBannerDismissed, setSplitBannerDismissed] = useState<boolean>(false);
-  const [recentDecks, setRecentDecks] = useState<StoredDeckRecord[]>([]);
+  const [recentDecks, setRecentDecks] = useState<StoredDeckMeta[]>([]);
   const [fsAccessSupported] = useState<boolean>(() => isFileSystemAccessSupported());
   const [pdfWatchStatus, setPdfWatchStatus] = useState<WatchStatus>(() =>
     fileWatchRef.current!.getPdfStatus(),
@@ -141,12 +141,20 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   }, []);
 
   useEffect(() => {
+    const unsubscribeStorageError = storageService.onStorageError((err) => {
+      if (err.code === 'QUOTA_EXCEEDED') {
+        bridgeRef.current?.setErrorMessage(
+          'Storage quota exceeded: unable to persist deck data locally.',
+        );
+      }
+    });
     return () => {
+      unsubscribeStorageError();
       deckOpSeqRef.current += 1;
       fileWatchRef.current?.stopAll();
       void engineRef.current?.destroy();
     };
-  }, []);
+  }, [bridgeRef]);
 
   // Restore preferences & most recent deck from IndexedDB on initial mount
   useEffect(() => {
@@ -772,7 +780,6 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       }
 
       try {
-        const clonedForStorage = record.bytes.slice(0);
         const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
         if (deckOpSeqRef.current !== opSeq) return;
         const restoredPage = Math.max(
@@ -795,11 +802,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         deps.setIsEditingNotes(false);
         deps.resetRehearsalTracker(restoredPage);
 
-        await storageService.saveDeck({
-          deckId: loadedMeta.deckId,
-          fileName: loadedMeta.fileName,
-          byteLength: loadedMeta.byteLength,
-          bytes: clonedForStorage,
+        await storageService.updateDeckState(loadedMeta.deckId, {
           lastOpenedAt: Date.now(),
           currentPage: restoredPage,
           cropMode: restoredCrop,

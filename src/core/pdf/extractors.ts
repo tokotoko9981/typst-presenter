@@ -1,5 +1,13 @@
-import { sanitizeQrUrl } from '../qr/qrUrl.ts';
-import { parseValidHHMM } from '../timer/TimerEngine.ts';
+import {
+  extractTargetDirectiveOutsideCodeFences,
+  isValidPageNumber,
+  parseFrontmatterConfig,
+  parseJsonOrPdfpcCore,
+  parsePositivePageNumber,
+  splitByCodeFences,
+  splitMarkdownBySlideMarkersOutsideCodeFences,
+  type NormalizedNotesConfig,
+} from '../notes/notesParserCore.ts';
 import type { LoadedDeckMeta, OutlineNode } from './types.ts';
 
 export interface PdfOutlineItemLike {
@@ -140,7 +148,7 @@ export function mergePageNote(
   incoming: string,
 ): void {
   const trimmed = incoming.trim();
-  if (!Number.isInteger(pageNumber) || pageNumber < 1 || trimmed.length === 0) {
+  if (!isValidPageNumber(pageNumber) || trimmed.length === 0) {
     return;
   }
   const existing = target[pageNumber];
@@ -157,67 +165,37 @@ export function mergePageNote(
   target[pageNumber] = `${existing}\n\n${trimmed}`;
 }
 
-function extractNoteTextFromUnknown(value: unknown): string {
-  if (typeof value === 'string') {
-    return value.trim();
-  }
-  if (Array.isArray(value)) {
-    return value
-      .map((item) => extractNoteTextFromUnknown(item))
-      .filter((part) => part.length > 0)
-      .join('\n\n');
-  }
-  if (value && typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
-    const candidate = obj.markdown ?? obj.note ?? obj.notes ?? obj.text ?? obj.content;
-    if (candidate !== undefined) {
-      return extractNoteTextFromUnknown(candidate);
-    }
-  }
-  return '';
+function toExtractedPdfpcConfig(
+  cfg: NormalizedNotesConfig,
+): LoadedDeckMeta['extractedPdfpcConfig'] | undefined {
+  const out: NonNullable<LoadedDeckMeta['extractedPdfpcConfig']> = {};
+  if (cfg.durationMinutes !== undefined) out.durationMinutes = cfg.durationMinutes;
+  if (cfg.lastMinutesWarning !== undefined) out.lastMinutes = cfg.lastMinutesWarning;
+  if (cfg.noteFontSizePx !== undefined) out.noteFontSize = cfg.noteFontSizePx;
+  if (cfg.endTimeHHMM !== undefined) out.endTimeHHMM = cfg.endTimeHHMM;
+  if (cfg.qrUrl !== undefined) out.qrUrl = cfg.qrUrl;
+  if (cfg.qrLabel !== undefined) out.qrLabel = cfg.qrLabel;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function splitMarkdownByHr(text: string): string[] {
-  const withoutFrontmatter = text.replace(
-    /^---[ \t]*\n(?:[\s\S]*?\n)?---[ \t]*(?:\n|$)/,
-    '',
-  );
-  if (withoutFrontmatter.length === 0) {
+function splitMarkdownByHr(body: string): string[] {
+  if (body.length === 0) {
     return [];
   }
-
-  const lines = withoutFrontmatter.split('\n');
   const parts: string[] = [];
   let currentLines: string[] = [];
-  let activeFence: { char: '`' | '~'; length: number } | null = null;
 
-  for (const line of lines) {
-    if (activeFence === null) {
-      const fenceOpen = line.match(/^[ \t]*(`{3,}|~{3,})(.*)$/);
-      if (fenceOpen) {
-        const marker = fenceOpen[1]!;
-        const fenceChar = marker[0] as '`' | '~';
-        const rest = fenceOpen[2] ?? '';
-        if (fenceChar === '~' || !rest.includes('`')) {
-          activeFence = { char: fenceChar, length: marker.length };
-          currentLines.push(line);
-          continue;
-        }
-      }
+  for (const seg of splitByCodeFences(body)) {
+    if (seg.fenced) {
+      currentLines.push(seg.content);
+      continue;
+    }
+    for (const line of seg.content.split('\n')) {
       if (/^[ \t]*---[ \t]*$/.test(line)) {
         parts.push(currentLines.join('\n'));
         currentLines = [];
-        continue;
-      }
-      currentLines.push(line);
-    } else {
-      currentLines.push(line);
-      const fenceClose = line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
-      if (fenceClose) {
-        const marker = fenceClose[1]!;
-        if (marker[0] === activeFence.char && marker.length >= activeFence.length) {
-          activeFence = null;
-        }
+      } else {
+        currentLines.push(line);
       }
     }
   }
@@ -231,63 +209,11 @@ function extractTargetDirectiveFromText(
   pageNum: number,
   targets: Record<number, number>,
 ): void {
-  const matches = rawText.matchAll(/^[ \t]*<!--\s*target:\s*(\d+)\s*-->[ \t]*$/gim);
-  for (const m of matches) {
-    const sec = Number.parseInt(m[1]!, 10);
-    if (Number.isFinite(sec) && sec > 0) {
-      targets[pageNum] = sec;
-    }
+  if (!isValidPageNumber(pageNum)) return;
+  const { targetSeconds } = extractTargetDirectiveOutsideCodeFences(rawText, false);
+  if (targetSeconds !== undefined) {
+    targets[pageNum] = targetSeconds;
   }
-}
-
-function extractLeadingFrontmatterConfig(
-  text: string,
-): { body: string; config?: NonNullable<LoadedDeckMeta['extractedPdfpcConfig']> } {
-  const m = text.match(/^---[ \t]*\n([\s\S]*?\n)?---[ \t]*(?:\n|$)/);
-  if (!m) {
-    return { body: text };
-  }
-  const rawYaml = m[1] ?? '';
-  const body = text.slice(m[0].length);
-  const cfg: NonNullable<LoadedDeckMeta['extractedPdfpcConfig']> = {};
-
-  for (const line of rawYaml.split('\n')) {
-    const kv = line.match(/^[ \t]*([A-Za-z0-9_-]+)[ \t]*:[ \t]*(.+?)[ \t]*$/);
-    if (!kv) continue;
-    const key = kv[1]!.toLowerCase();
-    const val = kv[2]!.replace(/^['"]|['"]$/g, '').trim();
-    if (key === 'duration' || key === 'durationminutes') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num > 0) cfg.durationMinutes = num;
-    } else if (key === 'lastminutes' || key === 'lastminuteswarning') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num >= 0) cfg.lastMinutes = num;
-    } else if (key === 'notefontsize' || key === 'notefontsizepx') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num > 0) cfg.noteFontSize = num;
-    } else if ((key === 'endtime' || key === 'endtimehhmm') && parseValidHHMM(val) !== null) {
-      cfg.endTimeHHMM = val;
-    } else if (key === 'qrurl' || key === 'qr_url' || key === 'qr') {
-      const validQrUrl = sanitizeQrUrl(val);
-      if (validQrUrl !== null) cfg.qrUrl = validQrUrl;
-    } else if ((key === 'qrlabel' || key === 'qr_label') && val.length > 0) {
-      cfg.qrLabel = val;
-    }
-  }
-
-  return Object.keys(cfg).length > 0 ? { body, config: cfg } : { body };
-}
-
-function extractTargetFromUnknown(value: unknown): number | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return undefined;
-  }
-  const obj = value as Record<string, unknown>;
-  const candidate = obj.targetSeconds ?? obj.target;
-  if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0) {
-    return Math.round(candidate);
-  }
-  return undefined;
 }
 
 function parseMarkdownNotes(
@@ -300,27 +226,22 @@ function parseMarkdownNotes(
 
   const slideMatch = fileName.match(/notes-slide-(\d+)\.(?:md|markdown|txt)$/i);
   if (slideMatch) {
-    const pageNum = Number.parseInt(slideMatch[1]!, 10);
-    extractTargetDirectiveFromText(normalized, pageNum, targets);
-    mergePageNote(notes, pageNum, normalized);
+    const pageNum = parsePositivePageNumber(slideMatch[1]!);
+    if (pageNum !== null) {
+      extractTargetDirectiveFromText(normalized, pageNum, targets);
+      mergePageNote(notes, pageNum, normalized);
+    }
     return undefined;
   }
 
-  const { body, config } = extractLeadingFrontmatterConfig(normalized);
+  const { body, config: rawConfig } = parseFrontmatterConfig(normalized);
+  const config = toExtractedPdfpcConfig(rawConfig);
 
-  const markerRegex = /^[ \t]*<!--\s*slide:\s*(\d+)\s*-->[ \t]*$/gim;
-  const matches = Array.from(body.matchAll(markerRegex));
-  if (matches.length > 0) {
-    for (let i = 0; i < matches.length; i += 1) {
-      const m = matches[i]!;
-      const pageNum = Number.parseInt(m[1]!, 10);
-      const start = (m.index ?? 0) + m[0].length;
-      const end =
-        i + 1 < matches.length ? (matches[i + 1]!.index ?? body.length) : body.length;
-      let block = body.slice(start, end).trim();
-      block = block.replace(/(?:^|\n)[ \t]*---[ \t]*$/, '').trim();
-      extractTargetDirectiveFromText(block, pageNum, targets);
-      mergePageNote(notes, pageNum, block);
+  const markerBlocks = splitMarkdownBySlideMarkersOutsideCodeFences(body);
+  if (markerBlocks !== null) {
+    for (const { pageNum, rawBlock } of markerBlocks) {
+      extractTargetDirectiveFromText(rawBlock, pageNum, targets);
+      mergePageNote(notes, pageNum, rawBlock);
     }
     return config;
   }
@@ -426,185 +347,19 @@ export async function parseNotesAttachments(
     const decoded = decoder.decode(content);
 
     if (lowerName.endsWith('.pdfpc') || lowerName.endsWith('.json')) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(decoded);
-      } catch {
+      const parsedCore = parseJsonOrPdfpcCore(decoded, fileName, 'lenient');
+      if (!parsedCore) {
         continue;
       }
-
-      if (!parsed || typeof parsed !== 'object') {
-        const presioMatch = lowerName.match(/notes-slide-(\d+)\.json$/i);
-        if (presioMatch) {
-          const pageNum = Number.parseInt(presioMatch[1]!, 10);
-          mergePageNote(notes, pageNum, extractNoteTextFromUnknown(parsed));
+      mergePdfpcConfig(toExtractedPdfpcConfig(parsedCore.config));
+      for (const [pageStr, entry] of Object.entries(parsedCore.slides)) {
+        const pageNum = parsePositivePageNumber(pageStr);
+        if (pageNum === null) continue;
+        if (entry.targetSeconds !== undefined) {
+          targets[pageNum] = entry.targetSeconds;
         }
-        continue;
-      }
-
-      const obj = parsed as Record<string, unknown>;
-
-      // .pdfpc v2 JSON format (pages[] with 0-based idx)
-      if (Array.isArray(obj.pages) || 'pdfpcFormat' in obj) {
-        const cfg: NonNullable<LoadedDeckMeta['extractedPdfpcConfig']> = {};
-        if (typeof obj.duration === 'number' && Number.isFinite(obj.duration) && obj.duration > 0) {
-          cfg.durationMinutes = obj.duration;
-        }
-        if (
-          typeof obj.lastMinutes === 'number' &&
-          Number.isFinite(obj.lastMinutes) &&
-          obj.lastMinutes >= 0
-        ) {
-          cfg.lastMinutes = obj.lastMinutes;
-        }
-        if (
-          typeof obj.noteFontSize === 'number' &&
-          Number.isFinite(obj.noteFontSize) &&
-          obj.noteFontSize > 0
-        ) {
-          cfg.noteFontSize = obj.noteFontSize;
-        }
-        if (Object.keys(cfg).length > 0) {
-          pdfpcConfig = { ...pdfpcConfig, ...cfg };
-        }
-        if (Array.isArray(obj.pages)) {
-          for (const pageEntry of obj.pages) {
-            if (!pageEntry || typeof pageEntry !== 'object') continue;
-            const entry = pageEntry as Record<string, unknown>;
-            if (typeof entry.idx === 'number' && Number.isInteger(entry.idx) && entry.idx >= 0) {
-              const noteStr = extractNoteTextFromUnknown(entry.note ?? entry.notes ?? '');
-              mergePageNote(notes, entry.idx + 1, noteStr);
-            }
-          }
-        }
-        continue;
-      }
-
-      // Presio per-slide attachment: notes-slide-<N>.json
-      const presioMatch = lowerName.match(/notes-slide-(\d+)\.json$/i);
-      if (presioMatch) {
-        const pageNum = Number.parseInt(presioMatch[1]!, 10);
-        const t = extractTargetFromUnknown(parsed);
-        if (t !== undefined) {
-          targets[pageNum] = t;
-        }
-        mergePageNote(notes, pageNum, extractNoteTextFromUnknown(parsed));
-        continue;
-      }
-
-      // Optional top-level bundle / presenter config fields in JSON attachment
-      const jsonCfg: NonNullable<LoadedDeckMeta['extractedPdfpcConfig']> = {};
-      if (
-        typeof obj.globalTargetSeconds === 'number' &&
-        Number.isFinite(obj.globalTargetSeconds) &&
-        obj.globalTargetSeconds > 0
-      ) {
-        jsonCfg.durationMinutes = Math.max(1, Math.round(obj.globalTargetSeconds / 60));
-      } else if (
-        typeof obj.duration === 'number' &&
-        Number.isFinite(obj.duration) &&
-        obj.duration > 0
-      ) {
-        jsonCfg.durationMinutes = obj.duration;
-      }
-      if (
-        typeof obj.lastMinutesWarning === 'number' &&
-        Number.isFinite(obj.lastMinutesWarning) &&
-        obj.lastMinutesWarning >= 0
-      ) {
-        jsonCfg.lastMinutes = obj.lastMinutesWarning;
-      } else if (
-        typeof obj.lastMinutes === 'number' &&
-        Number.isFinite(obj.lastMinutes) &&
-        obj.lastMinutes >= 0
-      ) {
-        jsonCfg.lastMinutes = obj.lastMinutes;
-      }
-      if (
-        typeof obj.noteFontSizePx === 'number' &&
-        Number.isFinite(obj.noteFontSizePx) &&
-        obj.noteFontSizePx > 0
-      ) {
-        jsonCfg.noteFontSize = obj.noteFontSizePx;
-      } else if (
-        typeof obj.noteFontSize === 'number' &&
-        Number.isFinite(obj.noteFontSize) &&
-        obj.noteFontSize > 0
-      ) {
-        jsonCfg.noteFontSize = obj.noteFontSize;
-      }
-      const rawEndTime =
-        typeof obj.endTimeHHMM === 'string'
-          ? obj.endTimeHHMM
-          : typeof obj.endTime === 'string'
-            ? obj.endTime
-            : undefined;
-      if (rawEndTime && parseValidHHMM(rawEndTime) !== null) {
-        jsonCfg.endTimeHHMM = rawEndTime.trim();
-      }
-      const validQrUrl = sanitizeQrUrl(obj.qrUrl);
-      if (validQrUrl !== null) {
-        jsonCfg.qrUrl = validQrUrl;
-      }
-      if (typeof obj.qrLabel === 'string' && obj.qrLabel.trim().length > 0) {
-        jsonCfg.qrLabel = obj.qrLabel.trim();
-      }
-      mergePdfpcConfig(jsonCfg);
-
-      // Array-shaped slides: { slides: [...] } (e.g., strings or { page/slide/idx, markdown/note })
-      if (Array.isArray(obj.slides)) {
-        for (let idx = 0; idx < obj.slides.length; idx += 1) {
-          const item = obj.slides[idx];
-          let pageNum = idx + 1;
-          if (item && typeof item === 'object' && !Array.isArray(item)) {
-            const rec = item as Record<string, unknown>;
-            if ('page' in rec && rec.page !== undefined) {
-              if (typeof rec.page === 'number' && Number.isInteger(rec.page) && rec.page >= 1) {
-                pageNum = rec.page;
-              } else {
-                continue;
-              }
-            } else if ('slide' in rec && rec.slide !== undefined) {
-              if (typeof rec.slide === 'number' && Number.isInteger(rec.slide) && rec.slide >= 1) {
-                pageNum = rec.slide;
-              } else {
-                continue;
-              }
-            } else if ('idx' in rec && rec.idx !== undefined) {
-              if (typeof rec.idx === 'number' && Number.isInteger(rec.idx) && rec.idx >= 0) {
-                pageNum = rec.idx + 1;
-              } else {
-                continue;
-              }
-            }
-          }
-          const t = extractTargetFromUnknown(item);
-          if (t !== undefined) {
-            targets[pageNum] = t;
-          }
-          mergePageNote(notes, pageNum, extractNoteTextFromUnknown(item));
-        }
-        continue;
-      }
-
-      if (Array.isArray(parsed)) {
-        continue;
-      }
-
-      // Generic JSON: { slides: { "1": "..." | { markdown: "..." } } } or { "1": "..." }
-      const slidesContainer =
-        obj.slides && typeof obj.slides === 'object' && !Array.isArray(obj.slides)
-          ? (obj.slides as Record<string, unknown>)
-          : obj;
-
-      for (const [key, val] of Object.entries(slidesContainer)) {
-        if (/^\d+$/.test(key)) {
-          const pageNum = Number.parseInt(key, 10);
-          const t = extractTargetFromUnknown(val);
-          if (t !== undefined) {
-            targets[pageNum] = t;
-          }
-          mergePageNote(notes, pageNum, extractNoteTextFromUnknown(val));
+        if (entry.markdown.length > 0) {
+          mergePageNote(notes, pageNum, entry.markdown);
         }
       }
       continue;

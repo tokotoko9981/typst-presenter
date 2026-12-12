@@ -16,6 +16,7 @@ export interface DeckNotesBundle {
   fileName: string;
   globalTargetSeconds: number;
   lastMinutesWarning: number;
+  /** @deprecated Kept for backward compatibility with older files; not applied to timer calculations. */
   endTimeHHMM?: string;
   qrUrl?: string;
   qrLabel?: string;
@@ -23,16 +24,32 @@ export interface DeckNotesBundle {
   slides: Record<number, SlideNoteEntry>;
 }
 
-export interface StoredDeckRecord {
+export interface StoredDeckMeta {
   deckId: string;
   fileName: string;
   byteLength: number;
-  bytes: ArrayBuffer;
   lastOpenedAt: number;
   currentPage?: number;
   cropMode?: CropMode;
   swapSplitHalves?: boolean;
   splitBannerDismissed?: boolean;
+}
+
+export interface StoredDeckBlob {
+  deckId: string;
+  bytes: ArrayBuffer;
+}
+
+export interface StoredDeckRecord extends StoredDeckMeta {
+  bytes: ArrayBuffer;
+}
+
+export type StorageWriteErrorCode = 'QUOTA_EXCEEDED' | 'WRITE_FAILED';
+
+export interface StorageWriteError {
+  code: StorageWriteErrorCode;
+  operation: string;
+  error: unknown;
 }
 
 export interface TypstCompileOptionPreset {
@@ -47,6 +64,7 @@ export interface PresenterPrefs {
   autoStartTimerOnFirstNav: boolean;
   countdownMinutes: number;
   lastMinutesWarning: number;
+  /** @deprecated Kept for backward compatibility; not applied to timer calculations. */
   endTimeHHMM: string;
   laserColor: string;
   penColor: string;

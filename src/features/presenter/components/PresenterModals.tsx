@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef } from 'react';
-import { ThumbnailCanvas } from '../../../components/ThumbnailCanvas.tsx';
+import { SlideGridModal } from './SlideGridModal.tsx';
 import type { TranslationDict } from '../../../core/i18n/translations.ts';
 import type { PdfEngine } from '../../../core/pdf/PdfEngine.ts';
 import type { CropRegion, LoadedDeckMeta, OutlineNode } from '../../../core/pdf/types.ts';
@@ -89,11 +89,9 @@ export function PresenterModals({
   onCloseGuardKeepPresenting,
   onCloseGuardForceExit,
 }: PresenterModalsProps) {
-  const gridDialogRef = useRef<HTMLDivElement>(null);
   const outlineDialogRef = useRef<HTMLDivElement>(null);
   const closeGuardDialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(gridDialogRef, activeModal === 'grid' && Boolean(meta));
   useDialogFocusTrap(outlineDialogRef, activeModal === 'outline');
   useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen);
 
@@ -127,63 +125,15 @@ export function PresenterModals({
     <>
       {/* Slide Grid Modal (G) */}
       {activeModal === 'grid' && meta && (
-        <div
-          ref={gridDialogRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Slide grid overview"
-          data-testid="slide-grid-dialog"
-          className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)]/95 p-6 text-[var(--tp-text-primary)] backdrop-blur-sm"
-        >
-          <div className="mb-4 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
-            <h2 className="text-base font-semibold tracking-tight text-[var(--tp-text-primary)]">
-              {t.gridOverviewTitle}
-            </h2>
-            <button
-              type="button"
-              onClick={onCloseModal}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-            >
-              {t.closeEsc}
-            </button>
-          </div>
-          <div className="grid flex-1 content-start grid-cols-3 gap-3 overflow-y-auto p-1 md:grid-cols-4">
-            {Array.from({ length: meta.numPages }, (_, i) => i + 1).map((pageNum) => (
-              <button
-                key={pageNum}
-                type="button"
-                data-testid={`slide-grid-tile-${pageNum}`}
-                aria-current={pageNum === currentPage ? 'page' : undefined}
-                onClick={() => {
-                  onNavigateToSlide(pageNum);
-                  onCloseModal();
-                }}
-                className={`flex w-full cursor-pointer flex-col items-center border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
-                  pageNum === currentPage
-                    ? 'border-[var(--tp-text-primary)] bg-[var(--tp-bg-elevated)]'
-                    : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] hover:border-[var(--tp-border-strong)]'
-                }`}
-              >
-                <span className="flex h-36 w-full items-center justify-center overflow-hidden bg-[var(--tp-bg-canvas)]">
-                  <ThumbnailCanvas
-                    engine={engine}
-                    deckId={meta.deckId}
-                    pageNumber={pageNum}
-                    cropRegion={slideRegion}
-                    targetWidth={280}
-                    targetHeight={136}
-                    testId={`thumb-canvas-${pageNum}`}
-                    ariaLabel={`Slide ${pageNum} thumbnail`}
-                  />
-                </span>
-                <span className="mt-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
-                  {t.slideLabel} {pageNum}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <SlideGridModal
+          t={t}
+          meta={meta}
+          engine={engine}
+          currentPage={currentPage}
+          slideRegion={slideRegion}
+          onCloseModal={onCloseModal}
+          onNavigateToSlide={onNavigateToSlide}
+        />
       )}
 
       {/* Outline Drawer (O) */}

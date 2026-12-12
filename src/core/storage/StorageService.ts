@@ -14,13 +14,18 @@ import {
 import type {
   DeckNotesBundle,
   PresenterPrefs,
+  StorageWriteError,
+  StoredDeckBlob,
+  StoredDeckMeta,
   StoredDeckRecord,
   TypstCompileOptionPreset,
 } from './types.ts';
 
-const DB_NAME = 'typst-presenter-db';
-const DB_VERSION = 1;
-const STORE_DECKS = 'decks';
+export const DB_NAME = 'typst-presenter-db';
+export const DB_VERSION = 2;
+export const STORE_LEGACY_DECKS = 'decks';
+export const STORE_DECK_META = 'deck_meta';
+export const STORE_DECK_BLOBS = 'deck_blobs';
 const STORE_NOTES = 'notes';
 const STORE_PREFS = 'prefs';
 const STORE_SESSIONS = 'sessions';
@@ -124,12 +129,120 @@ export function clampNoteFontSize(px: number): number {
   return Math.max(12, Math.min(40, Math.round(px)));
 }
 
-function clonePrefs(prefs: PresenterPrefs): PresenterPrefs {
-  return {
-    ...prefs,
-    typstCompileOptions: sanitizeTypstCompileOptionPreset(prefs.typstCompileOptions),
-    typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(prefs.typstCompileOptionsByFile),
+function clampFiniteNumber(raw: unknown, fallback: number, min: number, max: number): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return fallback;
+  }
+  return Math.max(min, Math.min(max, raw));
+}
+
+export function sanitizePresenterPrefs(raw: unknown): PresenterPrefs {
+  const obj = raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+
+  const sanitized: PresenterPrefs = {
+    noteFontSizePx: clampNoteFontSize(
+      typeof obj.noteFontSizePx === 'number' ? obj.noteFontSizePx : DEFAULT_PREFS.noteFontSizePx,
+    ),
+    autoStartTimerOnFirstNav:
+      typeof obj.autoStartTimerOnFirstNav === 'boolean'
+        ? obj.autoStartTimerOnFirstNav
+        : DEFAULT_PREFS.autoStartTimerOnFirstNav,
+    countdownMinutes: Math.round(
+      clampFiniteNumber(obj.countdownMinutes, DEFAULT_PREFS.countdownMinutes, 1, 600),
+    ),
+    lastMinutesWarning: Math.round(
+      clampFiniteNumber(obj.lastMinutesWarning, DEFAULT_PREFS.lastMinutesWarning, 0, 120),
+    ),
+    endTimeHHMM: typeof obj.endTimeHHMM === 'string' ? obj.endTimeHHMM : DEFAULT_PREFS.endTimeHHMM,
+    laserColor:
+      typeof obj.laserColor === 'string' && obj.laserColor.trim().length > 0
+        ? obj.laserColor.trim()
+        : DEFAULT_PREFS.laserColor,
+    penColor:
+      typeof obj.penColor === 'string' && obj.penColor.trim().length > 0
+        ? obj.penColor.trim()
+        : DEFAULT_PREFS.penColor,
+    penWidth: clampFiniteNumber(obj.penWidth, DEFAULT_PREFS.penWidth, 0.001, 0.1),
+    spotlightRadius: clampFiniteNumber(
+      obj.spotlightRadius,
+      DEFAULT_PREFS.spotlightRadius,
+      0.04,
+      0.5,
+    ),
+    activeDeckId:
+      typeof obj.activeDeckId === 'string' && obj.activeDeckId.length > 0 ? obj.activeDeckId : null,
+    chimeEnabled:
+      typeof obj.chimeEnabled === 'boolean' ? obj.chimeEnabled : DEFAULT_PREFS.chimeEnabled,
+    chimeVolume: clampFiniteNumber(obj.chimeVolume, DEFAULT_PREFS.chimeVolume ?? 0.7, 0, 1),
+    audienceProgressBar:
+      typeof obj.audienceProgressBar === 'boolean'
+        ? obj.audienceProgressBar
+        : DEFAULT_PREFS.audienceProgressBar,
+    shareNotesByPageLabel:
+      typeof obj.shareNotesByPageLabel === 'boolean'
+        ? obj.shareNotesByPageLabel
+        : DEFAULT_PREFS.shareNotesByPageLabel,
+    paneSplitRatio: clampPaneSplitRatio(
+      typeof obj.paneSplitRatio === 'number' ? obj.paneSplitRatio : DEFAULT_PANE_SPLIT_RATIO,
+    ),
+    readingSpeedPreset: normalizeReadingSpeedPreset(obj.readingSpeedPreset),
+    typstBinaryPath: typeof obj.typstBinaryPath === 'string' ? obj.typstBinaryPath.trim() : '',
+    typstCompileOptions: sanitizeTypstCompileOptionPreset(obj.typstCompileOptions),
+    typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(obj.typstCompileOptionsByFile),
   };
+
+  if (obj.locale === 'ja' || obj.locale === 'en') {
+    sanitized.locale = obj.locale;
+  }
+  if (obj.theme === 'dark' || obj.theme === 'light') {
+    sanitized.theme = obj.theme;
+  }
+
+  return sanitized;
+}
+
+function clonePrefs(prefs: PresenterPrefs): PresenterPrefs {
+  return sanitizePresenterPrefs(prefs);
+}
+
+function toDeckMeta(record: StoredDeckRecord | StoredDeckMeta): StoredDeckMeta {
+  const byteLength =
+    typeof record.byteLength === 'number' && Number.isFinite(record.byteLength) && record.byteLength >= 0
+      ? record.byteLength
+      : 'bytes' in record && record.bytes instanceof ArrayBuffer
+        ? record.bytes.byteLength
+        : 0;
+  return {
+    deckId: record.deckId,
+    fileName: record.fileName,
+    byteLength,
+    lastOpenedAt: record.lastOpenedAt || Date.now(),
+    ...(record.currentPage !== undefined ? { currentPage: record.currentPage } : {}),
+    ...(record.cropMode !== undefined ? { cropMode: record.cropMode } : {}),
+    ...(record.swapSplitHalves !== undefined ? { swapSplitHalves: record.swapSplitHalves } : {}),
+    ...(record.splitBannerDismissed !== undefined
+      ? { splitBannerDismissed: record.splitBannerDismissed }
+      : {}),
+  };
+}
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: unknown; code?: unknown };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  );
+}
+
+function isClosingOrInvalidStateError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = (err as { name?: unknown }).name;
+  return name === 'InvalidStateError' || name === 'TransactionInactiveError';
 }
 
 export class StorageService {
@@ -139,6 +252,30 @@ export class StorageService {
   private memPrefs: PresenterPrefs = clonePrefs(DEFAULT_PREFS);
   private readonly memSessions = new Map<string, StoredSessionSnapshot>();
   private prefsWriteQueue: Promise<unknown> = Promise.resolve();
+  private readonly deckStateQueues = new Map<string, Promise<unknown>>();
+  private readonly errorListeners = new Set<(err: StorageWriteError) => void>();
+
+  onStorageError(listener: (err: StorageWriteError) => void): () => void {
+    this.errorListeners.add(listener);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  private notifyStorageError(operation: string, error: unknown): void {
+    const payload: StorageWriteError = {
+      code: isQuotaExceededError(error) ? 'QUOTA_EXCEEDED' : 'WRITE_FAILED',
+      operation,
+      error,
+    };
+    for (const listener of this.errorListeners) {
+      try {
+        listener(payload);
+      } catch {
+        // Ignore listener errors so storage operations remain resilient.
+      }
+    }
+  }
 
   private openDb(): Promise<IDBDatabase | null> {
     if (this.dbPromise) return this.dbPromise;
@@ -168,9 +305,13 @@ export class StorageService {
         const req = indexedDB.open(DB_NAME, DB_VERSION);
         req.onupgradeneeded = () => {
           const db = req.result;
-          if (!db.objectStoreNames.contains(STORE_DECKS)) {
-            db.createObjectStore(STORE_DECKS, { keyPath: 'deckId' });
-          }
+          const tx = req.transaction;
+          const metaStore = db.objectStoreNames.contains(STORE_DECK_META)
+            ? tx?.objectStore(STORE_DECK_META) ?? null
+            : db.createObjectStore(STORE_DECK_META, { keyPath: 'deckId' });
+          const blobStore = db.objectStoreNames.contains(STORE_DECK_BLOBS)
+            ? tx?.objectStore(STORE_DECK_BLOBS) ?? null
+            : db.createObjectStore(STORE_DECK_BLOBS, { keyPath: 'deckId' });
           if (!db.objectStoreNames.contains(STORE_NOTES)) {
             db.createObjectStore(STORE_NOTES, { keyPath: 'deckId' });
           }
@@ -179,6 +320,58 @@ export class StorageService {
           }
           if (!db.objectStoreNames.contains(STORE_SESSIONS)) {
             db.createObjectStore(STORE_SESSIONS, { keyPath: 'sessionId' });
+          }
+
+          // Synchronous v1 -> v2 cursor migration (no Promise/await inside onupgradeneeded)
+          if (db.objectStoreNames.contains(STORE_LEGACY_DECKS)) {
+            if (tx && metaStore && blobStore) {
+              const legacyStore = tx.objectStore(STORE_LEGACY_DECKS);
+              const cursorReq = legacyStore.openCursor();
+              cursorReq.onsuccess = () => {
+                const cursor = cursorReq.result;
+                if (cursor) {
+                  const raw = cursor.value as Partial<StoredDeckRecord> | null;
+                  if (raw && typeof raw.deckId === 'string' && raw.deckId.length > 0) {
+                    const bytes = raw.bytes instanceof ArrayBuffer ? raw.bytes : null;
+                    const meta: StoredDeckMeta = {
+                      deckId: raw.deckId,
+                      fileName: typeof raw.fileName === 'string' ? raw.fileName : 'presentation.pdf',
+                      byteLength:
+                        typeof raw.byteLength === 'number' && Number.isFinite(raw.byteLength)
+                          ? raw.byteLength
+                          : bytes?.byteLength ?? 0,
+                      lastOpenedAt:
+                        typeof raw.lastOpenedAt === 'number' && Number.isFinite(raw.lastOpenedAt)
+                          ? raw.lastOpenedAt
+                          : Date.now(),
+                      ...(raw.currentPage !== undefined ? { currentPage: raw.currentPage } : {}),
+                      ...(raw.cropMode !== undefined ? { cropMode: raw.cropMode } : {}),
+                      ...(raw.swapSplitHalves !== undefined
+                        ? { swapSplitHalves: raw.swapSplitHalves }
+                        : {}),
+                      ...(raw.splitBannerDismissed !== undefined
+                        ? { splitBannerDismissed: raw.splitBannerDismissed }
+                        : {}),
+                    };
+                    metaStore.put(meta);
+                    if (bytes) {
+                      const blob: StoredDeckBlob = { deckId: raw.deckId, bytes };
+                      blobStore.put(blob);
+                    }
+                  }
+                  if (typeof cursor.delete === 'function') {
+                    cursor.delete();
+                  } else if (raw && typeof raw.deckId === 'string') {
+                    legacyStore.delete(raw.deckId);
+                  }
+                  cursor.continue();
+                } else {
+                  db.deleteObjectStore(STORE_LEGACY_DECKS);
+                }
+              };
+            } else {
+              db.deleteObjectStore(STORE_LEGACY_DECKS);
+            }
           }
         };
         req.onsuccess = () => {
@@ -210,10 +403,100 @@ export class StorageService {
     return pending;
   }
 
+  private async runDeckWriteTx(
+    db: IDBDatabase,
+    meta: StoredDeckMeta,
+    blob: StoredDeckBlob,
+    evictAllOthers: boolean,
+  ): Promise<{ ok: boolean; error?: unknown }> {
+    return new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+      let finished = false;
+      const finish = (ok: boolean, error?: unknown) => {
+        if (finished) return;
+        finished = true;
+        resolve({ ok, error });
+      };
+      try {
+        const tx = db.transaction([STORE_DECK_META, STORE_DECK_BLOBS], 'readwrite');
+        const metaStore = tx.objectStore(STORE_DECK_META);
+        const blobStore = tx.objectStore(STORE_DECK_BLOBS);
+
+        const putAll = () => {
+          metaStore.put(meta);
+          blobStore.put(blob);
+
+          const getAllReq = metaStore.getAll();
+          getAllReq.onsuccess = () => {
+            const all = ((getAllReq.result as StoredDeckMeta[]) ?? []).slice();
+            all.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+            const maxKeep = evictAllOthers ? 1 : MAX_STORED_DECKS;
+            const keepIds = new Set<string>();
+            if (evictAllOthers) {
+              keepIds.add(meta.deckId);
+              for (const item of all) {
+                if (item.deckId !== meta.deckId) {
+                  metaStore.delete(item.deckId);
+                  blobStore.delete(item.deckId);
+                }
+              }
+            } else {
+              const kept = all.slice(0, maxKeep);
+              for (const item of kept) {
+                keepIds.add(item.deckId);
+              }
+              for (const old of all.slice(maxKeep)) {
+                metaStore.delete(old.deckId);
+                blobStore.delete(old.deckId);
+              }
+            }
+
+            if (typeof blobStore.getAllKeys === 'function') {
+              const keysReq = blobStore.getAllKeys();
+              keysReq.onsuccess = () => {
+                const blobKeys = (keysReq.result as IDBValidKey[]) ?? [];
+                for (const key of blobKeys) {
+                  if (typeof key === 'string' && !keepIds.has(key)) {
+                    blobStore.delete(key);
+                  }
+                }
+              };
+            }
+          };
+        };
+
+        if (evictAllOthers) {
+          const existingMetaReq = metaStore.getAllKeys?.();
+          if (existingMetaReq) {
+            existingMetaReq.onsuccess = () => {
+              for (const key of (existingMetaReq.result as IDBValidKey[]) ?? []) {
+                if (typeof key === 'string' && key !== meta.deckId) {
+                  metaStore.delete(key);
+                  blobStore.delete(key);
+                }
+              }
+              putAll();
+            };
+          } else {
+            putAll();
+          }
+        } else {
+          putAll();
+        }
+
+        tx.oncomplete = () => finish(true);
+        tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+        tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+      } catch (err) {
+        finish(false, err);
+      }
+    });
+  }
+
   async saveDeck(record: StoredDeckRecord): Promise<void> {
     const clonedBytes = record.bytes.slice(0);
     const entry: StoredDeckRecord = {
       ...record,
+      byteLength: record.byteLength || clonedBytes.byteLength,
       bytes: clonedBytes,
       lastOpenedAt: record.lastOpenedAt || Date.now(),
     };
@@ -221,46 +504,119 @@ export class StorageService {
     this.memDecks.set(entry.deckId, entry);
     this.evictMemDecks();
 
-    const db = await this.openDb();
+    const meta = toDeckMeta(entry);
+    const blob: StoredDeckBlob = { deckId: entry.deckId, bytes: clonedBytes };
+
+    let db = await this.openDb();
     if (!db) return;
 
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_DECKS, 'readwrite');
-        const store = tx.objectStore(STORE_DECKS);
-        store.put(entry);
-
-        const getAllReq = store.getAll();
-        getAllReq.onsuccess = () => {
-          const all = (getAllReq.result as StoredDeckRecord[]) ?? [];
-          if (all.length > MAX_STORED_DECKS) {
-            all.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
-            const toDelete = all.slice(MAX_STORED_DECKS);
-            for (const old of toDelete) {
-              store.delete(old.deckId);
-            }
-          }
-        };
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
-      } catch {
-        resolve();
+    let result = await this.runDeckWriteTx(db, meta, blob, false);
+    if (!result.ok && isClosingOrInvalidStateError(result.error)) {
+      this.dbPromise = null;
+      db = await this.openDb();
+      if (db) {
+        result = await this.runDeckWriteTx(db, meta, blob, false);
       }
-    });
+    }
+
+    if (!result.ok && isQuotaExceededError(result.error) && db) {
+      // Aggressive eviction retry: clear older decks and retry saving the new deck once
+      for (const existingId of Array.from(this.memDecks.keys())) {
+        if (existingId !== entry.deckId) {
+          this.memDecks.delete(existingId);
+        }
+      }
+      result = await this.runDeckWriteTx(db, meta, blob, true);
+    }
+
+    if (!result.ok) {
+      this.notifyStorageError('saveDeck', result.error);
+    }
   }
 
   async updateDeckState(
     deckId: string,
-    patch: Partial<Pick<StoredDeckRecord, 'currentPage' | 'cropMode' | 'swapSplitHalves' | 'splitBannerDismissed'>>,
+    patch: Partial<
+      Pick<
+        StoredDeckMeta,
+        'currentPage' | 'cropMode' | 'swapSplitHalves' | 'splitBannerDismissed' | 'lastOpenedAt'
+      >
+    >,
   ): Promise<void> {
-    const existing = await this.getDeck(deckId);
-    if (!existing) return;
-    await this.saveDeck({
-      ...existing,
-      ...patch,
-      lastOpenedAt: Date.now(),
-    });
+    const prevQueue = this.deckStateQueues.get(deckId) ?? Promise.resolve();
+    const run = async (): Promise<void> => {
+      const nextTimestamp = patch.lastOpenedAt ?? Date.now();
+      const memExisting = this.memDecks.get(deckId);
+      if (memExisting) {
+        this.memDecks.set(deckId, {
+          ...memExisting,
+          ...patch,
+          lastOpenedAt: nextTimestamp,
+        });
+      }
+
+      const db = await this.openDb();
+      if (!db) return;
+
+      const writeOnce = (targetDb: IDBDatabase) =>
+        new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+          let finished = false;
+          const finish = (ok: boolean, error?: unknown) => {
+            if (finished) return;
+            finished = true;
+            resolve({ ok, error });
+          };
+          try {
+            const tx = targetDb.transaction(STORE_DECK_META, 'readwrite');
+            const metaStore = tx.objectStore(STORE_DECK_META);
+            const getReq = metaStore.get(deckId);
+            getReq.onsuccess = () => {
+              const existing = getReq.result as StoredDeckMeta | undefined;
+              if (!existing) return;
+              const updatedMeta: StoredDeckMeta = {
+                ...toDeckMeta(existing),
+                ...patch,
+                lastOpenedAt: nextTimestamp,
+              };
+              metaStore.put(updatedMeta);
+            };
+            getReq.onerror = () => {
+              finish(false, getReq.error ?? new Error('IDB get error'));
+            };
+            tx.oncomplete = () => finish(true);
+            tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+            tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+          } catch (err) {
+            finish(false, err);
+          }
+        });
+
+      let result = await writeOnce(db);
+      if (!result.ok && isClosingOrInvalidStateError(result.error)) {
+        this.dbPromise = null;
+        const retryDb = await this.openDb();
+        if (retryDb) {
+          result = await writeOnce(retryDb);
+        }
+      }
+      if (!result.ok) {
+        this.notifyStorageError('updateDeckState', result.error);
+      }
+    };
+
+    const queued = prevQueue.then(run, run);
+    const cleanup = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.deckStateQueues.set(deckId, cleanup);
+    try {
+      await queued;
+    } finally {
+      if (this.deckStateQueues.get(deckId) === cleanup) {
+        this.deckStateQueues.delete(deckId);
+      }
+    }
   }
 
   private evictMemDecks(): void {
@@ -280,67 +636,136 @@ export class StorageService {
     }
 
     return new Promise<StoredDeckRecord | null>((resolve) => {
+      let settled = false;
+      const done = (value: StoredDeckRecord | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fallback = () => done(this.memDecks.get(deckId) ?? null);
       try {
-        const tx = db.transaction(STORE_DECKS, 'readonly');
-        const store = tx.objectStore(STORE_DECKS);
-        const req = store.get(deckId);
-        req.onsuccess = () => {
-          const res = (req.result as StoredDeckRecord | undefined) ?? null;
-          resolve(res ?? this.memDecks.get(deckId) ?? null);
+        const tx = db.transaction([STORE_DECK_META, STORE_DECK_BLOBS], 'readonly');
+        const metaStore = tx.objectStore(STORE_DECK_META);
+        const blobStore = tx.objectStore(STORE_DECK_BLOBS);
+
+        let metaResult: StoredDeckMeta | null | undefined;
+        let blobResult: StoredDeckBlob | null | undefined;
+        let metaDone = false;
+        let blobDone = false;
+
+        const maybeResolve = () => {
+          if (!metaDone || !blobDone) return;
+          if (metaResult && blobResult && blobResult.bytes instanceof ArrayBuffer) {
+            done({
+              ...toDeckMeta(metaResult),
+              bytes: blobResult.bytes,
+            });
+          } else {
+            fallback();
+          }
         };
-        req.onerror = () => resolve(this.memDecks.get(deckId) ?? null);
+
+        const metaReq = metaStore.get(deckId);
+        metaReq.onsuccess = () => {
+          metaResult = (metaReq.result as StoredDeckMeta | undefined) ?? null;
+          metaDone = true;
+          maybeResolve();
+        };
+        metaReq.onerror = fallback;
+
+        const blobReq = blobStore.get(deckId);
+        blobReq.onsuccess = () => {
+          blobResult = (blobReq.result as StoredDeckBlob | undefined) ?? null;
+          blobDone = true;
+          maybeResolve();
+        };
+        blobReq.onerror = fallback;
+
+        tx.onerror = fallback;
+        tx.onabort = fallback;
       } catch {
-        resolve(this.memDecks.get(deckId) ?? null);
+        fallback();
       }
     });
+  }
+
+  private getMostRecentMemDeck(): StoredDeckRecord | null {
+    const all = Array.from(this.memDecks.values());
+    all.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+    return all[0] ?? null;
   }
 
   async getMostRecentDeck(): Promise<StoredDeckRecord | null> {
     const db = await this.openDb();
     if (!db) {
-      const all = Array.from(this.memDecks.values());
-      all.sort((a, b) => b.lastOpenedAt - a.lastOpenedAt);
-      return all[0] ?? null;
+      return this.getMostRecentMemDeck();
     }
 
-    return new Promise<StoredDeckRecord | null>((resolve) => {
+    const latestMeta = await new Promise<StoredDeckMeta | null | 'error'>((resolve) => {
+      let settled = false;
+      const done = (value: StoredDeckMeta | null | 'error') => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
       try {
-        const tx = db.transaction(STORE_DECKS, 'readonly');
-        const store = tx.objectStore(STORE_DECKS);
+        const tx = db.transaction(STORE_DECK_META, 'readonly');
+        const store = tx.objectStore(STORE_DECK_META);
         const req = store.getAll();
         req.onsuccess = () => {
-          const all = ((req.result as StoredDeckRecord[]) ?? []).slice();
+          const all = ((req.result as StoredDeckMeta[]) ?? []).slice();
           all.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
-          resolve(all[0] ?? null);
+          done(all[0] ?? null);
         };
-        req.onerror = () => resolve(null);
+        req.onerror = () => done('error');
+        tx.onerror = () => done('error');
+        tx.onabort = () => done('error');
       } catch {
-        resolve(null);
+        done('error');
       }
     });
+
+    if (latestMeta === 'error') {
+      return this.getMostRecentMemDeck();
+    }
+    if (!latestMeta) {
+      return this.getMostRecentMemDeck();
+    }
+    return this.getDeck(latestMeta.deckId);
   }
 
-  async listDecks(): Promise<StoredDeckRecord[]> {
-    const sortDesc = (decks: Iterable<StoredDeckRecord>): StoredDeckRecord[] =>
-      Array.from(decks).sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
+  async listDecks(): Promise<StoredDeckMeta[]> {
+    const sortDesc = (decks: Iterable<StoredDeckMeta>): StoredDeckMeta[] =>
+      Array.from(decks)
+        .map((d) => toDeckMeta(d))
+        .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0));
 
     const db = await this.openDb();
     if (!db) {
       return sortDesc(this.memDecks.values());
     }
 
-    return new Promise<StoredDeckRecord[]>((resolve) => {
+    return new Promise<StoredDeckMeta[]>((resolve) => {
+      let settled = false;
+      const done = (value: StoredDeckMeta[]) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fallback = () => done(sortDesc(this.memDecks.values()));
       try {
-        const tx = db.transaction(STORE_DECKS, 'readonly');
-        const store = tx.objectStore(STORE_DECKS);
+        const tx = db.transaction(STORE_DECK_META, 'readonly');
+        const store = tx.objectStore(STORE_DECK_META);
         const req = store.getAll();
         req.onsuccess = () => {
-          const all = (req.result as StoredDeckRecord[]) ?? [];
-          resolve(sortDesc(all));
+          const all = (req.result as StoredDeckMeta[]) ?? [];
+          done(sortDesc(all));
         };
-        req.onerror = () => resolve(sortDesc(this.memDecks.values()));
+        req.onerror = fallback;
+        tx.onerror = fallback;
+        tx.onabort = fallback;
       } catch {
-        resolve(sortDesc(this.memDecks.values()));
+        fallback();
       }
     });
   }
@@ -350,17 +775,54 @@ export class StorageService {
 
     const db = await this.openDb();
     if (db) {
-      await new Promise<void>((resolve) => {
+      const result = await new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+        let finished = false;
+        const finish = (ok: boolean, error?: unknown) => {
+          if (finished) return;
+          finished = true;
+          resolve({ ok, error });
+        };
         try {
-          const tx = db.transaction(STORE_DECKS, 'readwrite');
-          tx.objectStore(STORE_DECKS).delete(deckId);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-          tx.onabort = () => resolve();
-        } catch {
-          resolve();
+          const tx = db.transaction([STORE_DECK_META, STORE_DECK_BLOBS], 'readwrite');
+          const metaStore = tx.objectStore(STORE_DECK_META);
+          const blobStore = tx.objectStore(STORE_DECK_BLOBS);
+          metaStore.delete(deckId);
+          blobStore.delete(deckId);
+
+          // Sweep any orphan blobs/metas atomically in the same transaction
+          if (
+            typeof metaStore.getAllKeys === 'function' &&
+            typeof blobStore.getAllKeys === 'function'
+          ) {
+            const metaKeysReq = metaStore.getAllKeys();
+            metaKeysReq.onsuccess = () => {
+              const validIds = new Set<string>();
+              for (const key of (metaKeysReq.result as IDBValidKey[]) ?? []) {
+                if (typeof key === 'string' && key !== deckId) {
+                  validIds.add(key);
+                }
+              }
+              const blobKeysReq = blobStore.getAllKeys();
+              blobKeysReq.onsuccess = () => {
+                for (const key of (blobKeysReq.result as IDBValidKey[]) ?? []) {
+                  if (typeof key === 'string' && !validIds.has(key)) {
+                    blobStore.delete(key);
+                  }
+                }
+              };
+            };
+          }
+
+          tx.oncomplete = () => finish(true);
+          tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+          tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+        } catch (err) {
+          finish(false, err);
         }
       });
+      if (!result.ok) {
+        this.notifyStorageError('deleteDeck', result.error);
+      }
     }
 
     const prefs = await this.getPrefs();
@@ -374,17 +836,26 @@ export class StorageService {
     const db = await this.openDb();
     if (!db) return;
 
-    await new Promise<void>((resolve) => {
+    const result = await new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+      let finished = false;
+      const finish = (ok: boolean, error?: unknown) => {
+        if (finished) return;
+        finished = true;
+        resolve({ ok, error });
+      };
       try {
         const tx = db.transaction(STORE_NOTES, 'readwrite');
         tx.objectStore(STORE_NOTES).put(bundle);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
-      } catch {
-        resolve();
+        tx.oncomplete = () => finish(true);
+        tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+        tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+      } catch (err) {
+        finish(false, err);
       }
     });
+    if (!result.ok) {
+      this.notifyStorageError('saveNotes', result.error);
+    }
   }
 
   async getNotes(deckId: string): Promise<DeckNotesBundle | null> {
@@ -394,15 +865,24 @@ export class StorageService {
     }
 
     return new Promise<DeckNotesBundle | null>((resolve) => {
+      let settled = false;
+      const done = (value: DeckNotesBundle | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fallback = () => done(this.memNotes.get(deckId) ?? null);
       try {
         const tx = db.transaction(STORE_NOTES, 'readonly');
         const req = tx.objectStore(STORE_NOTES).get(deckId);
         req.onsuccess = () => {
-          resolve((req.result as DeckNotesBundle | undefined) ?? this.memNotes.get(deckId) ?? null);
+          done((req.result as DeckNotesBundle | undefined) ?? this.memNotes.get(deckId) ?? null);
         };
-        req.onerror = () => resolve(this.memNotes.get(deckId) ?? null);
+        req.onerror = fallback;
+        tx.onerror = fallback;
+        tx.onabort = fallback;
       } catch {
-        resolve(this.memNotes.get(deckId) ?? null);
+        fallback();
       }
     });
   }
@@ -417,43 +897,40 @@ export class StorageService {
               ...patch.typstCompileOptionsByFile,
             }
           : current.typstCompileOptionsByFile;
-      const updated: PresenterPrefs = {
+      const updated = sanitizePresenterPrefs({
         ...current,
         ...patch,
-        noteFontSizePx: clampNoteFontSize(patch.noteFontSizePx ?? current.noteFontSizePx),
-        paneSplitRatio: clampPaneSplitRatio(
-          patch.paneSplitRatio ?? current.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
-        ),
-        readingSpeedPreset: normalizeReadingSpeedPreset(
-          patch.readingSpeedPreset ?? current.readingSpeedPreset,
-        ),
-        typstBinaryPath:
-          typeof patch.typstBinaryPath === 'string'
-            ? patch.typstBinaryPath.trim()
-            : (current.typstBinaryPath ?? '').trim(),
-        typstCompileOptions: sanitizeTypstCompileOptionPreset(
+        typstCompileOptions:
           patch.typstCompileOptions !== undefined
             ? patch.typstCompileOptions
             : current.typstCompileOptions,
-        ),
-        typstCompileOptionsByFile: sanitizeTypstCompileOptionsByFile(mergedByFile),
-      };
+        typstCompileOptionsByFile: mergedByFile,
+      });
       this.memPrefs = clonePrefs(updated);
 
       const db = await this.openDb();
       if (!db) return clonePrefs(updated);
 
-      await new Promise<void>((resolve) => {
+      const result = await new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+        let finished = false;
+        const finish = (ok: boolean, error?: unknown) => {
+          if (finished) return;
+          finished = true;
+          resolve({ ok, error });
+        };
         try {
           const tx = db.transaction(STORE_PREFS, 'readwrite');
           tx.objectStore(STORE_PREFS).put({ id: 'global', ...updated });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-          tx.onabort = () => resolve();
-        } catch {
-          resolve();
+          tx.oncomplete = () => finish(true);
+          tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+          tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+        } catch (err) {
+          finish(false, err);
         }
       });
+      if (!result.ok) {
+        this.notifyStorageError('savePrefs', result.error);
+      }
       return clonePrefs(updated);
     };
 
@@ -487,37 +964,30 @@ export class StorageService {
     if (!db) return clonePrefs(this.memPrefs);
 
     return new Promise<PresenterPrefs>((resolve) => {
+      let settled = false;
+      const done = (value: PresenterPrefs) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fallback = () => done(clonePrefs(this.memPrefs));
       try {
         const tx = db.transaction(STORE_PREFS, 'readonly');
         const req = tx.objectStore(STORE_PREFS).get('global');
         req.onsuccess = () => {
           if (req.result && typeof req.result === 'object') {
-            const merged: PresenterPrefs = {
-              ...DEFAULT_PREFS,
-              ...(req.result as Partial<PresenterPrefs>),
-            };
-            merged.noteFontSizePx = clampNoteFontSize(merged.noteFontSizePx);
-            merged.paneSplitRatio = clampPaneSplitRatio(
-              merged.paneSplitRatio ?? DEFAULT_PANE_SPLIT_RATIO,
-            );
-            merged.readingSpeedPreset = normalizeReadingSpeedPreset(merged.readingSpeedPreset);
-            merged.typstBinaryPath =
-              typeof merged.typstBinaryPath === 'string' ? merged.typstBinaryPath.trim() : '';
-            merged.typstCompileOptions = sanitizeTypstCompileOptionPreset(
-              merged.typstCompileOptions,
-            );
-            merged.typstCompileOptionsByFile = sanitizeTypstCompileOptionsByFile(
-              merged.typstCompileOptionsByFile,
-            );
-            this.memPrefs = clonePrefs(merged);
-            resolve(clonePrefs(merged));
+            const sanitized = sanitizePresenterPrefs(req.result);
+            this.memPrefs = clonePrefs(sanitized);
+            done(clonePrefs(sanitized));
           } else {
-            resolve(clonePrefs(this.memPrefs));
+            fallback();
           }
         };
-        req.onerror = () => resolve(clonePrefs(this.memPrefs));
+        req.onerror = fallback;
+        tx.onerror = fallback;
+        tx.onabort = fallback;
       } catch {
-        resolve(clonePrefs(this.memPrefs));
+        fallback();
       }
     });
   }
@@ -527,17 +997,26 @@ export class StorageService {
     const db = await this.openDb();
     if (!db) return;
 
-    await new Promise<void>((resolve) => {
+    const result = await new Promise<{ ok: boolean; error?: unknown }>((resolve) => {
+      let finished = false;
+      const finish = (ok: boolean, error?: unknown) => {
+        if (finished) return;
+        finished = true;
+        resolve({ ok, error });
+      };
       try {
         const tx = db.transaction(STORE_SESSIONS, 'readwrite');
         tx.objectStore(STORE_SESSIONS).put(snapshot);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-        tx.onabort = () => resolve();
-      } catch {
-        resolve();
+        tx.oncomplete = () => finish(true);
+        tx.onerror = () => finish(false, tx.error ?? new Error('IDB transaction error'));
+        tx.onabort = () => finish(false, tx.error ?? new Error('IDB transaction aborted'));
+      } catch (err) {
+        finish(false, err);
       }
     });
+    if (!result.ok) {
+      this.notifyStorageError('saveSessionSnapshot', result.error);
+    }
   }
 
   async getSessionSnapshot(sessionId: string): Promise<StoredSessionSnapshot | null> {
@@ -545,19 +1024,28 @@ export class StorageService {
     if (!db) return this.memSessions.get(sessionId) ?? null;
 
     return new Promise<StoredSessionSnapshot | null>((resolve) => {
+      let settled = false;
+      const done = (value: StoredSessionSnapshot | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+      const fallback = () => done(this.memSessions.get(sessionId) ?? null);
       try {
         const tx = db.transaction(STORE_SESSIONS, 'readonly');
         const req = tx.objectStore(STORE_SESSIONS).get(sessionId);
         req.onsuccess = () => {
-          resolve(
+          done(
             (req.result as StoredSessionSnapshot | undefined) ??
               this.memSessions.get(sessionId) ??
               null,
           );
         };
-        req.onerror = () => resolve(this.memSessions.get(sessionId) ?? null);
+        req.onerror = fallback;
+        tx.onerror = fallback;
+        tx.onabort = fallback;
       } catch {
-        resolve(this.memSessions.get(sessionId) ?? null);
+        fallback();
       }
     });
   }

@@ -1,6 +1,16 @@
 import { sanitizeQrUrl } from '../qr/qrUrl.ts';
 import { clampNoteFontSize, DEFAULT_PREFS } from '../storage/StorageService.ts';
 import { parseValidHHMM } from '../timer/TimerEngine.ts';
+import {
+  escapeFrontmatterString,
+  extractTargetDirectiveOutsideCodeFences,
+  getOutsideCodeFences,
+  parseFrontmatterConfig,
+  parseJsonOrPdfpcCore,
+  parsePositivePageNumber,
+  splitByCodeFences,
+  splitMarkdownBySlideMarkersOutsideCodeFences,
+} from './notesParserCore.ts';
 import type { DeckNotesBundle, SlideNoteEntry } from './types.ts';
 
 export interface ParsedSidecarResult {
@@ -8,6 +18,7 @@ export interface ParsedSidecarResult {
   durationMinutes?: number;
   lastMinutesWarning?: number;
   noteFontSizePx?: number;
+  /** @deprecated Kept for backward-compatible round-trips; not applied to timer calculations. */
   endTimeHHMM?: string;
   qrUrl?: string;
   qrLabel?: string;
@@ -18,11 +29,6 @@ export interface ParseMarkdownSidecarOptions {
   mode?: 'auto' | 'marp-slidev';
 }
 
-interface MarkdownSegment {
-  fenced: boolean;
-  content: string;
-}
-
 const MARP_SLIDEV_DIRECTIVE_KEY_RE =
   /^_?(?:paginate|theme|class|header|footer|backgroundColor|backgroundImage|backgroundPosition|backgroundRepeat|backgroundSize|color|marp|style|size|headingDivider|math|layout|transition|clicks|hide|disabled|level|zoom|preload|dragPos|routeAlias)\b/i;
 
@@ -31,61 +37,6 @@ const MARP_SLIDEV_FRONTMATTER_KEY_RE =
 
 const SLIDEV_PER_SLIDE_FRONTMATTER_KEY_RE =
   /^(?:layout|transition|clicks|hide|disabled|level|zoom|preload|dragPos|routeAlias|class|src|background|image)$/i;
-
-function splitByCodeFences(text: string): MarkdownSegment[] {
-  if (text.length === 0) {
-    return [];
-  }
-  const lines = text.split('\n');
-  const segments: MarkdownSegment[] = [];
-  let buffer: string[] = [];
-  let activeFence: { char: '`' | '~'; length: number } | null = null;
-
-  const flush = (fenced: boolean) => {
-    if (buffer.length > 0) {
-      segments.push({ fenced, content: buffer.join('\n') });
-      buffer = [];
-    }
-  };
-
-  for (const line of lines) {
-    if (activeFence === null) {
-      const fenceOpen = line.match(/^[ \t]*(`{3,}|~{3,})(.*)$/);
-      if (fenceOpen) {
-        const marker = fenceOpen[1]!;
-        const fenceChar = marker[0] as '`' | '~';
-        const rest = fenceOpen[2] ?? '';
-        if (fenceChar === '~' || !rest.includes('`')) {
-          flush(false);
-          activeFence = { char: fenceChar, length: marker.length };
-          buffer.push(line);
-          continue;
-        }
-      }
-      buffer.push(line);
-    } else {
-      buffer.push(line);
-      const fenceClose = line.match(/^[ \t]*(`{3,}|~{3,})[ \t]*$/);
-      if (fenceClose) {
-        const marker = fenceClose[1]!;
-        if (marker[0] === activeFence.char && marker.length >= activeFence.length) {
-          flush(true);
-          activeFence = null;
-        }
-      }
-    }
-  }
-
-  flush(activeFence !== null);
-  return segments;
-}
-
-function getOutsideCodeFences(text: string): string {
-  return splitByCodeFences(text)
-    .filter((seg) => !seg.fenced)
-    .map((seg) => seg.content)
-    .join('\n');
-}
 
 function dedentCommentText(raw: string): string {
   const normalized = raw.replace(/\r\n?/g, '\n');
@@ -190,17 +141,7 @@ function extractTargetDirective(rawBlock: string): {
   markdown: string;
   targetSeconds?: number;
 } {
-  let targetSeconds: number | undefined;
-  const cleaned = rawBlock.replace(
-    /^[ \t]*<!--\s*target:\s*(\d+)\s*-->[ \t]*\n?/gim,
-    (_m, secStr: string) => {
-      const parsed = Number.parseInt(secStr, 10);
-      if (Number.isFinite(parsed) && parsed > 0) {
-        targetSeconds = parsed;
-      }
-      return '';
-    },
-  );
+  const { cleaned, targetSeconds } = extractTargetDirectiveOutsideCodeFences(rawBlock, true);
   return {
     markdown: unwrapNoteComments(cleaned).trim(),
     ...(targetSeconds !== undefined ? { targetSeconds } : {}),
@@ -390,52 +331,11 @@ function parseLeadingFrontmatter(text: string): {
   qrUrl?: string;
   qrLabel?: string;
 } {
-  const m = text.match(/^---[ \t]*\n([\s\S]*?\n)?---[ \t]*(?:\n|$)/);
-  if (!m) {
-    return { rawFrontmatter: null, body: text };
-  }
-  const rawYaml = m[1] ?? '';
-  const body = text.slice(m[0].length);
-  let durationMinutes: number | undefined;
-  let lastMinutesWarning: number | undefined;
-  let noteFontSizePx: number | undefined;
-  let endTimeHHMM: string | undefined;
-  let qrUrl: string | undefined;
-  let qrLabel: string | undefined;
-
-  for (const line of rawYaml.split('\n')) {
-    const kv = line.match(/^[ \t]*([A-Za-z0-9_-]+)[ \t]*:[ \t]*(.+?)[ \t]*$/);
-    if (!kv) continue;
-    const key = kv[1]!.toLowerCase();
-    const val = kv[2]!.replace(/^['"]|['"]$/g, '').trim();
-    if (key === 'duration' || key === 'durationminutes') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num > 0) durationMinutes = num;
-    } else if (key === 'lastminutes' || key === 'lastminuteswarning') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num >= 0) lastMinutesWarning = num;
-    } else if (key === 'notefontsize' || key === 'notefontsizepx') {
-      const num = Number.parseFloat(val);
-      if (Number.isFinite(num) && num > 0) noteFontSizePx = clampNoteFontSize(num);
-    } else if ((key === 'endtime' || key === 'endtimehhmm') && parseValidHHMM(val) !== null) {
-      endTimeHHMM = val;
-    } else if (key === 'qrurl' || key === 'qr_url' || key === 'qr') {
-      const validQrUrl = sanitizeQrUrl(val);
-      if (validQrUrl !== null) qrUrl = validQrUrl;
-    } else if ((key === 'qrlabel' || key === 'qr_label') && val.length > 0) {
-      qrLabel = val;
-    }
-  }
-
+  const { rawFrontmatter, body, config } = parseFrontmatterConfig(text);
   return {
-    rawFrontmatter: rawYaml,
+    rawFrontmatter,
     body,
-    ...(durationMinutes !== undefined ? { durationMinutes } : {}),
-    ...(lastMinutesWarning !== undefined ? { lastMinutesWarning } : {}),
-    ...(noteFontSizePx !== undefined ? { noteFontSizePx } : {}),
-    ...(endTimeHHMM !== undefined ? { endTimeHHMM } : {}),
-    ...(qrUrl !== undefined ? { qrUrl } : {}),
-    ...(qrLabel !== undefined ? { qrLabel } : {}),
+    ...config,
   };
 }
 
@@ -448,20 +348,11 @@ export function parseMarkdownSidecar(
   const slides: Record<number, SlideNoteEntry> = {};
   const now = Date.now();
 
-  const markerRegex = /^[ \t]*<!--\s*slide:\s*(\d+)\s*-->[ \t]*$/gim;
-  const matches = Array.from(body.matchAll(markerRegex));
+  const markerBlocks = splitMarkdownBySlideMarkersOutsideCodeFences(body);
 
-  if (matches.length > 0) {
-    for (let i = 0; i < matches.length; i += 1) {
-      const m = matches[i]!;
-      const pageNum = Number.parseInt(m[1]!, 10);
-      if (!Number.isInteger(pageNum) || pageNum < 1) continue;
-      const start = (m.index ?? 0) + m[0].length;
-      const end =
-        i + 1 < matches.length ? (matches[i + 1]!.index ?? body.length) : body.length;
-      let block = body.slice(start, end).trim();
-      block = block.replace(/(?:^|\n)[ \t]*---[ \t]*$/, '').trim();
-      const extracted = extractTargetDirective(block);
+  if (markerBlocks !== null) {
+    for (const { pageNum, rawBlock } of markerBlocks) {
+      const extracted = extractTargetDirective(rawBlock);
       slides[pageNum] = {
         markdown: extracted.markdown,
         ...(extracted.targetSeconds !== undefined
@@ -507,167 +398,24 @@ export function parseMarkdownSidecar(
 }
 
 export function parseJsonOrPdfpcSidecar(text: string, fileName: string): ParsedSidecarResult {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
-  } catch (err) {
-    throw new Error(
-      `Invalid JSON in "${fileName}": ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`Invalid notes file structure in "${fileName}": expected JSON object.`);
-  }
-
-  const obj = parsed as Record<string, unknown>;
-  const slides: Record<number, SlideNoteEntry> = {};
+  const core = parseJsonOrPdfpcCore(text, fileName, 'strict')!;
   const now = Date.now();
-  let durationMinutes: number | undefined;
-  let lastMinutesWarning: number | undefined;
-  let noteFontSizePx: number | undefined;
-  let endTimeHHMM: string | undefined;
-  let qrUrl: string | undefined;
-  let qrLabel: string | undefined;
+  const slides: Record<number, SlideNoteEntry> = {};
 
-  // 1. .pdfpc v2 format
-  if ('pdfpcFormat' in obj || Array.isArray(obj.pages)) {
-    if (typeof obj.duration === 'number' && Number.isFinite(obj.duration) && obj.duration > 0) {
-      durationMinutes = obj.duration;
-    }
-    if (
-      typeof obj.lastMinutes === 'number' &&
-      Number.isFinite(obj.lastMinutes) &&
-      obj.lastMinutes >= 0
-    ) {
-      lastMinutesWarning = obj.lastMinutes;
-    }
-    if (
-      typeof obj.noteFontSize === 'number' &&
-      Number.isFinite(obj.noteFontSize) &&
-      obj.noteFontSize > 0
-    ) {
-      noteFontSizePx = clampNoteFontSize(obj.noteFontSize);
-    }
-    if (typeof obj.endTime === 'string' && parseValidHHMM(obj.endTime) !== null) {
-      endTimeHHMM = obj.endTime.trim();
-    }
-
-    if (Array.isArray(obj.pages)) {
-      for (const p of obj.pages) {
-        if (!p || typeof p !== 'object') continue;
-        const entry = p as Record<string, unknown>;
-        const idx = typeof entry.idx === 'number' ? entry.idx : -1;
-        const noteText =
-          typeof entry.note === 'string'
-            ? entry.note
-            : typeof entry.notes === 'string'
-              ? entry.notes
-              : '';
-        if (Number.isInteger(idx) && idx >= 0 && noteText.trim().length > 0) {
-          slides[idx + 1] = {
-            markdown: noteText.trim(),
-            updatedAt: now,
-            source: 'sidecar',
-          };
-        }
-      }
-    }
-
-    return {
-      slides,
-      ...(durationMinutes !== undefined ? { durationMinutes } : {}),
-      ...(lastMinutesWarning !== undefined ? { lastMinutesWarning } : {}),
-      ...(noteFontSizePx !== undefined ? { noteFontSizePx } : {}),
-      ...(endTimeHHMM !== undefined ? { endTimeHHMM } : {}),
+  for (const [pageStr, entry] of Object.entries(core.slides)) {
+    const pageNum = parsePositivePageNumber(pageStr);
+    if (pageNum === null) continue;
+    slides[pageNum] = {
+      markdown: entry.markdown,
+      ...(entry.targetSeconds !== undefined ? { targetSeconds: entry.targetSeconds } : {}),
+      updatedAt: entry.updatedAt ?? now,
+      source: 'sidecar',
     };
-  }
-
-  // 2. DeckNotesBundle v1 or generic JSON
-  if (
-    typeof obj.globalTargetSeconds === 'number' &&
-    Number.isFinite(obj.globalTargetSeconds) &&
-    obj.globalTargetSeconds > 0
-  ) {
-    durationMinutes = Math.max(1, Math.round(obj.globalTargetSeconds / 60));
-  }
-  if (
-    typeof obj.lastMinutesWarning === 'number' &&
-    Number.isFinite(obj.lastMinutesWarning) &&
-    obj.lastMinutesWarning >= 0
-  ) {
-    lastMinutesWarning = obj.lastMinutesWarning;
-  }
-  if (
-    typeof obj.noteFontSizePx === 'number' &&
-    Number.isFinite(obj.noteFontSizePx) &&
-    obj.noteFontSizePx > 0
-  ) {
-    noteFontSizePx = clampNoteFontSize(obj.noteFontSizePx);
-  }
-  if (typeof obj.endTimeHHMM === 'string' && parseValidHHMM(obj.endTimeHHMM) !== null) {
-    endTimeHHMM = obj.endTimeHHMM.trim();
-  }
-  const validQrUrl = sanitizeQrUrl(obj.qrUrl);
-  if (validQrUrl !== null) {
-    qrUrl = validQrUrl;
-  }
-  if (typeof obj.qrLabel === 'string' && obj.qrLabel.trim().length > 0) {
-    qrLabel = obj.qrLabel.trim();
-  }
-
-  const rawSlides =
-    obj.slides && typeof obj.slides === 'object' && !Array.isArray(obj.slides)
-      ? (obj.slides as Record<string, unknown>)
-      : obj;
-
-  let foundAnySlideKey = 'slides' in obj || 'version' in obj;
-
-  for (const [key, val] of Object.entries(rawSlides)) {
-    if (!/^\d+$/.test(key)) continue;
-    foundAnySlideKey = true;
-    const pageNum = Number.parseInt(key, 10);
-    if (pageNum < 1) continue;
-
-    if (typeof val === 'string') {
-      slides[pageNum] = { markdown: val.trim(), updatedAt: now, source: 'sidecar' };
-    } else if (val && typeof val === 'object') {
-      const rec = val as Record<string, unknown>;
-      const md =
-        typeof rec.markdown === 'string'
-          ? rec.markdown
-          : typeof rec.note === 'string'
-            ? rec.note
-            : typeof rec.text === 'string'
-              ? rec.text
-              : '';
-      const targetSeconds =
-        typeof rec.targetSeconds === 'number' &&
-        Number.isFinite(rec.targetSeconds) &&
-        rec.targetSeconds > 0
-          ? rec.targetSeconds
-          : undefined;
-      slides[pageNum] = {
-        markdown: md.trim(),
-        ...(targetSeconds !== undefined ? { targetSeconds } : {}),
-        updatedAt: typeof rec.updatedAt === 'number' ? rec.updatedAt : now,
-        source: 'sidecar',
-      };
-    }
-  }
-
-  if (!foundAnySlideKey) {
-    throw new Error(`Invalid notes JSON format in "${fileName}".`);
   }
 
   return {
     slides,
-    ...(durationMinutes !== undefined ? { durationMinutes } : {}),
-    ...(lastMinutesWarning !== undefined ? { lastMinutesWarning } : {}),
-    ...(noteFontSizePx !== undefined ? { noteFontSizePx } : {}),
-    ...(endTimeHHMM !== undefined ? { endTimeHHMM } : {}),
-    ...(qrUrl !== undefined ? { qrUrl } : {}),
-    ...(qrLabel !== undefined ? { qrLabel } : {}),
+    ...core.config,
   };
 }
 
@@ -693,14 +441,14 @@ function buildEmbeddedSlideEntries(
 
   if (extractedNotes) {
     for (const pageStr of Object.keys(extractedNotes)) {
-      const p = Number.parseInt(pageStr, 10);
-      if (Number.isInteger(p) && p >= 1) pageSet.add(p);
+      const p = parsePositivePageNumber(pageStr);
+      if (p !== null) pageSet.add(p);
     }
   }
   if (extractedTargets) {
     for (const pageStr of Object.keys(extractedTargets)) {
-      const p = Number.parseInt(pageStr, 10);
-      if (Number.isInteger(p) && p >= 1) pageSet.add(p);
+      const p = parsePositivePageNumber(pageStr);
+      if (p !== null) pageSet.add(p);
     }
   }
 
@@ -798,8 +546,8 @@ export function mergeHotReloadNotesBundle(
   const mergedSlides: Record<number, SlideNoteEntry> = {};
 
   for (const [pageStr, entry] of Object.entries(prevBundle.slides)) {
-    const pageNum = Number.parseInt(pageStr, 10);
-    if (!Number.isInteger(pageNum) || pageNum < 1) continue;
+    const pageNum = parsePositivePageNumber(pageStr);
+    if (pageNum === null) continue;
     const isProtected = entry.source === 'manual' || entry.source === 'sidecar';
     if (isProtected) {
       mergedSlides[pageNum] = entry;
@@ -807,8 +555,8 @@ export function mergeHotReloadNotesBundle(
   }
 
   for (const [pageStr, embeddedEntry] of Object.entries(nextEmbeddedSlides)) {
-    const pageNum = Number.parseInt(pageStr, 10);
-    if (!Number.isInteger(pageNum) || pageNum < 1) continue;
+    const pageNum = parsePositivePageNumber(pageStr);
+    if (pageNum === null) continue;
     if (!mergedSlides[pageNum]) {
       mergedSlides[pageNum] = embeddedEntry;
     }
@@ -870,8 +618,8 @@ function collectExportPages(bundle: DeckNotesBundle, numPages: number): number[]
 
   const extraPageSet = new Set<number>();
   for (const key of Object.keys(bundle.slides)) {
-    const p = Number.parseInt(key, 10);
-    if (Number.isInteger(p) && p > safeNumPages && p <= MAX_EXPORT_SLIDE_PAGES) {
+    const p = parsePositivePageNumber(key);
+    if (p !== null && p > safeNumPages && p <= MAX_EXPORT_SLIDE_PAGES) {
       extraPageSet.add(p);
     }
   }
@@ -889,8 +637,12 @@ export function exportNotesToMarkdown(bundle: DeckNotesBundle, numPages: number)
   for (const p of exportPages) {
     const entry = bundle.slides[p];
     const lines: string[] = [`<!-- slide: ${p} -->`];
-    if (entry?.targetSeconds && entry.targetSeconds > 0) {
-      lines.push(`<!-- target: ${entry.targetSeconds} -->`);
+    if (
+      typeof entry?.targetSeconds === 'number' &&
+      Number.isFinite(entry.targetSeconds) &&
+      entry.targetSeconds > 0
+    ) {
+      lines.push(`<!-- target: ${Math.max(1, Math.round(entry.targetSeconds))} -->`);
     }
     if (entry?.markdown) {
       lines.push(entry.markdown.trim());
@@ -957,7 +709,7 @@ export function exportNotesToMarkdown(bundle: DeckNotesBundle, numPages: number)
     frontmatterLines.push(`qrUrl: "${trimmedQrUrl}"`);
   }
   if (trimmedQrLabel !== undefined) {
-    frontmatterLines.push(`qrLabel: "${trimmedQrLabel}"`);
+    frontmatterLines.push(`qrLabel: ${escapeFrontmatterString(trimmedQrLabel)}`);
   }
   frontmatterLines.push('---');
 

@@ -96,29 +96,33 @@ export function PresenterModals({
   useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen);
 
   const renderOutlineNodes = (nodes: OutlineNode[], depth = 0) => {
-    return nodes.map((node, idx) => (
-      <div key={`${depth}-${idx}-${node.title}`} className="flex flex-col">
-        <button
-          type="button"
-          onClick={() => {
-            if (node.pageNumber && node.pageNumber >= 1) {
-              onNavigateToSlide(node.pageNumber);
-              onCloseModal();
-            }
-          }}
-          style={{ paddingLeft: `${12 + depth * 16}px` }}
-          className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
-        >
-          <span className="truncate">{node.title || t.untitledSection}</span>
-          {node.pageNumber && (
-            <span className="ml-2 shrink-0 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
-              p.{node.pageNumber}
-            </span>
-          )}
-        </button>
-        {node.items && node.items.length > 0 && renderOutlineNodes(node.items, depth + 1)}
-      </div>
-    ));
+    return nodes.map((node, idx) => {
+      const isNavigable = node.pageNumber !== null && node.pageNumber >= 1;
+      return (
+        <div key={`${depth}-${idx}-${node.title}`} className="flex flex-col">
+          <button
+            type="button"
+            disabled={!isNavigable}
+            onClick={() => {
+              if (node.pageNumber !== null && node.pageNumber >= 1) {
+                onNavigateToSlide(node.pageNumber);
+                onCloseModal();
+              }
+            }}
+            style={{ paddingLeft: `${12 + depth * 16}px` }}
+            className="flex w-full items-center justify-between rounded-[2px] py-1.5 pr-3 text-left text-sm text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] disabled:cursor-default disabled:opacity-55 disabled:hover:bg-transparent"
+          >
+            <span className="truncate">{node.title || t.untitledSection}</span>
+            {isNavigable && (
+              <span className="ml-2 shrink-0 font-mono text-xs tabular-nums text-[var(--tp-text-muted)]">
+                p.{node.pageNumber}
+              </span>
+            )}
+          </button>
+          {node.items && node.items.length > 0 && renderOutlineNodes(node.items, depth + 1)}
+        </div>
+      );
+    });
   };
 
   return (

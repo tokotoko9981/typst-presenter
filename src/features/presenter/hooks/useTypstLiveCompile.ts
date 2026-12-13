@@ -56,16 +56,16 @@ interface CompileOptionValues {
 
 export const COMPILE_OPTIONS_PERSIST_DEBOUNCE_MS = 250;
 
-function parseOptionLines(raw: string): string[] {
+export function parseOptionLines(raw: string): string[] {
   return raw
-    .split(/[\n,;]+/)
+    .split(/\r?\n/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
 }
 
-function parsePathOptionLines(raw: string): string[] {
+export function parsePathOptionLines(raw: string): string[] {
   return raw
-    .split(/[\n,;]+/)
+    .split(/\r?\n/)
     .map((s) => formatDisplayPath(s).trim())
     .filter((s) => s.length > 0);
 }
@@ -716,7 +716,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         );
         if (!alreadyIncluded) {
           const currentRaw = fontPathsTextRef.current.trim();
-          const nextText = currentRaw.length > 0 ? `${currentRaw}, ${formatted}` : formatted;
+          const nextText = currentRaw.length > 0 ? `${currentRaw}\n${formatted}` : formatted;
           setFontPathsText(nextText);
           flushPendingPersist();
         }

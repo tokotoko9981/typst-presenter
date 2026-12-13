@@ -1426,13 +1426,13 @@ pub async fn start_typst_watch(
     let (tx, rx) = mpsc::channel::<()>();
     let mut watcher = RecommendedWatcher::new(
         move |res: Result<Event, notify::Error>| {
-            if let Ok(event) = res {
-                if event
-                    .paths
-                    .iter()
-                    .any(|p| is_relevant_watch_path_in_roots(p, &watch_roots_for_filter))
-                {
+            match handle_notify_watch_result(res, &watch_roots_for_filter) {
+                Ok(true) => {
                     let _ = tx.send(());
+                }
+                Ok(false) => {}
+                Err(msg) => {
+                    eprintln!("[typst-watch] {msg}");
                 }
             }
         },
@@ -1440,15 +1440,9 @@ pub async fn start_typst_watch(
     )
     .map_err(|e| format!("Failed to create file watcher: {e}"))?;
 
-    for (idx, dir) in watch_dirs.iter().enumerate() {
-        if idx == 0 {
-            watcher
-                .watch(dir, RecursiveMode::Recursive)
-                .map_err(|e| format!("Failed to watch directory: {e}"))?;
-        } else {
-            let _ = watcher.watch(dir, RecursiveMode::Recursive);
-        }
-    }
+    watch_directories_with(&watch_dirs, |dir| {
+        watcher.watch(dir, RecursiveMode::Recursive)
+    })?;
 
     if !install_watcher_if_current(&state, &cancel_token, watcher)? {
         return Ok(());
@@ -1482,6 +1476,41 @@ pub async fn start_typst_watch(
         }
     });
 
+    Ok(())
+}
+
+fn handle_notify_watch_result(
+    res: Result<Event, notify::Error>,
+    watch_roots: &[PathBuf],
+) -> Result<bool, String> {
+    match res {
+        Ok(event) => Ok(event
+            .paths
+            .iter()
+            .any(|p| is_relevant_watch_path_in_roots(p, watch_roots))),
+        Err(err) => Err(format!("Typst file watcher error: {err}")),
+    }
+}
+
+fn watch_directories_with<F>(watch_dirs: &[PathBuf], mut watch_fn: F) -> Result<(), String>
+where
+    F: FnMut(&Path) -> Result<(), notify::Error>,
+{
+    for (idx, dir) in watch_dirs.iter().enumerate() {
+        if let Err(err) = watch_fn(dir) {
+            let label = if idx == 0 {
+                "primary"
+            } else {
+                "secondary (--root)"
+            };
+            let msg = format!(
+                "Failed to watch {label} directory '{}': {err}",
+                dir.display()
+            );
+            eprintln!("[typst-watch] {msg}");
+            return Err(msg);
+        }
+    }
     Ok(())
 }
 
@@ -2182,5 +2211,66 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&workspace);
+    }
+
+    #[test]
+    fn handle_notify_watch_result_surfaces_notify_errors_and_filters_paths() {
+        let root = unique_temp_dir("tp-typst-notify-res");
+        let typ_file = root.join("slides.typ");
+        let roots = vec![root.clone()];
+
+        let err = handle_notify_watch_result(
+            Err(notify::Error::generic("simulated notify failure")),
+            &roots,
+        )
+        .unwrap_err();
+        assert!(err.contains("Typst file watcher error"));
+        assert!(err.contains("simulated notify failure"));
+
+        let mut relevant_event = Event::default();
+        relevant_event.paths.push(typ_file);
+        assert_eq!(
+            handle_notify_watch_result(Ok(relevant_event), &roots).unwrap(),
+            true
+        );
+
+        let mut irrelevant_event = Event::default();
+        irrelevant_event.paths.push(root.join("notes.tmp"));
+        assert_eq!(
+            handle_notify_watch_result(Ok(irrelevant_event), &roots).unwrap(),
+            false
+        );
+    }
+
+    #[test]
+    fn watch_directories_with_reports_primary_and_secondary_watch_failures() {
+        let primary = PathBuf::from("primary-dir");
+        let secondary = PathBuf::from("secondary-root");
+        let dirs = vec![primary.clone(), secondary.clone()];
+
+        let ok = watch_directories_with(&dirs, |_| Ok(()));
+        assert!(ok.is_ok());
+
+        let err_primary = watch_directories_with(&dirs, |dir| {
+            if dir == primary.as_path() {
+                Err(notify::Error::generic("primary denied"))
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+        assert!(err_primary.contains("primary"));
+        assert!(err_primary.contains("primary denied"));
+
+        let err_secondary = watch_directories_with(&dirs, |dir| {
+            if dir == secondary.as_path() {
+                Err(notify::Error::generic("root dir inaccessible"))
+            } else {
+                Ok(())
+            }
+        })
+        .unwrap_err();
+        assert!(err_secondary.contains("secondary (--root)"));
+        assert!(err_secondary.contains("root dir inaccessible"));
     }
 }

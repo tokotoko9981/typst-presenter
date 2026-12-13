@@ -26,8 +26,11 @@ export function parseTypstDiagnostics(stderr: string): TypstDiagnostic[] {
   }
 
   const results: TypstDiagnostic[] = [];
+  const unmatchedLines: string[] = [];
   const shortLineRe = /^(.+?):(\d+):(\d+):\s*(error|warning):\s*(.+)$/i;
+  const shortHintRe = /^(.+?):(\d+):(\d+):\s*hint:\s*(.+)$/i;
   const plainSeverityRe = /^(error|warning):\s*(.+)$/i;
+  const plainHintRe = /^hint:\s*(.+)$/i;
 
   for (const rawLine of normalized.split('\n')) {
     const line = rawLine.trim();
@@ -48,6 +51,21 @@ export function parseTypstDiagnostics(stderr: string): TypstDiagnostic[] {
       continue;
     }
 
+    const shortHintMatch = line.match(shortHintRe);
+    if (shortHintMatch) {
+      const parsedLine = Number.parseInt(shortHintMatch[2]!, 10);
+      const parsedCol = Number.parseInt(shortHintMatch[3]!, 10);
+      results.push({
+        file: normalizeDiagnosticFile(shortHintMatch[1]!),
+        line: Number.isFinite(parsedLine) ? parsedLine : undefined,
+        column: Number.isFinite(parsedCol) ? parsedCol : undefined,
+        severity: 'warning',
+        message: `hint: ${shortHintMatch[4]!.trim()}`,
+        raw: line,
+      });
+      continue;
+    }
+
     const plainMatch = line.match(plainSeverityRe);
     if (plainMatch) {
       results.push({
@@ -55,10 +73,30 @@ export function parseTypstDiagnostics(stderr: string): TypstDiagnostic[] {
         message: plainMatch[2]!.trim(),
         raw: line,
       });
+      continue;
     }
+
+    const plainHintMatch = line.match(plainHintRe);
+    if (plainHintMatch) {
+      results.push({
+        severity: 'warning',
+        message: `hint: ${plainHintMatch[1]!.trim()}`,
+        raw: line,
+      });
+      continue;
+    }
+
+    unmatchedLines.push(line);
   }
 
   if (results.length > 0) {
+    for (const unmatched of unmatchedLines) {
+      results.push({
+        severity: 'error',
+        message: unmatched,
+        raw: unmatched,
+      });
+    }
     return results;
   }
 

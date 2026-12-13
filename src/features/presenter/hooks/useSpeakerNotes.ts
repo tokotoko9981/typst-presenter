@@ -125,8 +125,16 @@ export function useSpeakerNotes({
 
   const notesBundleRef = useRef<DeckNotesBundle | null>(notesBundle);
   notesBundleRef.current = notesBundle;
+  const noteFontSizePxRef = useRef<number>(noteFontSizePx);
+  noteFontSizePxRef.current = noteFontSizePx;
+  const fontSizeOpSeqRef = useRef<number>(0);
   const metaRef = useRef<LoadedDeckMeta | null>(meta);
   metaRef.current = meta;
+
+  const setNoteFontSizePxSynced = useCallback((px: number) => {
+    noteFontSizePxRef.current = px;
+    setNoteFontSizePx(px);
+  }, []);
 
   const hasRepeatedLabels = useMemo(
     () => hasRepeatedPageLabels(meta?.pageLabels, meta?.numPages ?? 0),
@@ -167,10 +175,10 @@ export function useSpeakerNotes({
   }, [currentPage, currentSlideEntry?.targetSeconds]);
 
   const restoreNotesPrefs = useCallback((prefs: PresenterPrefs) => {
-    setNoteFontSizePx(clampNoteFontSize(prefs.noteFontSizePx));
+    setNoteFontSizePxSynced(clampNoteFontSize(prefs.noteFontSizePx));
     setShareNotesByPageLabel(prefs.shareNotesByPageLabel ?? true);
     setReadingSpeedPreset(normalizeReadingSpeedPreset(prefs.readingSpeedPreset));
-  }, []);
+  }, [setNoteFontSizePxSynced]);
 
   const updateGlobalTargetSeconds = useCallback((globalTargetSeconds: number) => {
     if (notesBundleRef.current) {
@@ -219,7 +227,7 @@ export function useSpeakerNotes({
       const nextWarning = parsed.lastMinutesWarning ?? timerBridgeRef.current.lastMinutesWarning;
       const nextFont = parsed.noteFontSizePx
         ? clampNoteFontSize(parsed.noteFontSizePx)
-        : noteFontSizePx;
+        : noteFontSizePxRef.current;
 
       if (effectiveDuration !== undefined) {
         timerBridgeRef.current.applyCountdownMinutes(effectiveDuration);
@@ -228,7 +236,7 @@ export function useSpeakerNotes({
         timerBridgeRef.current.applyLastMinutesWarning(parsed.lastMinutesWarning);
       }
       if (parsed.noteFontSizePx !== undefined) {
-        setNoteFontSizePx(nextFont);
+        setNoteFontSizePxSynced(nextFont);
       }
 
       await storageService.savePrefs({
@@ -289,7 +297,7 @@ export function useSpeakerNotes({
     },
     [
       timerBridgeRef,
-      noteFontSizePx,
+      setNoteFontSizePxSynced,
       locale,
       t,
       setQrOverlay,
@@ -305,12 +313,13 @@ export function useSpeakerNotes({
 
       try {
         const text = await file.text();
+        const currentMeta = metaRef.current;
         const result = await applySidecarContent(
           text,
           file.name,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
+          currentMeta?.deckId ?? 'unloaded-deck',
+          currentMeta?.fileName ?? 'deck.pdf',
+          currentMeta?.numPages,
         );
         if (result.applied) {
           setLinkedNotesSource(null);
@@ -323,7 +332,7 @@ export function useSpeakerNotes({
         );
       }
     },
-    [applySidecarContent, meta, t.msgSidecarParseFailed, setErrorMessage, setInfoMessage],
+    [applySidecarContent, t.msgSidecarParseFailed, setErrorMessage, setInfoMessage],
   );
 
   const handleChooseNotesFile = useCallback(async () => {
@@ -337,12 +346,13 @@ export function useSpeakerNotes({
         const text = await readLocalTextFile(filePath);
         const fileName = filePath.split(/[\\/]/).pop() || 'notes.md';
         const parsed = parseSidecarFileContent(text, fileName);
+        const currentMeta = metaRef.current;
         const result = await applySidecarContent(
           text,
           fileName,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
+          currentMeta?.deckId ?? 'unloaded-deck',
+          currentMeta?.fileName ?? 'deck.pdf',
+          currentMeta?.numPages,
         );
         if (result.applied) {
           setLinkedNotesSource({
@@ -369,12 +379,13 @@ export function useSpeakerNotes({
         const file = await handle.getFile();
         const text = await file.text();
         const parsed = parseSidecarFileContent(text, handle.name);
+        const currentMeta = metaRef.current;
         const result = await applySidecarContent(
           text,
           handle.name,
-          meta?.deckId ?? 'unloaded-deck',
-          meta?.fileName ?? 'deck.pdf',
-          meta?.numPages,
+          currentMeta?.deckId ?? 'unloaded-deck',
+          currentMeta?.fileName ?? 'deck.pdf',
+          currentMeta?.numPages,
         );
         if (result.applied) {
           setLinkedNotesSource({
@@ -398,7 +409,6 @@ export function useSpeakerNotes({
   }, [
     applySidecarContent,
     fsAccessSupported,
-    meta,
     tauriModeRef,
     t.msgOpenNotesFailed,
     setErrorMessage,
@@ -492,16 +502,24 @@ export function useSpeakerNotes({
 
   const handleAdjustFontSize = useCallback(
     async (delta: number) => {
-      const nextPx = clampNoteFontSize(noteFontSizePx + delta);
+      const opSeq = ++fontSizeOpSeqRef.current;
+      const nextPx = clampNoteFontSize(noteFontSizePxRef.current + delta);
+      noteFontSizePxRef.current = nextPx;
       setNoteFontSizePx(nextPx);
       await storageService.savePrefs({ noteFontSizePx: nextPx });
-      if (notesBundle) {
-        const updated = { ...notesBundle, noteFontSizePx: nextPx };
+      if (fontSizeOpSeqRef.current !== opSeq) return;
+      const latestBundle = notesBundleRef.current;
+      if (latestBundle) {
+        const updated: DeckNotesBundle = {
+          ...latestBundle,
+          noteFontSizePx: noteFontSizePxRef.current,
+        };
+        notesBundleRef.current = updated;
         setNotesBundle(updated);
         await storageService.saveNotes(updated);
       }
     },
-    [noteFontSizePx, notesBundle],
+    [],
   );
 
   const handleImportEmbeddedNotes = useCallback(async () => {
@@ -740,7 +758,7 @@ export function useSpeakerNotes({
     setNotesBundle,
     notesBundleRef,
     noteFontSizePx,
-    setNoteFontSizePx,
+    setNoteFontSizePx: setNoteFontSizePxSynced,
     isEditingNotes,
     setIsEditingNotes,
     draftNoteText,

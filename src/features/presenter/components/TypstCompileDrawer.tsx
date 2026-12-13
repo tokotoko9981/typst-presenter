@@ -652,13 +652,13 @@ export function TypstCompileDrawer({
                   ? `--input（${t.typstOptionInputHint}）`
                   : `--input (${t.typstOptionInputHint})`}
               </span>
-              <input
+              <textarea
                 data-testid="typst-input-vars-input"
-                type="text"
+                rows={2}
                 value={inputsText}
                 onChange={(e) => onChangeInputsText(e.target.value)}
-                placeholder="theme=dark, lang=ja"
-                className="mt-0.5 w-full rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                placeholder={"theme=dark\nlang=ja"}
+                className="mt-0.5 w-full resize-y rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
             <div className="space-y-0.5">
@@ -671,14 +671,14 @@ export function TypstCompileDrawer({
                   : `--font-path (${t.typstOptionFontPathHint})`}
               </label>
               <div className="flex items-center gap-1.5">
-                <input
+                <textarea
                   id="typst-font-path-input"
                   data-testid="typst-font-path-input"
-                  type="text"
+                  rows={2}
                   value={fontPathsText}
                   onChange={(e) => onChangeFontPathsText(e.target.value)}
                   placeholder="./fonts"
-                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                  className="min-w-0 flex-1 resize-y rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
                 />
                 <button
                   type="button"

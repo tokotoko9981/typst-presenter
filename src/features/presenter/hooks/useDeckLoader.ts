@@ -87,6 +87,20 @@ export interface DeckLoaderBridge {
   setErrorMessage: (msg: string | null) => void;
 }
 
+function filterStrokesForPageCount(
+  strokes: Record<number, InkStroke[]>,
+  numPages: number,
+): Record<number, InkStroke[]> {
+  const next: Record<number, InkStroke[]> = {};
+  for (const [pageKey, list] of Object.entries(strokes)) {
+    const p = Number.parseInt(pageKey, 10);
+    if (Number.isInteger(p) && p >= 1 && p <= numPages && list.length > 0) {
+      next[p] = list;
+    }
+  }
+  return next;
+}
+
 export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | null>) {
   const engineRef = useRef<PdfEngine | null>(null);
   const fileWatchRef = useRef<FileWatchService | null>(null);
@@ -122,6 +136,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   const splitBannerDismissedRef = useRef<boolean>(splitBannerDismissed);
   splitBannerDismissedRef.current = splitBannerDismissed;
   const deckOpSeqRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
 
   const typstCompiledHandlerRef = useRef<
     ((bytes: ArrayBuffer, fileName: string, queryResult: TypstPdfpcQueryResult | null) => Promise<void>) | null
@@ -141,6 +156,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     const unsubscribeStorageError = storageService.onStorageError((err) => {
       if (err.code === 'QUOTA_EXCEEDED') {
         bridgeRef.current?.setErrorMessage(
@@ -149,6 +165,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
       }
     });
     return () => {
+      mountedRef.current = false;
       unsubscribeStorageError();
       deckOpSeqRef.current += 1;
       fileWatchRef.current?.stopAll();
@@ -581,26 +598,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
             : {}),
         };
         const latestDeps = bridgeRef.current ?? deps;
-        const hadMeta = metaRef.current !== null;
-        const clampedPage = Math.max(
-          1,
-          Math.min(loadedMeta.numPages, hadMeta ? currentPageRef.current : 1),
-        );
-        const keptCropMode: CropMode = hadMeta ? cropModeRef.current : 'full';
-        const keptSwap = hadMeta ? swapSplitHalvesRef.current : false;
-        const keptSplitDismissed = hadMeta ? splitBannerDismissedRef.current : false;
-
-        const nextStrokesByPage: Record<number, InkStroke[]> = {};
-        for (const [pageKey, list] of Object.entries(latestDeps.strokesByPage)) {
-          const p = Number.parseInt(pageKey, 10);
-          if (Number.isInteger(p) && p >= 1 && p <= loadedMeta.numPages && list.length > 0) {
-            nextStrokesByPage[p] = list;
-          }
-        }
-
+        const initialNotesRef = latestDeps.notesBundleRef.current;
         const prevBundle =
-          latestDeps.notesBundleRef.current ?? (await storageService.getNotes(loadedMeta.deckId));
-        const updatedNotes = mergeHotReloadNotesBundle(prevBundle, {
+          initialNotesRef ?? (await storageService.getNotes(loadedMeta.deckId));
+        if (deckOpSeqRef.current !== opSeq) return;
+        const mergedNotesAtStart = mergeHotReloadNotesBundle(prevBundle, {
           deckId: loadedMeta.deckId,
           fileName: loadedMeta.fileName,
           numPages: loadedMeta.numPages,
@@ -608,18 +610,17 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           extractedTargets: loadedMeta.extractedSlideTargets,
           extractedPdfpcConfig: loadedMeta.extractedPdfpcConfig,
         });
-        if (deckOpSeqRef.current !== opSeq) return;
-        await storageService.saveNotes(updatedNotes);
+        await storageService.saveNotes(mergedNotesAtStart);
         if (deckOpSeqRef.current !== opSeq) return;
 
-        const updatedQrUrl = sanitizeQrUrl(updatedNotes.qrUrl);
-        if (updatedQrUrl) {
-          latestDeps.setQrOverlay((prev) => ({
-            visible: prev.visible,
-            url: updatedQrUrl,
-            label: updatedNotes.qrLabel ?? prev.label ?? '',
-          }));
-        }
+        const hadMetaAtSave = metaRef.current !== null;
+        const savedPage = Math.max(
+          1,
+          Math.min(loadedMeta.numPages, hadMetaAtSave ? currentPageRef.current : 1),
+        );
+        const savedCropMode: CropMode = hadMetaAtSave ? cropModeRef.current : 'full';
+        const savedSwap = hadMetaAtSave ? swapSplitHalvesRef.current : false;
+        const savedSplitDismissed = hadMetaAtSave ? splitBannerDismissedRef.current : false;
 
         await storageService.saveDeck({
           deckId: loadedMeta.deckId,
@@ -627,10 +628,10 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           byteLength: loadedMeta.byteLength,
           bytes: clonedForStorage,
           lastOpenedAt: Date.now(),
-          currentPage: clampedPage,
-          cropMode: keptCropMode,
-          swapSplitHalves: keptSwap,
-          splitBannerDismissed: keptSplitDismissed,
+          currentPage: savedPage,
+          cropMode: savedCropMode,
+          swapSplitHalves: savedSwap,
+          splitBannerDismissed: savedSplitDismissed,
         });
         if (deckOpSeqRef.current !== opSeq) return;
         await storageService.savePrefs({ activeDeckId: loadedMeta.deckId });
@@ -638,32 +639,92 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
         await refreshRecentDecks();
         if (deckOpSeqRef.current !== opSeq) return;
 
-        const prevPage = currentPageRef.current;
-        if (clampedPage !== prevPage) {
-          latestDeps.setIsEditingNotes(false);
-        }
-        currentPageRef.current = clampedPage;
-        setMeta(loadedMeta);
-        setCurrentPage(clampedPage);
-        setJumpInputText(String(clampedPage));
-        setCropMode(keptCropMode);
-        setSwapSplitHalves(keptSwap);
-        setSplitBannerDismissed(keptSplitDismissed);
-        latestDeps.setStrokesByPage(nextStrokesByPage);
-        latestDeps.setNotesBundle(updatedNotes);
+        // Re-read latest state/refs after all async awaits so concurrent user actions are not reverted
+        const finalDeps = bridgeRef.current ?? latestDeps;
+        const hadMetaNow = metaRef.current !== null;
+        const latestPage = hadMetaNow ? currentPageRef.current : 1;
+        const finalPage = Math.max(1, Math.min(loadedMeta.numPages, latestPage));
+        const finalCropMode: CropMode = hadMetaNow ? cropModeRef.current : 'full';
+        const finalSwap = hadMetaNow ? swapSplitHalvesRef.current : false;
+        const finalSplitDismissed = hadMetaNow ? splitBannerDismissedRef.current : false;
 
-        latestDeps.postSync({
+        if (
+          finalPage !== savedPage ||
+          finalCropMode !== savedCropMode ||
+          finalSwap !== savedSwap ||
+          finalSplitDismissed !== savedSplitDismissed
+        ) {
+          void storageService.updateDeckState(loadedMeta.deckId, {
+            currentPage: finalPage,
+            cropMode: finalCropMode,
+            swapSplitHalves: finalSwap,
+            splitBannerDismissed: finalSplitDismissed,
+          });
+        }
+
+        const latestNotesRef = finalDeps.notesBundleRef.current;
+        const finalNotes =
+          latestNotesRef && latestNotesRef !== initialNotesRef
+            ? mergeHotReloadNotesBundle(latestNotesRef, {
+                deckId: loadedMeta.deckId,
+                fileName: loadedMeta.fileName,
+                numPages: loadedMeta.numPages,
+                extractedNotes: loadedMeta.extractedNotes,
+                extractedTargets: loadedMeta.extractedSlideTargets,
+                extractedPdfpcConfig: loadedMeta.extractedPdfpcConfig,
+              })
+            : mergedNotesAtStart;
+        if (finalNotes !== mergedNotesAtStart) {
+          void storageService.saveNotes(finalNotes);
+        }
+
+        const updatedQrUrl = sanitizeQrUrl(finalNotes.qrUrl);
+        if (updatedQrUrl) {
+          finalDeps.setQrOverlay((prev) => ({
+            visible: prev.visible,
+            url: updatedQrUrl,
+            label: finalNotes.qrLabel ?? prev.label ?? '',
+          }));
+        }
+
+        if (finalPage !== latestPage) {
+          finalDeps.setIsEditingNotes(false);
+        }
+        metaRef.current = loadedMeta;
+        currentPageRef.current = finalPage;
+        cropModeRef.current = finalCropMode;
+        swapSplitHalvesRef.current = finalSwap;
+        splitBannerDismissedRef.current = finalSplitDismissed;
+
+        setMeta(loadedMeta);
+        setCurrentPage(finalPage);
+        if (finalPage !== latestPage || !hadMetaNow) {
+          setJumpInputText(String(finalPage));
+        }
+        setCropMode(finalCropMode);
+        setSwapSplitHalves(finalSwap);
+        setSplitBannerDismissed(finalSplitDismissed);
+        finalDeps.setStrokesByPage((prev) =>
+          filterStrokesForPageCount(prev, loadedMeta.numPages),
+        );
+        finalDeps.setNotesBundle(finalNotes);
+
+        const finalStrokesForBroadcast = filterStrokesForPageCount(
+          finalDeps.strokesByPage,
+          loadedMeta.numPages,
+        );
+        finalDeps.postSync({
           type: 'DECK_READY',
           deckId: loadedMeta.deckId,
           fileName: loadedMeta.fileName,
           byteLength: loadedMeta.byteLength,
         });
-        latestDeps.broadcastStateSnapshot({
+        finalDeps.broadcastStateSnapshot({
           meta: loadedMeta,
-          currentPage: clampedPage,
-          cropMode: keptCropMode,
-          swapSplitHalves: keptSwap,
-          strokesByPage: nextStrokesByPage,
+          currentPage: finalPage,
+          cropMode: finalCropMode,
+          swapSplitHalves: finalSwap,
+          strokesByPage: finalStrokesForBroadcast,
         });
       } catch (err) {
         if (deckOpSeqRef.current !== opSeq) return;
@@ -722,22 +783,28 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
     deps.setErrorMessage(null);
     try {
       const handle = await pickPdfFileHandle();
-      if (!handle) {
+      if (!mountedRef.current || !handle) {
         return;
       }
       let isFirstCallback = true;
       await watcher.watchPdf(
         handle,
         async (bytes, fileName) => {
+          if (!mountedRef.current) {
+            watcher.stopPdfWatch();
+            return;
+          }
           const latestDeps = bridgeRef.current ?? deps;
           const wasFirst = isFirstCallback;
           isFirstCallback = false;
           if (wasFirst && !metaRef.current) {
             await ingestPdfBytes(bytes, fileName, undefined, undefined, { keepPdfWatch: true });
+            if (!mountedRef.current) return;
             latestDeps.setInfoMessage(`${latestDeps.t.msgWatchingPdf} ${fileName}`);
             return;
           }
           await hotReloadPdfBytes(bytes, fileName);
+          if (!mountedRef.current) return;
           latestDeps.setInfoMessage(
             wasFirst
               ? `${latestDeps.t.msgWatchingPdf} ${fileName}`
@@ -745,6 +812,10 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           );
         },
         (status) => {
+          if (!mountedRef.current) {
+            watcher.stopPdfWatch();
+            return;
+          }
           setPdfWatchStatus(status);
           if (status.error) {
             const latestDeps = bridgeRef.current ?? deps;
@@ -752,7 +823,11 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
           }
         },
       );
+      if (!mountedRef.current) {
+        watcher.stopPdfWatch();
+      }
     } catch (err) {
+      if (!mountedRef.current) return;
       deps.setErrorMessage(
         `${deps.t.msgWatchStartFailed} (${err instanceof Error ? err.message : String(err)}).`,
       );
@@ -1027,6 +1102,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
 
   const handleSelectCropMode = useCallback(
     (nextMode: CropMode) => {
+      cropModeRef.current = nextMode;
       setCropMode(nextMode);
       if (metaRef.current) {
         void storageService.updateDeckState(metaRef.current.deckId, { cropMode: nextMode });
@@ -1043,6 +1119,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   const handleToggleSwapSplit = useCallback(() => {
     if (cropModeRef.current === 'full') return;
     const nextSwap = !swapSplitHalvesRef.current;
+    swapSplitHalvesRef.current = nextSwap;
     setSwapSplitHalves(nextSwap);
     if (metaRef.current) {
       void storageService.updateDeckState(metaRef.current.deckId, { swapSplitHalves: nextSwap });
@@ -1055,6 +1132,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   }, [bridgeRef]);
 
   const handleDismissSplitSuggestion = useCallback(() => {
+    splitBannerDismissedRef.current = true;
     setSplitBannerDismissed(true);
     if (metaRef.current) {
       void storageService.updateDeckState(metaRef.current.deckId, {

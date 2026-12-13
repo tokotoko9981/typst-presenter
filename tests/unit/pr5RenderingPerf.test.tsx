@@ -535,7 +535,7 @@ describe('PR-5 Frontend Rendering Performance ([P0-07] & [H-12])', () => {
             qrOverlay: { visible: false, url: '', label: '' },
             audienceProgressBar: false,
           },
-          onRemoteCommand: () => {},
+          onSyncCommand: () => {},
         }),
       );
 

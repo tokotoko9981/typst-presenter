@@ -13,6 +13,7 @@ import type { HelpModalTab } from '../HelpModal.tsx';
 import type { PresenterModalKind } from '../hooks/usePresenterShortcuts.ts';
 import type { AppUpdaterController } from '../hooks/useAppUpdater.ts';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer.ts';
 import type { useTypstLiveCompile } from '../hooks/useTypstLiveCompile.ts';
 
 const HelpModal = lazy(() =>
@@ -94,6 +95,17 @@ export function PresenterModals({
 
   useDialogFocusTrap(outlineDialogRef, activeModal === 'outline');
   useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen);
+
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.CLOSE_GUARD,
+    closeGuardModalOpen,
+    onCloseGuardKeepPresenting,
+  );
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.MODAL,
+    (activeModal === 'grid' && Boolean(meta)) || activeModal === 'outline',
+    onCloseModal,
+  );
 
   const renderOutlineNodes = (nodes: OutlineNode[], depth = 0) => {
     return nodes.map((node, idx) => {

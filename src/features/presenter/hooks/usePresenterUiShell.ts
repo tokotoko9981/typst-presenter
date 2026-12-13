@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HelpModalTab } from '../HelpModal.tsx';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from './useEscapeLayer.ts';
 import type { PresenterModalKind } from './usePresenterShortcuts.ts';
 
 export interface LaserMenuAnchor {
@@ -58,19 +59,9 @@ export function usePresenterUiShell() {
         setExportMenuOpen(false);
       }
     };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setExportMenuOpen(false);
-      }
-    };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [exportMenuOpen]);
 
@@ -96,21 +87,9 @@ export function usePresenterUiShell() {
         setTimerSettingsOpen(false);
       }
     };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setMasterMenuOpen(false);
-        setOpenFileMenuOpen(false);
-        setTimerSettingsOpen(false);
-      }
-    };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [masterMenuOpen, openFileMenuOpen, timerSettingsOpen]);
 
@@ -134,21 +113,27 @@ export function usePresenterUiShell() {
       }
       setLaserMenuAnchor(null);
     };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        setLaserMenuAnchor(null);
-      }
-    };
     window.addEventListener('mousedown', handleOutside);
-    window.addEventListener('keydown', handleEsc, true);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
-      window.removeEventListener('keydown', handleEsc, true);
     };
   }, [laserMenuAnchor]);
+
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, exportMenuOpen, () => {
+    setExportMenuOpen(false);
+  });
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, masterMenuOpen, () => {
+    setMasterMenuOpen(false);
+  });
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, openFileMenuOpen, () => {
+    setOpenFileMenuOpen(false);
+  });
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, timerSettingsOpen, () => {
+    setTimerSettingsOpen(false);
+  });
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, laserMenuAnchor !== null, () => {
+    setLaserMenuAnchor(null);
+  });
 
   return {
     exportMenuRef,

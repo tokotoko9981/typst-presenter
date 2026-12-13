@@ -23,6 +23,7 @@ import { formatDisplayPath } from '../../../core/typst/typstPathUtils.ts';
 import type { TypstRootSuggestion } from '../../../core/typst/typstRootSuggestion.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 import { useDialogFocusTrap } from '../hooks/useDialogFocusTrap.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer.ts';
 
 export interface TypstCompileDrawerProps {
   cliStatus: TypstCliStatus | null;
@@ -174,18 +175,7 @@ export function TypstCompileDrawer({
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.DRAWER, true, onClose);
 
   const handleCopyCommand = async (id: string, command: string) => {
     try {

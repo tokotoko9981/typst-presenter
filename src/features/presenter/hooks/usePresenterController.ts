@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import type { SyncBridge } from '../../../core/sync/SyncBridge.ts';
 import type { PointerTool, SyncMessage } from '../../../core/sync/types.ts';
@@ -9,7 +9,7 @@ import {
 } from '../../../core/platform/DesktopBridge.ts';
 import { useTheme } from '../../../core/theme/ThemeContext.tsx';
 import { useAppUpdater } from './useAppUpdater.ts';
-import { useAudienceSync, type AudienceRemoteCommand } from './useAudienceSync.ts';
+import { useAudienceSync, type AudienceSyncCommand } from './useAudienceSync.ts';
 import { useDeckLoader, type DeckLoaderBridge } from './useDeckLoader.ts';
 import { useDesktopPlatform } from './useDesktopPlatform.ts';
 import { usePaneSplit } from './usePaneSplit.ts';
@@ -19,7 +19,7 @@ import { triggerTextDownload, useSpeakerNotes, type SpeakerNotesTimerBridge } fr
 import { useStageAnnotations } from './useStageAnnotations.ts';
 import { useTimerAndRehearsal } from './useTimerAndRehearsal.ts';
 
-export type PresenterCommandSource = 'ui' | 'shortcut' | 'audience-sync' | 'remote';
+export type PresenterCommandSource = 'ui' | 'shortcut';
 
 export type PresenterCommand =
   | { type: 'navigate'; page: number }
@@ -114,12 +114,19 @@ export function usePresenterController() {
     onGlobalTargetSecondsChange: notes.updateGlobalTargetSeconds,
   });
 
-  timerBridgeRef.current = {
-    applyCountdownMinutes: timer.applyCountdownMinutes,
-    applyLastMinutesWarning: timer.applyLastMinutesWarning,
-    countdownMinutes: timer.countdownMinutes,
-    lastMinutesWarning: timer.lastMinutesWarning,
-  };
+  useLayoutEffect(() => {
+    timerBridgeRef.current = {
+      applyCountdownMinutes: timer.applyCountdownMinutes,
+      applyLastMinutesWarning: timer.applyLastMinutesWarning,
+      countdownMinutes: timer.countdownMinutes,
+      lastMinutesWarning: timer.lastMinutesWarning,
+    };
+  }, [
+    timer.applyCountdownMinutes,
+    timer.applyLastMinutesWarning,
+    timer.countdownMinutes,
+    timer.lastMinutesWarning,
+  ]);
 
   const handleOpenStatsModal = useCallback(() => {
     timer.refreshNowTick();
@@ -127,29 +134,19 @@ export function usePresenterController() {
   }, [timer.refreshNowTick, ui.setActiveModal]);
 
   const dispatchCommand = useCallback(
-    (cmd: PresenterCommand, source: PresenterCommandSource = 'ui') => {
+    (cmd: PresenterCommand, _source: PresenterCommandSource = 'ui') => {
       switch (cmd.type) {
         case 'navigate':
           deck.navigateToSlide(cmd.page);
           break;
         case 'navigateDelta':
-          if (source === 'audience-sync') {
-            deck.navigateRemoteDelta(cmd.delta);
-          } else {
-            deck.navigateToSlide(deck.currentPage + cmd.delta);
-          }
+          deck.navigateToSlide(deck.currentPage + cmd.delta);
           break;
         case 'navigateFirst':
-          if (source === 'audience-sync') {
-            deck.navigateRemoteEdge('first');
-          } else {
-            deck.navigateToSlide(1);
-          }
+          deck.navigateToSlide(1);
           break;
         case 'navigateLast':
-          if (source === 'audience-sync') {
-            deck.navigateRemoteEdge('last');
-          } else if (deck.meta) {
+          if (deck.meta) {
             deck.navigateToSlide(deck.meta.numPages);
           }
           break;
@@ -190,8 +187,6 @@ export function usePresenterController() {
     },
     [
       deck.navigateToSlide,
-      deck.navigateRemoteDelta,
-      deck.navigateRemoteEdge,
       deck.currentPage,
       deck.meta,
       stage.handleToggleCurtain,
@@ -208,11 +203,24 @@ export function usePresenterController() {
     ],
   );
 
-  const handleRemoteCommand = useCallback(
-    (cmd: AudienceRemoteCommand) => {
-      dispatchCommand(cmd, 'audience-sync');
+  const handleAudienceSyncCommand = useCallback(
+    (cmd: AudienceSyncCommand) => {
+      switch (cmd.type) {
+        case 'navigateDelta':
+          deck.navigateRemoteDelta(cmd.delta);
+          break;
+        case 'navigateFirst':
+          deck.navigateRemoteEdge('first');
+          break;
+        case 'navigateLast':
+          deck.navigateRemoteEdge('last');
+          break;
+        case 'toggleCurtain':
+          stage.handleToggleCurtain(cmd.mode);
+          break;
+      }
     },
-    [dispatchCommand],
+    [deck.navigateRemoteDelta, deck.navigateRemoteEdge, stage.handleToggleCurtain],
   );
 
   const sync = useAudienceSync({
@@ -229,8 +237,6 @@ export function usePresenterController() {
       inkVisible: stage.inkVisible,
       pointerTool: stage.pointerTool,
       laserColor: stage.laserColor,
-      laserPoint: stage.laserPointRef.current,
-      spotlightPoint: stage.spotlightPointRef.current,
       laserPointRef: stage.laserPointRef,
       spotlightPointRef: stage.spotlightPointRef,
       spotlightRadius: stage.spotlightRadius,
@@ -238,7 +244,7 @@ export function usePresenterController() {
       qrOverlay: stage.qrOverlay,
       audienceProgressBar: stage.audienceProgressBar,
     },
-    onRemoteCommand: handleRemoteCommand,
+    onSyncCommand: handleAudienceSyncCommand,
   });
 
   const desktop = useDesktopPlatform({
@@ -251,7 +257,9 @@ export function usePresenterController() {
     onLaunchFile: deck.handleLaunchFileRequest,
   });
 
-  tauriModeRef.current = desktop.tauriMode;
+  useLayoutEffect(() => {
+    tauriModeRef.current = desktop.tauriMode;
+  }, [desktop.tauriMode]);
 
   const [domFullscreen, setDomFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
@@ -308,18 +316,16 @@ export function usePresenterController() {
     };
   }, [desktop.tauriMode]);
 
-  const guardEnabledRef = useRef<boolean>(desktop.guardEnabled);
-  guardEnabledRef.current = desktop.guardEnabled;
   const preRelaunchGuardRef = useRef<boolean>(false);
 
   const handleBeforeUpdaterRelaunch = useCallback(async () => {
-    preRelaunchGuardRef.current = guardEnabledRef.current;
+    preRelaunchGuardRef.current = desktop.guardEnabled;
     desktop.setGuardEnabled(false);
     await Promise.allSettled([
       setCloseGuard(false),
       deck.typstLive.stopWatch(),
     ]);
-  }, [desktop.setGuardEnabled, deck.typstLive.stopWatch]);
+  }, [desktop.guardEnabled, desktop.setGuardEnabled, deck.typstLive.stopWatch]);
 
   const handleUpdaterRelaunchFailed = useCallback(async () => {
     const prev = preRelaunchGuardRef.current;
@@ -335,88 +341,48 @@ export function usePresenterController() {
     onRelaunchFailed: handleUpdaterRelaunchFailed,
   });
 
-  deckBridgeRef.current = {
-    t,
-    frozen: stage.frozen,
-    strokesByPage: stage.strokesByPage,
-    shareNotesByPageLabel: notes.shareNotesByPageLabel,
-    notesBundleRef: notes.notesBundleRef,
-    postSync,
-    broadcastStateSnapshot: sync.broadcastStateSnapshot,
-    restoreTimerPrefs: timer.restoreTimerPrefs,
-    restoreAnnotationPrefs: stage.restoreAnnotationPrefs,
-    restoreNotesPrefs: notes.restoreNotesPrefs,
-    restorePaneSplitRatio: paneSplit.restorePaneSplitRatio,
-    applyCountdownMinutes: timer.applyCountdownMinutes,
-    applyLastMinutesWarning: timer.applyLastMinutesWarning,
-    resetTimer: timer.resetTimer,
-    onNavigateSlideTimer: timer.onNavigateSlideTimer,
-    recordRemotePageChange: timer.recordRemotePageChange,
-    resetRehearsalTracker: timer.resetRehearsalTracker,
-    resetZoomLocal: stage.resetZoomLocal,
-    handleResetZoom: stage.handleResetZoom,
-    setStrokesByPage: stage.setStrokesByPage,
-    setQrOverlay: stage.setQrOverlay,
-    setNotesBundle: notes.setNotesBundle,
-    setNoteFontSizePx: notes.setNoteFontSizePx,
-    setIsEditingNotes: notes.setIsEditingNotes,
-    clearLinkedNotesSource: notes.clearLinkedNotesSource,
-    applySidecarContent: notes.applySidecarContent,
-    handleSidecarFile: notes.handleSidecarFile,
-    setExportMenuOpen: ui.setExportMenuOpen,
-    closeAllModals: () => ui.setActiveModal('none'),
-    setInfoMessage: ui.setInfoMessage,
-    setErrorMessage: ui.setErrorMessage,
-  };
+  useLayoutEffect(() => {
+    deckBridgeRef.current = {
+      t,
+      frozen: stage.frozen,
+      strokesByPage: stage.strokesByPage,
+      shareNotesByPageLabel: notes.shareNotesByPageLabel,
+      notesBundleRef: notes.notesBundleRef,
+      postSync,
+      broadcastStateSnapshot: sync.broadcastStateSnapshot,
+      restoreTimerPrefs: timer.restoreTimerPrefs,
+      restoreAnnotationPrefs: stage.restoreAnnotationPrefs,
+      restoreNotesPrefs: notes.restoreNotesPrefs,
+      restorePaneSplitRatio: paneSplit.restorePaneSplitRatio,
+      applyCountdownMinutes: timer.applyCountdownMinutes,
+      applyLastMinutesWarning: timer.applyLastMinutesWarning,
+      resetTimer: timer.resetTimer,
+      onNavigateSlideTimer: timer.onNavigateSlideTimer,
+      recordRemotePageChange: timer.recordRemotePageChange,
+      resetRehearsalTracker: timer.resetRehearsalTracker,
+      resetZoomLocal: stage.resetZoomLocal,
+      handleResetZoom: stage.handleResetZoom,
+      setStrokesByPage: stage.setStrokesByPage,
+      setQrOverlay: stage.setQrOverlay,
+      setNotesBundle: notes.setNotesBundle,
+      setNoteFontSizePx: notes.setNoteFontSizePx,
+      setIsEditingNotes: notes.setIsEditingNotes,
+      clearLinkedNotesSource: notes.clearLinkedNotesSource,
+      applySidecarContent: notes.applySidecarContent,
+      handleSidecarFile: notes.handleSidecarFile,
+      setExportMenuOpen: ui.setExportMenuOpen,
+      closeAllModals: () => ui.setActiveModal('none'),
+      setInfoMessage: ui.setInfoMessage,
+      setErrorMessage: ui.setErrorMessage,
+    };
+  });
 
-  const onShortcutNavigate = useCallback(
-    (page: number) => dispatchCommand({ type: 'navigate', page }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutOpenStats = useCallback(
-    () => dispatchCommand({ type: 'openStatsModal' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutToggleCurtain = useCallback(
-    (mode: 'black' | 'white') => dispatchCommand({ type: 'toggleCurtain', mode }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutToggleFreeze = useCallback(
-    () => dispatchCommand({ type: 'toggleFreeze' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutToggleTool = useCallback(
-    (tool: PointerTool) => dispatchCommand({ type: 'toggleTool', tool }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutToggleZoomMode = useCallback(
-    () => dispatchCommand({ type: 'toggleZoomMode' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutResetZoom = useCallback(
-    () => dispatchCommand({ type: 'resetZoom' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutClearStageOverlay = useCallback(
-    () => dispatchCommand({ type: 'clearStageOverlay' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutClearInk = useCallback(
-    () => dispatchCommand({ type: 'clearInk' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutToggleInkVisibility = useCallback(
-    () => dispatchCommand({ type: 'toggleInkVisibility' }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutAdjustSpotlightRadius = useCallback(
-    (delta: number) => dispatchCommand({ type: 'adjustSpotlightRadius', delta }, 'shortcut'),
-    [dispatchCommand],
-  );
-  const onShortcutAdjustPenSize = useCallback(
-    (delta: number) => dispatchCommand({ type: 'adjustPenSize', delta }, 'shortcut'),
-    [dispatchCommand],
-  );
+  useEffect(() => {
+    if (deck.typstLive.drawerOpen) {
+      ui.closeAllPopovers();
+    }
+  }, [deck.typstLive.drawerOpen, ui.closeAllPopovers]);
+
   const onCloseCloseGuardModal = useCallback(
     () => ui.setCloseGuardModalOpen(false),
     [ui.setCloseGuardModalOpen],
@@ -440,22 +406,11 @@ export function usePresenterController() {
     pointerTool: stage.pointerTool,
     zoomMode: stage.zoomMode,
     zoomScale: stage.zoomState.scale,
-    onNavigateToSlide: onShortcutNavigate,
+    dispatchCommand,
     onSaveNotesEditor: notes.saveNotesEditor,
     onSetActiveModal: ui.setActiveModal,
     onSetHelpInitialTab: ui.setHelpInitialTab,
-    onOpenStatsModal: onShortcutOpenStats,
     onOpenNotesEditor: notes.openNotesEditor,
-    onToggleCurtain: onShortcutToggleCurtain,
-    onToggleFreeze: onShortcutToggleFreeze,
-    onToggleTool: onShortcutToggleTool,
-    onToggleZoomMode: onShortcutToggleZoomMode,
-    onResetZoom: onShortcutResetZoom,
-    onClearStageOverlay: onShortcutClearStageOverlay,
-    onClearInk: onShortcutClearInk,
-    onToggleInkVisibility: onShortcutToggleInkVisibility,
-    onAdjustSpotlightRadius: onShortcutAdjustSpotlightRadius,
-    onAdjustPenSize: onShortcutAdjustPenSize,
   });
 
   const handleToggleLaserColorMenu = useCallback(() => {
@@ -504,6 +459,7 @@ export function usePresenterController() {
     desktop,
     updater,
     dispatchCommand,
+    handleAudienceSyncCommand,
     handleOpenStatsModal,
     handleToggleLaserColorMenu,
     handleToggleReadingTimePopover,

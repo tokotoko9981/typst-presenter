@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
@@ -9,6 +10,7 @@ import {
   BlackoutScreenIcon,
   WhiteoutScreenIcon,
 } from '../../src/features/presenter/components/CurtainIcons.tsx';
+import type { PresenterCommand } from '../../src/features/presenter/hooks/usePresenterController.ts';
 import {
   usePresenterShortcuts,
   type PresenterModalKind,
@@ -30,6 +32,33 @@ function ShortcutHarness(props: {
   onClearStageOverlay?: () => void;
   onClearInk?: () => void;
 }) {
+  const dispatchCommand = useCallback(
+    (cmd: PresenterCommand) => {
+      switch (cmd.type) {
+        case 'navigate':
+          props.onNavigateToSlide?.(cmd.page);
+          break;
+        case 'toggleCurtain':
+          props.onToggleCurtain?.(cmd.mode);
+          break;
+        case 'clearStageOverlay':
+          props.onClearStageOverlay?.();
+          break;
+        case 'clearInk':
+          props.onClearInk?.();
+          break;
+        default:
+          break;
+      }
+    },
+    [
+      props.onNavigateToSlide,
+      props.onToggleCurtain,
+      props.onClearStageOverlay,
+      props.onClearInk,
+    ],
+  );
+
   usePresenterShortcuts({
     numPages: props.numPages ?? 5,
     currentPage: props.currentPage ?? 3,
@@ -39,22 +68,13 @@ function ShortcutHarness(props: {
     onCloseCloseGuardModal: props.onCloseCloseGuardModal,
     curtainMode: props.curtainMode ?? 'none',
     pointerTool: props.pointerTool ?? 'none',
-    onNavigateToSlide: props.onNavigateToSlide ?? vi.fn(),
+    dispatchCommand,
     onSaveNotesEditor: props.onSaveNotesEditor ?? vi.fn(),
     onSetActiveModal: (props.onSetActiveModal ?? vi.fn()) as React.Dispatch<
       React.SetStateAction<PresenterModalKind>
     >,
     onSetHelpInitialTab: vi.fn(),
-    onOpenStatsModal: vi.fn(),
     onOpenNotesEditor: vi.fn(),
-    onToggleCurtain: props.onToggleCurtain ?? vi.fn(),
-    onToggleFreeze: vi.fn(),
-    onToggleTool: vi.fn(),
-    onClearStageOverlay: props.onClearStageOverlay ?? vi.fn(),
-    onClearInk: props.onClearInk ?? vi.fn(),
-    onToggleInkVisibility: vi.fn(),
-    onAdjustSpotlightRadius: vi.fn(),
-    onAdjustPenSize: vi.fn(),
   });
   return <input data-testid="editable-input" aria-label="test input" />;
 }

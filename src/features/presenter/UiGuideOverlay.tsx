@@ -3,6 +3,7 @@ import { Tag, X } from 'lucide-react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import type { TranslationDict } from '../../core/i18n/translations.ts';
 import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from './hooks/useEscapeLayer.ts';
 
 export type CoachmarkGroup = 'sys' | 'stage' | 'timer' | 'note';
 
@@ -499,18 +500,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
     return () => window.removeEventListener('resize', refreshAnchors);
   }, [refreshAnchors]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
   const blockAnchors = useMemo(() => buildBlockAnchors(rawAnchors, t), [rawAnchors, t]);
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
@@ -10,6 +10,7 @@ import { NextSlidePreviewPanel } from '../../src/features/presenter/components/N
 import { PresenterModals } from '../../src/features/presenter/components/PresenterModals.tsx';
 import { TypstCompileDrawer } from '../../src/features/presenter/components/TypstCompileDrawer.tsx';
 import { useDialogFocusTrap } from '../../src/features/presenter/hooks/useDialogFocusTrap.ts';
+import type { PresenterCommand } from '../../src/features/presenter/hooks/usePresenterController.ts';
 import {
   usePresenterShortcuts,
   type PresenterModalKind,
@@ -36,6 +37,41 @@ function ShortcutTestHarness(props: {
   onClearInk?: () => void;
   onOpenStatsModal?: () => void;
 }) {
+  const dispatchCommand = useCallback(
+    (cmd: PresenterCommand) => {
+      switch (cmd.type) {
+        case 'navigate':
+          props.onNavigateToSlide?.(cmd.page);
+          break;
+        case 'toggleCurtain':
+          props.onToggleCurtain?.(cmd.mode);
+          break;
+        case 'toggleFreeze':
+          props.onToggleFreeze?.();
+          break;
+        case 'clearStageOverlay':
+          props.onClearStageOverlay?.();
+          break;
+        case 'clearInk':
+          props.onClearInk?.();
+          break;
+        case 'openStatsModal':
+          props.onOpenStatsModal?.();
+          break;
+        default:
+          break;
+      }
+    },
+    [
+      props.onNavigateToSlide,
+      props.onToggleCurtain,
+      props.onToggleFreeze,
+      props.onClearStageOverlay,
+      props.onClearInk,
+      props.onOpenStatsModal,
+    ],
+  );
+
   usePresenterShortcuts({
     numPages: props.numPages ?? 6,
     currentPage: props.currentPage ?? 2,
@@ -47,20 +83,11 @@ function ShortcutTestHarness(props: {
     onCloseCloseGuardModal: props.onCloseCloseGuardModal,
     curtainMode: props.curtainMode ?? 'none',
     pointerTool: props.pointerTool ?? 'none',
-    onNavigateToSlide: props.onNavigateToSlide ?? vi.fn(),
+    dispatchCommand,
     onSaveNotesEditor: props.onSaveNotesEditor ?? vi.fn(),
     onSetActiveModal: props.onSetActiveModal ?? vi.fn(),
     onSetHelpInitialTab: vi.fn(),
-    onOpenStatsModal: props.onOpenStatsModal ?? vi.fn(),
     onOpenNotesEditor: vi.fn(),
-    onToggleCurtain: props.onToggleCurtain ?? vi.fn(),
-    onToggleFreeze: props.onToggleFreeze ?? vi.fn(),
-    onToggleTool: vi.fn(),
-    onClearStageOverlay: props.onClearStageOverlay ?? vi.fn(),
-    onClearInk: props.onClearInk ?? vi.fn(),
-    onToggleInkVisibility: vi.fn(),
-    onAdjustSpotlightRadius: vi.fn(),
-    onAdjustPenSize: vi.fn(),
   });
   return null;
 }
@@ -74,20 +101,11 @@ function StatefulGridHarness() {
     activeModal,
     curtainMode: 'none',
     pointerTool: 'none',
-    onNavigateToSlide: vi.fn(),
+    dispatchCommand: vi.fn(),
     onSaveNotesEditor: vi.fn(),
     onSetActiveModal: setActiveModal,
     onSetHelpInitialTab: vi.fn(),
-    onOpenStatsModal: vi.fn(),
     onOpenNotesEditor: vi.fn(),
-    onToggleCurtain: vi.fn(),
-    onToggleFreeze: vi.fn(),
-    onToggleTool: vi.fn(),
-    onClearStageOverlay: vi.fn(),
-    onClearInk: vi.fn(),
-    onToggleInkVisibility: vi.fn(),
-    onAdjustSpotlightRadius: vi.fn(),
-    onAdjustPenSize: vi.fn(),
   });
   return <div data-testid="active-modal-state">{activeModal}</div>;
 }

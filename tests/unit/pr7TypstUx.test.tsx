@@ -552,7 +552,7 @@ describe('PR-7 Integration: useTypstLiveCompile options persistence, pickers & r
     await act(async () => {
       await result.current.pickFontPath();
     });
-    expect(result.current.fontPathsText).toBe('C:\\SavedFonts, C:\\NewFonts');
+    expect(result.current.fontPathsText).toBe('C:\\SavedFonts\nC:\\NewFonts');
 
     // Picking same folder again with different case should not duplicate
     invokeMock.mockImplementation(async (cmd: string) => {
@@ -562,7 +562,7 @@ describe('PR-7 Integration: useTypstLiveCompile options persistence, pickers & r
     await act(async () => {
       await result.current.pickFontPath();
     });
-    expect(result.current.fontPathsText).toBe('C:\\SavedFonts, C:\\NewFonts');
+    expect(result.current.fontPathsText).toBe('C:\\SavedFonts\nC:\\NewFonts');
     expect(savePrefsSpy).toHaveBeenCalled();
   });
 

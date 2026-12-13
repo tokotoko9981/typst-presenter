@@ -652,13 +652,11 @@ export function AudienceView() {
 
       {/* Ultra-thin 2px Audience Progress Bar (default OFF) */}
       {curtainMode === 'none' && audienceProgressBar && deckId && totalPages > 0 && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed right-0 bottom-0 left-0 z-30 h-[2px] bg-white/15"
-        >
+        <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-30 h-[2px] bg-white/15">
           <div
             data-testid="audience-progress-bar"
             role="progressbar"
+            aria-label="Slide progress"
             aria-valuenow={currentPage}
             aria-valuemin={1}
             aria-valuemax={totalPages}

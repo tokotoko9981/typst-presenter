@@ -84,6 +84,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
   const [activeTab, setActiveTab] = useState<HelpModalTab>(initialTab);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Partial<Record<HelpModalTab, HTMLButtonElement | null>>>({});
 
   useDialogFocusTrap(dialogRef, true);
 
@@ -381,35 +382,65 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
           aria-label={isJa ? 'ヘルプセクション' : 'Help sections'}
           className="flex items-center gap-6 border-b border-[var(--tp-border-hairline)] px-5 text-xs"
         >
-          {(
-            [
+          {(() => {
+            const tabs: Array<[HelpModalTab, string]> = [
               ['quickstart', t.helpTabQuickStart],
               ['shortcuts', t.helpTabShortcuts],
               ['formats', t.helpTabFormats],
-            ] as Array<[HelpModalTab, string]>
-          ).map(([tabId, label]) => {
-            const active = activeTab === tabId;
-            return (
-              <button
-                key={tabId}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tabId)}
-                className={`-mb-px border-b-2 py-2.5 font-medium transition-colors ${
-                  active
-                    ? 'border-[var(--tp-text-primary)] text-[var(--tp-text-primary)]'
-                    : 'border-transparent text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]'
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
+            ];
+            return tabs.map(([tabId, label], idx) => {
+              const active = activeTab === tabId;
+              return (
+                <button
+                  key={tabId}
+                  ref={(el) => {
+                    tabRefs.current[tabId] = el;
+                  }}
+                  id={`help-tab-${tabId}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-controls={`help-tabpanel-${tabId}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => setActiveTab(tabId)}
+                  onKeyDown={(e) => {
+                    let nextIdx: number | null = null;
+                    if (e.key === 'ArrowRight') {
+                      nextIdx = (idx + 1) % tabs.length;
+                    } else if (e.key === 'ArrowLeft') {
+                      nextIdx = (idx - 1 + tabs.length) % tabs.length;
+                    } else if (e.key === 'Home') {
+                      nextIdx = 0;
+                    } else if (e.key === 'End') {
+                      nextIdx = tabs.length - 1;
+                    }
+                    if (nextIdx !== null) {
+                      e.preventDefault();
+                      const [nextTabId] = tabs[nextIdx]!;
+                      setActiveTab(nextTabId);
+                      tabRefs.current[nextTabId]?.focus();
+                    }
+                  }}
+                  className={`-mb-px border-b-2 py-2.5 font-medium transition-colors ${
+                    active
+                      ? 'border-[var(--tp-text-primary)] text-[var(--tp-text-primary)]'
+                      : 'border-transparent text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            });
+          })()}
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto text-xs">
+        <div
+          role="tabpanel"
+          id={`help-tabpanel-${activeTab}`}
+          aria-labelledby={`help-tab-${activeTab}`}
+          className="flex-1 overflow-y-auto text-xs"
+        >
           {activeTab === 'quickstart' && (
             <div className="divide-y divide-[var(--tp-border-hairline)]">
               {quickStartRows.map((row) => (

@@ -6,8 +6,14 @@ import { act, cleanup, fireEvent, renderHook } from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
+import type { SyncBridge } from '../../src/core/sync/SyncBridge.ts';
+import { DEFAULT_ZOOM_STATE } from '../../src/core/sync/types.ts';
 import { ThemeProvider } from '../../src/core/theme/ThemeContext.tsx';
-import type { AudienceSyncCommand } from '../../src/features/presenter/hooks/useAudienceSync.ts';
+import {
+  useAudienceSync,
+  type AudienceSyncCommand,
+  type PresenterSnapshotState,
+} from '../../src/features/presenter/hooks/useAudienceSync.ts';
 import {
   usePresenterController,
   type PresenterCommandSource,
@@ -212,5 +218,121 @@ describe('usePresenterController command routing & invariants', () => {
     expect(result.current.ui.timerSettingsOpen).toBe(false);
     expect(result.current.ui.laserMenuAnchor).toBeNull();
     expect(result.current.ui.readingTimeAnchor).toBeNull();
+  });
+
+  it('delivers SyncBridge REQUEST_NAVIGATE and REQUEST_ACTION messages to the latest onSyncCommand callback', () => {
+    const channels: Array<{
+      name: string;
+      onmessage: ((ev: MessageEvent) => void) | null;
+      postMessage: (data: unknown) => void;
+      close: () => void;
+    }> = [];
+
+    class MockBroadcastChannel {
+      name: string;
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      constructor(name: string) {
+        this.name = name;
+        channels.push(this);
+      }
+      postMessage(data: unknown) {
+        for (const ch of channels) {
+          if (ch !== this && ch.name === this.name) {
+            ch.onmessage?.({ data } as MessageEvent);
+          }
+        }
+      }
+      close() {
+        const idx = channels.indexOf(this);
+        if (idx >= 0) channels.splice(idx, 1);
+      }
+    }
+
+    const origBC = globalThis.BroadcastChannel;
+    Object.defineProperty(globalThis, 'BroadcastChannel', {
+      configurable: true,
+      writable: true,
+      value: MockBroadcastChannel,
+    });
+
+    const receivedFirst: AudienceSyncCommand[] = [];
+    const receivedUpdated: AudienceSyncCommand[] = [];
+    const syncBridgeRef = { current: null as SyncBridge | null };
+    const snapshot: PresenterSnapshotState = {
+      meta: null,
+      currentPage: 1,
+      cropMode: 'full',
+      swapSplitHalves: false,
+      curtainMode: 'none',
+      frozen: false,
+      strokesByPage: {},
+      inkVisible: true,
+      pointerTool: 'none',
+      laserColor: '#ef4444',
+      spotlightRadius: 0.16,
+      zoomState: DEFAULT_ZOOM_STATE,
+      qrOverlay: { visible: false, url: '', label: '' },
+      audienceProgressBar: false,
+    };
+
+    try {
+      const { rerender, unmount } = renderHook(
+        ({ onSyncCommand }: { onSyncCommand: (cmd: AudienceSyncCommand) => void }) =>
+          useAudienceSync({
+            sessionId: 'pr1-sync-cmd',
+            syncBridgeRef,
+            snapshot,
+            onSyncCommand,
+          }),
+        {
+          initialProps: {
+            onSyncCommand: (cmd: AudienceSyncCommand) => {
+              receivedFirst.push(cmd);
+            },
+          },
+        },
+      );
+
+      const peer = new MockBroadcastChannel('typst-presenter-sync-pr1-sync-cmd');
+      act(() => {
+        peer.postMessage({ type: 'REQUEST_NAVIGATE', delta: 1 });
+        peer.postMessage({ type: 'REQUEST_NAVIGATE', delta: -1 });
+        peer.postMessage({ type: 'REQUEST_ACTION', action: 'first' });
+        peer.postMessage({ type: 'REQUEST_ACTION', action: 'last' });
+        peer.postMessage({ type: 'REQUEST_ACTION', action: 'toggle-blackout' });
+        peer.postMessage({ type: 'REQUEST_ACTION', action: 'toggle-whiteout' });
+      });
+
+      expect(receivedFirst).toEqual([
+        { type: 'navigateDelta', delta: 1 },
+        { type: 'navigateDelta', delta: -1 },
+        { type: 'navigateFirst' },
+        { type: 'navigateLast' },
+        { type: 'toggleCurtain', mode: 'black' },
+        { type: 'toggleCurtain', mode: 'white' },
+      ]);
+
+      // Re-render with a new callback and verify useLayoutEffect keeps onSyncCommandRef fresh
+      rerender({
+        onSyncCommand: (cmd: AudienceSyncCommand) => {
+          receivedUpdated.push(cmd);
+        },
+      });
+      act(() => {
+        peer.postMessage({ type: 'REQUEST_NAVIGATE', delta: 1 });
+      });
+
+      expect(receivedFirst).toHaveLength(6);
+      expect(receivedUpdated).toEqual([{ type: 'navigateDelta', delta: 1 }]);
+
+      peer.close();
+      unmount();
+    } finally {
+      Object.defineProperty(globalThis, 'BroadcastChannel', {
+        configurable: true,
+        writable: true,
+        value: origBC,
+      });
+    }
   });
 });

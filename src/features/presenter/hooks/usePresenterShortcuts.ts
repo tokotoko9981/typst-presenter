@@ -77,13 +77,21 @@ export function usePresenterShortcuts({
     };
   }, []);
 
-  useEscapeLayer(ESCAPE_LAYER_PRIORITY.CLOSE_GUARD, Boolean(closeGuardModalOpen), () => {
-    onCloseCloseGuardModal?.();
-  });
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.CLOSE_GUARD,
+    Boolean(closeGuardModalOpen && onCloseCloseGuardModal),
+    () => {
+      onCloseCloseGuardModal?.();
+    },
+  );
 
-  useEscapeLayer(ESCAPE_LAYER_PRIORITY.DRAWER, Boolean(typstDrawerOpen), () => {
-    onCloseTypstDrawer?.();
-  });
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.DRAWER,
+    Boolean(typstDrawerOpen && onCloseTypstDrawer),
+    () => {
+      onCloseTypstDrawer?.();
+    },
+  );
 
   useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, activeModal !== 'none', () => {
     onSetActiveModal('none');

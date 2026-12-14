@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
@@ -20,6 +20,11 @@ import {
   resetEscapeLayersForTest,
   useEscapeLayer,
 } from '../../src/features/presenter/hooks/useEscapeLayer.ts';
+import {
+  usePresenterShortcuts,
+  type PresenterModalKind,
+} from '../../src/features/presenter/hooks/usePresenterShortcuts.ts';
+import { usePresenterUiShell } from '../../src/features/presenter/hooks/usePresenterUiShell.ts';
 import type { useTypstLiveCompile } from '../../src/features/presenter/hooks/useTypstLiveCompile.ts';
 
 function createStubTypstLive(): ReturnType<typeof useTypstLiveCompile> {
@@ -264,7 +269,7 @@ describe('useEscapeLayer stack', () => {
     unmount();
   });
 
-  it('closes real UI overlays (CloseGuard > Popover > Drawer > Modal) one layer per Escape', () => {
+  it('closes real UI overlays (CloseGuard > Popover > Drawer > Modal) one layer per Escape', async () => {
     const events: string[] = [];
 
     function RealUiStackHost() {
@@ -362,6 +367,11 @@ describe('useEscapeLayer stack', () => {
 
     render(<RealUiStackHost />);
 
+    // Wait for lazy HelpModal inside PresenterModals to mount and register its MODAL layer
+    await waitFor(() => {
+      expect(getActiveEscapeLayerCountForTest()).toBe(4);
+    });
+
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(events).toEqual(['closeGuard']);
 
@@ -370,6 +380,10 @@ describe('useEscapeLayer stack', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(events).toEqual(['closeGuard', 'popover', 'drawer']);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(events).toEqual(['closeGuard', 'popover', 'drawer', 'modal']);
+    expect(getActiveEscapeLayerCountForTest()).toBe(0);
   });
 
   it('closes individual migrated modal components on Escape via useEscapeLayer', () => {
@@ -452,5 +466,287 @@ describe('useEscapeLayer stack', () => {
     );
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onCloseQr).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes all 5 usePresenterUiShell popovers in LIFO order, one per Escape', () => {
+    const { result } = renderHook(() => usePresenterUiShell());
+
+    act(() => {
+      result.current.setExportMenuOpen(true);
+    });
+    act(() => {
+      result.current.setMasterMenuOpen(true);
+    });
+    act(() => {
+      result.current.setOpenFileMenuOpen(true);
+    });
+    act(() => {
+      result.current.setTimerSettingsOpen(true);
+    });
+    act(() => {
+      result.current.setLaserMenuAnchor({ top: 24, left: 48 });
+    });
+
+    expect(getActiveEscapeLayerCountForTest()).toBe(5);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(result.current.laserMenuAnchor).toBeNull();
+    expect(result.current.timerSettingsOpen).toBe(true);
+    expect(result.current.openFileMenuOpen).toBe(true);
+    expect(result.current.masterMenuOpen).toBe(true);
+    expect(result.current.exportMenuOpen).toBe(true);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(result.current.timerSettingsOpen).toBe(false);
+    expect(result.current.openFileMenuOpen).toBe(true);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(result.current.openFileMenuOpen).toBe(false);
+    expect(result.current.masterMenuOpen).toBe(true);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(result.current.masterMenuOpen).toBe(false);
+    expect(result.current.exportMenuOpen).toBe(true);
+
+    act(() => {
+      fireEvent.keyDown(window, { key: 'Escape' });
+    });
+    expect(result.current.exportMenuOpen).toBe(false);
+    expect(getActiveEscapeLayerCountForTest()).toBe(0);
+  });
+
+  it('fires each close handler only once under dual registration (usePresenterShortcuts + UI overlays)', () => {
+    const onCloseGuard = vi.fn();
+    const onCloseDrawer = vi.fn();
+    const onCloseModal = vi.fn();
+
+    function DualRegisteredHost() {
+      const [closeGuard, setCloseGuard] = useState(true);
+      const [drawer, setDrawer] = useState(true);
+      const [modal, setModal] = useState<PresenterModalKind>('outline');
+
+      const closeGuardHandler = () => {
+        onCloseGuard();
+        setCloseGuard(false);
+      };
+      const closeDrawerHandler = () => {
+        onCloseDrawer();
+        setDrawer(false);
+      };
+      const closeModalHandler = () => {
+        onCloseModal();
+        setModal('none');
+      };
+
+      usePresenterShortcuts({
+        numPages: 3,
+        currentPage: 1,
+        isEditingNotes: false,
+        activeModal: modal,
+        typstDrawerOpen: drawer,
+        onCloseTypstDrawer: closeDrawerHandler,
+        closeGuardModalOpen: closeGuard,
+        onCloseCloseGuardModal: closeGuardHandler,
+        curtainMode: 'none',
+        pointerTool: 'none',
+        dispatchCommand: vi.fn(),
+        onSaveNotesEditor: vi.fn(),
+        onSetActiveModal: (next) => {
+          if (next === 'none') {
+            closeModalHandler();
+          } else if (typeof next === 'function') {
+            setModal(next);
+          } else {
+            setModal(next);
+          }
+        },
+        onSetHelpInitialTab: vi.fn(),
+        onOpenNotesEditor: vi.fn(),
+      });
+
+      return (
+        <I18nProvider>
+          <PresenterModals
+            t={TRANSLATIONS.en}
+            activeModal={modal}
+            helpInitialTab="shortcuts"
+            meta={SAMPLE_META}
+            engine={null}
+            currentPage={1}
+            slideRegion="full"
+            qrOverlay={{ url: '', label: '', visible: false }}
+            rehearsalReport={null}
+            typstLive={createStubTypstLive()}
+            closeGuardModalOpen={closeGuard}
+            onCloseModal={closeModalHandler}
+            onNavigateToSlide={vi.fn()}
+            onChooseNotesFile={vi.fn()}
+            onDropNotesFile={vi.fn()}
+            onImportEmbeddedNotes={vi.fn()}
+            onDownloadText={vi.fn()}
+            onChangeQrUrl={vi.fn()}
+            onChangeQrLabel={vi.fn()}
+            onToggleQrOnAudience={vi.fn()}
+            onApplyActualAsTargets={vi.fn()}
+            onCloseGuardKeepPresenting={closeGuardHandler}
+            onCloseGuardForceExit={vi.fn()}
+          />
+          {drawer && (
+            <TypstCompileDrawer
+              cliStatus={null}
+              typstBinaryPath=""
+              hostOs="linux"
+              watchedPath={null}
+              buildStatus="idle"
+              lastDurationMs={null}
+              diagnostics={[]}
+              rootDir=""
+              inputsText=""
+              fontPathsText=""
+              fonts={[]}
+              loadingFonts={false}
+              onChangeRootDir={vi.fn()}
+              onChangeInputsText={vi.fn()}
+              onChangeFontPathsText={vi.fn()}
+              onApplyTypstBinaryPath={vi.fn()}
+              onPickTypstBinary={vi.fn()}
+              onClearTypstBinaryPath={vi.fn()}
+              onRefreshCli={vi.fn()}
+              onPickTypstFile={vi.fn()}
+              onRecompile={vi.fn()}
+              onStopWatch={vi.fn()}
+              onRefreshFonts={vi.fn()}
+              onClose={closeDrawerHandler}
+            />
+          )}
+        </I18nProvider>
+      );
+    }
+
+    render(<DualRegisteredHost />);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseGuard).toHaveBeenCalledTimes(1);
+    expect(onCloseDrawer).toHaveBeenCalledTimes(0);
+    expect(onCloseModal).toHaveBeenCalledTimes(0);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseGuard).toHaveBeenCalledTimes(1);
+    expect(onCloseDrawer).toHaveBeenCalledTimes(1);
+    expect(onCloseModal).toHaveBeenCalledTimes(0);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onCloseGuard).toHaveBeenCalledTimes(1);
+    expect(onCloseDrawer).toHaveBeenCalledTimes(1);
+    expect(onCloseModal).toHaveBeenCalledTimes(1);
+    expect(getActiveEscapeLayerCountForTest()).toBe(0);
+  });
+
+  it('does not swallow Escape when optional close callbacks are omitted in usePresenterShortcuts', () => {
+    const childCloseGuard = vi.fn();
+    const childCloseDrawer = vi.fn();
+
+    function OmittedCallbacksHost() {
+      const [closeGuard, setCloseGuard] = useState(true);
+      const [drawer, setDrawer] = useState(true);
+
+      usePresenterShortcuts({
+        numPages: 3,
+        currentPage: 1,
+        isEditingNotes: false,
+        activeModal: 'none',
+        typstDrawerOpen: drawer,
+        closeGuardModalOpen: closeGuard,
+        curtainMode: 'none',
+        pointerTool: 'none',
+        dispatchCommand: vi.fn(),
+        onSaveNotesEditor: vi.fn(),
+        onSetActiveModal: vi.fn(),
+        onSetHelpInitialTab: vi.fn(),
+        onOpenNotesEditor: vi.fn(),
+      });
+
+      return (
+        <I18nProvider>
+          <PresenterModals
+            t={TRANSLATIONS.en}
+            activeModal="none"
+            helpInitialTab="shortcuts"
+            meta={SAMPLE_META}
+            engine={null}
+            currentPage={1}
+            slideRegion="full"
+            qrOverlay={{ url: '', label: '', visible: false }}
+            rehearsalReport={null}
+            typstLive={createStubTypstLive()}
+            closeGuardModalOpen={closeGuard}
+            onCloseModal={vi.fn()}
+            onNavigateToSlide={vi.fn()}
+            onChooseNotesFile={vi.fn()}
+            onDropNotesFile={vi.fn()}
+            onImportEmbeddedNotes={vi.fn()}
+            onDownloadText={vi.fn()}
+            onChangeQrUrl={vi.fn()}
+            onChangeQrLabel={vi.fn()}
+            onToggleQrOnAudience={vi.fn()}
+            onApplyActualAsTargets={vi.fn()}
+            onCloseGuardKeepPresenting={() => {
+              childCloseGuard();
+              setCloseGuard(false);
+            }}
+            onCloseGuardForceExit={vi.fn()}
+          />
+          {drawer && (
+            <TypstCompileDrawer
+              cliStatus={null}
+              typstBinaryPath=""
+              hostOs="linux"
+              watchedPath={null}
+              buildStatus="idle"
+              lastDurationMs={null}
+              diagnostics={[]}
+              rootDir=""
+              inputsText=""
+              fontPathsText=""
+              fonts={[]}
+              loadingFonts={false}
+              onChangeRootDir={vi.fn()}
+              onChangeInputsText={vi.fn()}
+              onChangeFontPathsText={vi.fn()}
+              onApplyTypstBinaryPath={vi.fn()}
+              onPickTypstBinary={vi.fn()}
+              onClearTypstBinaryPath={vi.fn()}
+              onRefreshCli={vi.fn()}
+              onPickTypstFile={vi.fn()}
+              onRecompile={vi.fn()}
+              onStopWatch={vi.fn()}
+              onRefreshFonts={vi.fn()}
+              onClose={() => {
+                childCloseDrawer();
+                setDrawer(false);
+              }}
+            />
+          )}
+        </I18nProvider>
+      );
+    }
+
+    render(<OmittedCallbacksHost />);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(childCloseGuard).toHaveBeenCalledTimes(1);
+    expect(childCloseDrawer).toHaveBeenCalledTimes(0);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(childCloseDrawer).toHaveBeenCalledTimes(1);
+    expect(getActiveEscapeLayerCountForTest()).toBe(0);
   });
 });

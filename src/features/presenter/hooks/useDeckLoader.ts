@@ -49,7 +49,6 @@ export interface DeckLoaderBridge {
     keepSlideTimer: boolean,
     isDifferentPage: boolean,
   ) => void;
-  recordRemotePageChange: (targetPage: number) => void;
   resetRehearsalTracker: (page: number) => void;
   resetZoomLocal: () => void;
   handleResetZoom: () => void;

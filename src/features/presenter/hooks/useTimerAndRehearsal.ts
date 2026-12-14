@@ -179,10 +179,6 @@ export function useTimerAndRehearsal({
     [autoStartTimerOnFirstNav, timerRunning],
   );
 
-  const recordRemotePageChange = useCallback((targetPage: number) => {
-    rehearsalTrackerRef.current.onPageChange(targetPage, timerRunningRef.current);
-  }, []);
-
   const resetRehearsalTracker = useCallback((page: number) => {
     rehearsalTrackerRef.current.reset(page);
   }, []);
@@ -310,7 +306,6 @@ export function useTimerAndRehearsal({
     pauseTimer,
     resetTimer,
     onNavigateSlideTimer,
-    recordRemotePageChange,
     resetRehearsalTracker,
     commitDurationInput,
     commitWarningInput,

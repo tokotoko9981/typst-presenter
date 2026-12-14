@@ -1,28 +1,17 @@
-import type { ReadingSpeedPreset } from '../notes/readingTime.ts';
+import type {
+  DeckNotesBundle,
+  ReadingSpeedPreset,
+  SlideNoteEntry,
+  SlideNoteSource,
+} from '../notes/types.ts';
 import type { CropMode } from '../pdf/types.ts';
 
-export type SlideNoteSource = 'embedded' | 'sidecar' | 'manual';
-
-export interface SlideNoteEntry {
-  markdown: string;
-  targetSeconds?: number;
-  updatedAt: number;
-  source?: SlideNoteSource;
-}
-
-export interface DeckNotesBundle {
-  version: 1;
-  deckId: string;
-  fileName: string;
-  globalTargetSeconds: number;
-  lastMinutesWarning: number;
-  /** @deprecated Kept for backward compatibility with older files; not applied to timer calculations. */
-  endTimeHHMM?: string;
-  qrUrl?: string;
-  qrLabel?: string;
-  noteFontSizePx: number;
-  slides: Record<number, SlideNoteEntry>;
-}
+export type {
+  DeckNotesBundle,
+  ReadingSpeedPreset,
+  SlideNoteEntry,
+  SlideNoteSource,
+};
 
 export interface StoredDeckMeta {
   deckId: string;

@@ -1,7 +1,7 @@
-import type { SlideNoteEntry } from '../storage/types.ts';
+import type { ReadingSpeedPreset, SlideNoteEntry } from './types.ts';
 import { resolveNoteForPage } from './logicalSlides.ts';
 
-export type ReadingSpeedPreset = 'slow' | 'normal' | 'fast';
+export type { ReadingSpeedPreset } from './types.ts';
 
 export interface ReadingSpeedConfig {
   id: ReadingSpeedPreset;

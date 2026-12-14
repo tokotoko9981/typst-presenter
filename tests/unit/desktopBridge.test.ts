@@ -11,6 +11,7 @@ import {
   closeAudienceDisplay,
   getAudienceWindowFullscreen,
   checkTypstCli,
+  getPlatformAdapter,
   getPlatformInfo,
   isAnyWindowFullscreen,
   isTauriRuntime,
@@ -23,6 +24,8 @@ import {
   selectDefaultAudienceMonitor,
   setAudienceWindowFullscreen,
   supportsWebScreenDetails,
+  tauriAdapter,
+  webAdapter,
 } from '../../src/core/platform/DesktopBridge.ts';
 import type { MonitorDescriptor } from '../../src/core/platform/types.ts';
 
@@ -616,5 +619,14 @@ describe('DesktopBridge', () => {
       new CustomEvent('tauri-mock:window-fullscreen-changed', { detail: true }),
     );
     expect(events).toEqual([true, false]);
+  });
+
+  it('routes getPlatformAdapter() to webAdapter or tauriAdapter based on runtime', () => {
+    expect(getPlatformAdapter()).toBe(webAdapter);
+    expect(getPlatformAdapter().kind).toBe('web');
+
+    getMutableWindow().__TAURI_INTERNALS__ = { invoke: vi.fn() };
+    expect(getPlatformAdapter()).toBe(tauriAdapter);
+    expect(getPlatformAdapter().kind).toBe('tauri');
   });
 });

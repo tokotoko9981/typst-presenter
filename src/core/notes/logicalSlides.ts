@@ -1,4 +1,4 @@
-import type { SlideNoteEntry } from '../storage/types.ts';
+import type { SlideNoteEntry } from './types.ts';
 
 export interface LogicalSlideGroup {
   label: string;

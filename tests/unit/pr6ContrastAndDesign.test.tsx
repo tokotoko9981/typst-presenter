@@ -306,10 +306,11 @@ describe('PR-6 [M-08] DESIGN.md token & utility compliance', () => {
     expect(iconSrc).toContain('fill="#0B0C0E"');
   });
 
-  it('removes forbidden slate-*, shadow*, and rounded-2xl utilities from AudienceView, SlideStage, and ThumbnailCanvas', () => {
+  it('removes forbidden slate-*, shadow*, and rounded-2xl utilities from AudienceView, SlideStage, PdfLinkOverlay, and ThumbnailCanvas', () => {
     const targetFiles = [
       'src/features/audience/AudienceView.tsx',
       'src/components/SlideStage.tsx',
+      'src/components/slide-stage/PdfLinkOverlay.tsx',
       'src/components/ThumbnailCanvas.tsx',
     ];
 

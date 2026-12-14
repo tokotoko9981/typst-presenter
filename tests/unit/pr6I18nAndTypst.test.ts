@@ -63,19 +63,28 @@ describe('PR-6 i18n, Typst package, and documentation integrity', () => {
     expect(libSrc).toContain('speaker-note: `target` must be an integer or float');
   });
 
-  it('has no hardcoded English Error strings remaining in useDeckLoader.ts', () => {
-    const loaderSrc = readFileSync(
-      path.join(projectRoot, 'src', 'features', 'presenter', 'hooks', 'useDeckLoader.ts'),
-      'utf8',
-    );
-    expect(loaderSrc).not.toMatch(/setErrorMessage\(\s*[`'"](?:Error:)/);
-    expect(loaderSrc).not.toContain('Error: PDF loaded, but failed to parse sidecar');
-    expect(loaderSrc).not.toContain('Error: Failed to load invalid or corrupt PDF');
-    expect(loaderSrc).not.toContain('Error: Failed to reload PDF');
-    expect(loaderSrc).not.toContain('Error: Failed to open launch PDF');
-    expect(loaderSrc).not.toContain('Error: Failed to restore recent deck');
-    expect(loaderSrc).not.toContain('Error: Failed to read PDF file');
-    expect(loaderSrc).not.toContain('Error: Failed to read notes file');
+  it('has no hardcoded English Error strings remaining in useDeckLoader.ts and split deck modules', () => {
+    const targetFiles = [
+      path.join('src', 'features', 'presenter', 'hooks', 'useDeckLoader.ts'),
+      path.join('src', 'features', 'presenter', 'hooks', 'deck', 'deckNotesHydration.ts'),
+      path.join('src', 'features', 'presenter', 'hooks', 'deck', 'useDeckIngestion.ts'),
+      path.join('src', 'features', 'presenter', 'hooks', 'deck', 'useDeckNavigation.ts'),
+      path.join('src', 'features', 'presenter', 'hooks', 'deck', 'usePdfFileWatch.ts'),
+    ];
+
+    for (const relPath of targetFiles) {
+      const loaderSrc = readFileSync(path.join(projectRoot, relPath), 'utf8');
+      expect(loaderSrc, `${relPath} must not call setErrorMessage("Error:...")`).not.toMatch(
+        /setErrorMessage\(\s*[`'"](?:Error:)/,
+      );
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: PDF loaded, but failed to parse sidecar');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to load invalid or corrupt PDF');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to reload PDF');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to open launch PDF');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to restore recent deck');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to read PDF file');
+      expect(loaderSrc, `${relPath}`).not.toContain('Error: Failed to read notes file');
+    }
   });
 
   it('uses readingTimeAppliedToast via translations for both locales in useSpeakerNotes.ts', () => {

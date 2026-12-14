@@ -85,7 +85,6 @@ function makeBridge(overrides: Partial<DeckLoaderBridge> = {}): DeckLoaderBridge
     applyLastMinutesWarning: vi.fn(),
     resetTimer: vi.fn(),
     onNavigateSlideTimer: vi.fn(),
-    recordRemotePageChange: vi.fn(),
     resetRehearsalTracker: vi.fn(),
     resetZoomLocal: vi.fn(),
     handleResetZoom: vi.fn(),

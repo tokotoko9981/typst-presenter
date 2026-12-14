@@ -1,8 +1,10 @@
+// @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const CORE_ROOT = path.resolve(process.cwd(), 'src/core');
+const CORE_ROOT = path.resolve(fileURLToPath(new URL('../../src/core', import.meta.url)));
 
 function collectTsFiles(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -48,17 +50,38 @@ function stripCommentsAndStringsForImportScan(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
 }
 
-function extractCoreImports(filePath: string): string[] {
-  const rawSource = fs.readFileSync(filePath, 'utf8');
+function extractImportSpecifiers(rawSource: string): string[] {
   const source = stripCommentsAndStringsForImportScan(rawSource);
-  const deps = new Set<string>();
+  const specifiers = new Set<string>();
 
   const staticFromRe =
     /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]/g;
 
   for (const match of source.matchAll(staticFromRe)) {
     const specifier = match[1];
-    if (!specifier) continue;
+    if (specifier) {
+      specifiers.add(specifier);
+    }
+  }
+
+  const dynamicImportRe =
+    /(?<![.\w$])import\s*\(\s*(?:['"]([^'"]+)['"]|`([^`$]+)`)\s*(?:,|\))/g;
+
+  for (const match of source.matchAll(dynamicImportRe)) {
+    const specifier = match[1] ?? match[2];
+    if (specifier) {
+      specifiers.add(specifier);
+    }
+  }
+
+  return Array.from(specifiers);
+}
+
+function extractCoreImports(filePath: string): string[] {
+  const rawSource = fs.readFileSync(filePath, 'utf8');
+  const deps = new Set<string>();
+
+  for (const specifier of extractImportSpecifiers(rawSource)) {
     const resolved = resolveCoreTarget(filePath, specifier);
     if (resolved) {
       deps.add(resolved);
@@ -110,7 +133,7 @@ function findCycles(graph: Map<string, string[]>): string[][] {
   return cycles;
 }
 
-describe('src/core static import graph', () => {
+describe('src/core import graph (static and dynamic)', () => {
   it('has zero circular dependencies across src/core modules', () => {
     const graph = buildCoreDependencyGraph();
     expect(graph.size).toBeGreaterThan(0);
@@ -122,5 +145,29 @@ describe('src/core static import graph', () => {
   it('keeps src/core/notes/types.ts free of outgoing dependencies', () => {
     const graph = buildCoreDependencyGraph();
     expect(graph.get('notes/types.ts')).toEqual([]);
+  });
+
+  it('extracts static and dynamic import specifiers and detects dynamic-import cycles', () => {
+    const sample = [
+      "import { a } from './alpha';",
+      "export { b } from './beta';",
+      "const lazy = await import('./gamma');",
+      'const withOpts = import("./delta", { with: { type: "json" } });',
+      '// import("./ignored-comment");',
+      "obj.import('./ignored-method');",
+    ].join('\n');
+
+    expect(extractImportSpecifiers(sample).sort()).toEqual([
+      './alpha',
+      './beta',
+      './delta',
+      './gamma',
+    ]);
+
+    const dynamicCycleGraph = new Map<string, string[]>([
+      ['a.ts', extractImportSpecifiers("import { b } from './b';").map((s) => `${s.slice(2)}.ts`)],
+      ['b.ts', extractImportSpecifiers("const loadA = () => import('./a');").map((s) => `${s.slice(2)}.ts`)],
+    ]);
+    expect(findCycles(dynamicCycleGraph)).toEqual([['a.ts', 'b.ts', 'a.ts']]);
   });
 });

@@ -358,7 +358,6 @@ export function usePresenterController() {
       applyLastMinutesWarning: timer.applyLastMinutesWarning,
       resetTimer: timer.resetTimer,
       onNavigateSlideTimer: timer.onNavigateSlideTimer,
-      recordRemotePageChange: timer.recordRemotePageChange,
       resetRehearsalTracker: timer.resetRehearsalTracker,
       resetZoomLocal: stage.resetZoomLocal,
       handleResetZoom: stage.handleResetZoom,

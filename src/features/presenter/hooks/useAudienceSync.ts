@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { CropMode, LoadedDeckMeta } from '../../../core/pdf/types.ts';
 import { storageService } from '../../../core/storage/StorageService.ts';
 import { SyncBridge } from '../../../core/sync/SyncBridge.ts';
@@ -23,8 +23,8 @@ export interface PresenterSnapshotState {
   inkVisible: boolean;
   pointerTool: PointerTool;
   laserColor: string;
-  laserPoint: NormalizedPoint | null;
-  spotlightPoint: NormalizedPoint | null;
+  laserPoint?: NormalizedPoint | null;
+  spotlightPoint?: NormalizedPoint | null;
   laserPointRef?: MutableRefObject<NormalizedPoint | null>;
   spotlightPointRef?: MutableRefObject<NormalizedPoint | null>;
   spotlightRadius: number;
@@ -33,7 +33,7 @@ export interface PresenterSnapshotState {
   audienceProgressBar: boolean;
 }
 
-export type AudienceRemoteCommand =
+export type AudienceSyncCommand =
   | { type: 'navigateDelta'; delta: number }
   | { type: 'navigateFirst' }
   | { type: 'navigateLast' }
@@ -43,21 +43,24 @@ export interface UseAudienceSyncOptions {
   sessionId: string;
   syncBridgeRef: MutableRefObject<SyncBridge | null>;
   snapshot: PresenterSnapshotState;
-  onRemoteCommand: (cmd: AudienceRemoteCommand) => void;
+  onSyncCommand: (cmd: AudienceSyncCommand) => void;
 }
 
 export function useAudienceSync({
   sessionId,
   syncBridgeRef,
   snapshot,
-  onRemoteCommand,
+  onSyncCommand,
 }: UseAudienceSyncOptions) {
   const [audienceConnected, setAudienceConnected] = useState<boolean>(false);
 
   const snapshotRef = useRef<PresenterSnapshotState>(snapshot);
-  snapshotRef.current = snapshot;
-  const onRemoteCommandRef = useRef(onRemoteCommand);
-  onRemoteCommandRef.current = onRemoteCommand;
+  const onSyncCommandRef = useRef(onSyncCommand);
+
+  useLayoutEffect(() => {
+    snapshotRef.current = snapshot;
+    onSyncCommandRef.current = onSyncCommand;
+  });
 
   const broadcastStateSnapshot = useCallback(
     (override?: Partial<PresenterSnapshotState>) => {
@@ -71,13 +74,13 @@ export function useAudienceSync({
           ? (override.laserPoint ?? null)
           : s.laserPointRef
             ? s.laserPointRef.current
-            : s.laserPoint;
+            : (s.laserPoint ?? null);
       const resolvedSpotlightPoint =
         override && 'spotlightPoint' in override
           ? (override.spotlightPoint ?? null)
           : s.spotlightPointRef
             ? s.spotlightPointRef.current
-            : s.spotlightPoint;
+            : (s.spotlightPoint ?? null);
       if (bridge) {
         bridge.post({
           type: 'STATE_SNAPSHOT',
@@ -131,16 +134,16 @@ export function useAudienceSync({
       if (msg.type === 'HELLO' && msg.role === 'audience') {
         broadcastStateSnapshot();
       } else if (msg.type === 'REQUEST_NAVIGATE') {
-        onRemoteCommandRef.current({ type: 'navigateDelta', delta: msg.delta });
+        onSyncCommandRef.current({ type: 'navigateDelta', delta: msg.delta });
       } else if (msg.type === 'REQUEST_ACTION') {
         if (msg.action === 'first') {
-          onRemoteCommandRef.current({ type: 'navigateFirst' });
+          onSyncCommandRef.current({ type: 'navigateFirst' });
         } else if (msg.action === 'last') {
-          onRemoteCommandRef.current({ type: 'navigateLast' });
+          onSyncCommandRef.current({ type: 'navigateLast' });
         } else if (msg.action === 'toggle-blackout') {
-          onRemoteCommandRef.current({ type: 'toggleCurtain', mode: 'black' });
+          onSyncCommandRef.current({ type: 'toggleCurtain', mode: 'black' });
         } else if (msg.action === 'toggle-whiteout') {
-          onRemoteCommandRef.current({ type: 'toggleCurtain', mode: 'white' });
+          onSyncCommandRef.current({ type: 'toggleCurtain', mode: 'white' });
         }
       }
     });

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { CurtainMode, PointerTool } from '../../../core/sync/types.ts';
 import type { HelpModalTab } from '../HelpModal.tsx';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from './useEscapeLayer.ts';
+import type { PresenterCommand, PresenterCommandSource } from './usePresenterController.ts';
 
 export type PresenterModalKind =
   | 'none'
@@ -11,6 +13,19 @@ export type PresenterModalKind =
   | 'notes-import'
   | 'ui-guide'
   | 'qr';
+
+function isEditableActiveElement(): boolean {
+  if (typeof document === 'undefined') {
+    return false;
+  }
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement ||
+    active instanceof HTMLSelectElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  );
+}
 
 export interface UsePresenterShortcutsOptions {
   numPages: number | null;
@@ -25,22 +40,11 @@ export interface UsePresenterShortcutsOptions {
   pointerTool: PointerTool;
   zoomMode?: boolean;
   zoomScale?: number;
-  onNavigateToSlide: (page: number) => void;
+  dispatchCommand: (cmd: PresenterCommand, source?: PresenterCommandSource) => void;
   onSaveNotesEditor: () => Promise<void> | void;
   onSetActiveModal: React.Dispatch<React.SetStateAction<PresenterModalKind>>;
   onSetHelpInitialTab: (tab: HelpModalTab) => void;
-  onOpenStatsModal: () => void;
   onOpenNotesEditor: () => void;
-  onToggleCurtain: (target: 'black' | 'white') => void;
-  onToggleFreeze: () => void;
-  onToggleTool: (tool: PointerTool) => void;
-  onToggleZoomMode?: () => void;
-  onResetZoom?: () => void;
-  onClearStageOverlay: () => void;
-  onClearInk: () => void;
-  onToggleInkVisibility: () => void;
-  onAdjustSpotlightRadius: (delta: number) => void;
-  onAdjustPenSize: (delta: number) => void;
 }
 
 export function usePresenterShortcuts({
@@ -56,22 +60,11 @@ export function usePresenterShortcuts({
   pointerTool,
   zoomMode = false,
   zoomScale = 1,
-  onNavigateToSlide,
+  dispatchCommand,
   onSaveNotesEditor,
   onSetActiveModal,
   onSetHelpInitialTab,
-  onOpenStatsModal,
   onOpenNotesEditor,
-  onToggleCurtain,
-  onToggleFreeze,
-  onToggleTool,
-  onToggleZoomMode,
-  onResetZoom,
-  onClearStageOverlay,
-  onClearInk,
-  onToggleInkVisibility,
-  onAdjustSpotlightRadius,
-  onAdjustPenSize,
 }: UsePresenterShortcutsOptions): void {
   const digitBufferRef = useRef<string>('');
   const digitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -84,48 +77,40 @@ export function usePresenterShortcuts({
     };
   }, []);
 
-  useEffect(() => {
-    if (!closeGuardModalOpen && !typstDrawerOpen && activeModal === 'none') {
-      return;
-    }
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.CLOSE_GUARD,
+    Boolean(closeGuardModalOpen && onCloseCloseGuardModal),
+    () => {
+      onCloseCloseGuardModal?.();
+    },
+  );
 
-    const onEscapeCapture = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) {
-        return;
-      }
-      if (e.key !== 'Escape') {
-        return;
-      }
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.DRAWER,
+    Boolean(typstDrawerOpen && onCloseTypstDrawer),
+    () => {
+      onCloseTypstDrawer?.();
+    },
+  );
 
-      if (closeGuardModalOpen) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onCloseCloseGuardModal?.();
-        return;
-      }
-      if (typstDrawerOpen) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onCloseTypstDrawer?.();
-        return;
-      }
-      if (activeModal !== 'none') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onSetActiveModal('none');
-      }
-    };
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, activeModal !== 'none', () => {
+    onSetActiveModal('none');
+  });
 
-    window.addEventListener('keydown', onEscapeCapture, true);
-    return () => window.removeEventListener('keydown', onEscapeCapture, true);
-  }, [
-    closeGuardModalOpen,
-    typstDrawerOpen,
-    activeModal,
-    onCloseCloseGuardModal,
-    onCloseTypstDrawer,
-    onSetActiveModal,
-  ]);
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.INLINE_EDITOR, isEditingNotes, () => {
+    void onSaveNotesEditor();
+  });
+
+  useEscapeLayer(
+    ESCAPE_LAYER_PRIORITY.STAGE_OVERLAY,
+    curtainMode !== 'none' || pointerTool !== 'none' || zoomMode || zoomScale > 1.001,
+    () => {
+      if (isEditableActiveElement()) {
+        return false;
+      }
+      dispatchCommand({ type: 'clearStageOverlay' }, 'shortcut');
+    },
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -134,46 +119,7 @@ export function usePresenterShortcuts({
       }
 
       const active = document.activeElement;
-      const inEditable =
-        active instanceof HTMLInputElement ||
-        active instanceof HTMLTextAreaElement ||
-        active instanceof HTMLSelectElement ||
-        (active instanceof HTMLElement && active.isContentEditable);
-
-      if (e.key === 'Escape') {
-        if (closeGuardModalOpen) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          onCloseCloseGuardModal?.();
-          return;
-        }
-        if (typstDrawerOpen) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          onCloseTypstDrawer?.();
-          return;
-        }
-        if (activeModal !== 'none') {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          onSetActiveModal('none');
-          return;
-        }
-        if (isEditingNotes) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          void onSaveNotesEditor();
-          return;
-        }
-        if (
-          !inEditable &&
-          (curtainMode !== 'none' || pointerTool !== 'none' || zoomMode || zoomScale > 1.001)
-        ) {
-          e.preventDefault();
-          onClearStageOverlay();
-          return;
-        }
-      }
+      const inEditable = isEditableActiveElement();
 
       if (inEditable || isEditingNotes) {
         return;
@@ -209,7 +155,7 @@ export function usePresenterShortcuts({
       // '0' resets zoom when no multi-digit slide jump is in progress and zoom is active
       if (e.key === '0' && digitBufferRef.current.length === 0 && (zoomMode || zoomScale > 1.001)) {
         e.preventDefault();
-        onResetZoom?.();
+        dispatchCommand({ type: 'resetZoom' }, 'shortcut');
         return;
       }
 
@@ -228,7 +174,7 @@ export function usePresenterShortcuts({
         const target = Number.parseInt(digitBufferRef.current, 10);
         digitBufferRef.current = '';
         if (numPages !== null && target >= 1 && target <= numPages) {
-          onNavigateToSlide(target);
+          dispatchCommand({ type: 'navigate', page: target }, 'shortcut');
         }
         return;
       }
@@ -240,7 +186,7 @@ export function usePresenterShortcuts({
         case ' ': {
           e.preventDefault();
           if (numPages !== null && currentPage < numPages) {
-            onNavigateToSlide(currentPage + 1);
+            dispatchCommand({ type: 'navigate', page: currentPage + 1 }, 'shortcut');
           }
           break;
         }
@@ -249,21 +195,21 @@ export function usePresenterShortcuts({
         case 'PageUp': {
           e.preventDefault();
           if (numPages !== null && currentPage > 1) {
-            onNavigateToSlide(currentPage - 1);
+            dispatchCommand({ type: 'navigate', page: currentPage - 1 }, 'shortcut');
           }
           break;
         }
         case 'Home': {
           e.preventDefault();
           if (numPages !== null && currentPage > 1) {
-            onNavigateToSlide(1);
+            dispatchCommand({ type: 'navigate', page: 1 }, 'shortcut');
           }
           break;
         }
         case 'End': {
           e.preventDefault();
           if (numPages !== null && currentPage < numPages) {
-            onNavigateToSlide(numPages);
+            dispatchCommand({ type: 'navigate', page: numPages }, 'shortcut');
           }
           break;
         }
@@ -271,55 +217,55 @@ export function usePresenterShortcuts({
         case 'B':
         case '.': {
           e.preventDefault();
-          onToggleCurtain('black');
+          dispatchCommand({ type: 'toggleCurtain', mode: 'black' }, 'shortcut');
           break;
         }
         case 'w':
         case 'W': {
           e.preventDefault();
-          onToggleCurtain('white');
+          dispatchCommand({ type: 'toggleCurtain', mode: 'white' }, 'shortcut');
           break;
         }
         case 'f':
         case 'F': {
           e.preventDefault();
-          onToggleFreeze();
+          dispatchCommand({ type: 'toggleFreeze' }, 'shortcut');
           break;
         }
         case 'l':
         case 'L': {
           e.preventDefault();
-          onToggleTool('laser');
+          dispatchCommand({ type: 'toggleTool', tool: 'laser' }, 'shortcut');
           break;
         }
         case 'd':
         case 'D': {
           e.preventDefault();
-          onToggleTool('pen');
+          dispatchCommand({ type: 'toggleTool', tool: 'pen' }, 'shortcut');
           break;
         }
         case 's':
         case 'S': {
           e.preventDefault();
-          onToggleTool('spotlight');
+          dispatchCommand({ type: 'toggleTool', tool: 'spotlight' }, 'shortcut');
           break;
         }
         case 'z':
         case 'Z': {
           e.preventDefault();
-          onToggleZoomMode?.();
+          dispatchCommand({ type: 'toggleZoomMode' }, 'shortcut');
           break;
         }
         case 'c':
         case 'C': {
           e.preventDefault();
-          onClearInk();
+          dispatchCommand({ type: 'clearInk' }, 'shortcut');
           break;
         }
         case 'h':
         case 'H': {
           e.preventDefault();
-          onToggleInkVisibility();
+          dispatchCommand({ type: 'toggleInkVisibility' }, 'shortcut');
           break;
         }
         case '[':
@@ -327,7 +273,7 @@ export function usePresenterShortcuts({
         case '「':
         case '［': {
           e.preventDefault();
-          onAdjustSpotlightRadius(-0.04);
+          dispatchCommand({ type: 'adjustSpotlightRadius', delta: -0.04 }, 'shortcut');
           break;
         }
         case ']':
@@ -335,19 +281,19 @@ export function usePresenterShortcuts({
         case '」':
         case '］': {
           e.preventDefault();
-          onAdjustSpotlightRadius(0.04);
+          dispatchCommand({ type: 'adjustSpotlightRadius', delta: 0.04 }, 'shortcut');
           break;
         }
         case '+':
         case '=': {
           e.preventDefault();
-          onAdjustPenSize(0.004);
+          dispatchCommand({ type: 'adjustPenSize', delta: 0.004 }, 'shortcut');
           break;
         }
         case '-':
         case '_': {
           e.preventDefault();
-          onAdjustPenSize(-0.004);
+          dispatchCommand({ type: 'adjustPenSize', delta: -0.004 }, 'shortcut');
           break;
         }
         case 'g':
@@ -366,7 +312,7 @@ export function usePresenterShortcuts({
         case 'R': {
           e.preventDefault();
           if (numPages !== null) {
-            onOpenStatsModal();
+            dispatchCommand({ type: 'openStatsModal' }, 'shortcut');
           }
           break;
         }
@@ -407,28 +353,12 @@ export function usePresenterShortcuts({
     isEditingNotes,
     activeModal,
     typstDrawerOpen,
-    onCloseTypstDrawer,
     closeGuardModalOpen,
-    onCloseCloseGuardModal,
-    curtainMode,
-    pointerTool,
     zoomMode,
     zoomScale,
-    onNavigateToSlide,
-    onSaveNotesEditor,
+    dispatchCommand,
     onSetActiveModal,
     onSetHelpInitialTab,
-    onOpenStatsModal,
     onOpenNotesEditor,
-    onToggleCurtain,
-    onToggleFreeze,
-    onToggleTool,
-    onToggleZoomMode,
-    onResetZoom,
-    onClearStageOverlay,
-    onClearInk,
-    onToggleInkVisibility,
-    onAdjustSpotlightRadius,
-    onAdjustPenSize,
   ]);
 }

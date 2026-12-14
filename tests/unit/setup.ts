@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { resetEscapeLayersForTest } from '../../src/features/presenter/hooks/useEscapeLayer.ts';
 
 if (typeof globalThis.DOMMatrix === 'undefined') {
   class MinimalDOMMatrix {
@@ -58,4 +59,5 @@ if (typeof globalThis.DOMMatrix === 'undefined') {
 
 afterEach(() => {
   cleanup();
+  resetEscapeLayersForTest();
 });

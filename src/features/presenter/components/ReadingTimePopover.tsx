@@ -7,6 +7,7 @@ import {
   type ReadingTimeEstimate,
 } from '../../../core/notes/readingTime.ts';
 import { formatDurationMMSS } from '../../../core/timer/TimerEngine.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from '../hooks/useEscapeLayer.ts';
 
 export interface ReadingTimePopoverProps {
   anchor: { top: number; left: number; triggerTop?: number; triggerRight?: number };
@@ -90,21 +91,13 @@ export function ReadingTimePopover({
       }
       onClose();
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
     window.addEventListener('mousedown', handleMouseDown);
-    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
       window.removeEventListener('mousedown', handleMouseDown);
-      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [anchorRef, onClose]);
+
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.POPOVER, true, onClose);
 
   const viewportW = viewport.w;
   const viewportH = viewport.h;

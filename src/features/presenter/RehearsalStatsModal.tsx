@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { hasRepeatedPageLabels } from '../../core/notes/logicalSlides.ts';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../core/timer/RehearsalTracker.ts';
 import { formatDurationMMSS } from '../../core/timer/TimerEngine.ts';
 import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from './hooks/useEscapeLayer.ts';
 
 export interface RehearsalStatsModalProps {
   report: RehearsalReport;
@@ -102,18 +103,7 @@ export function RehearsalStatsModal({
     ? logicalAggregated.totalTargetSeconds
     : report.totalTargetSeconds;
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
   const maxActualSeconds = useMemo(
     () =>

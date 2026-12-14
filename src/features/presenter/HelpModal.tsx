@@ -4,6 +4,7 @@ import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { formatUpdateBlockReasons } from './components/PresenterNotifications.tsx';
 import type { AppUpdaterController } from './hooks/useAppUpdater.ts';
 import { useDialogFocusTrap } from './hooks/useDialogFocusTrap.ts';
+import { ESCAPE_LAYER_PRIORITY, useEscapeLayer } from './hooks/useEscapeLayer.ts';
 
 export type HelpModalTab = 'quickstart' | 'shortcuts' | 'formats';
 
@@ -92,18 +93,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
   const handleCopy = async (id: string, text: string) => {
     try {

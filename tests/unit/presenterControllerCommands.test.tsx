@@ -7,7 +7,6 @@ import { StrictMode, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
 import type { SyncBridge } from '../../src/core/sync/SyncBridge.ts';
-import { DEFAULT_ZOOM_STATE } from '../../src/core/sync/types.ts';
 import { ThemeProvider } from '../../src/core/theme/ThemeContext.tsx';
 import {
   useAudienceSync,
@@ -270,7 +269,7 @@ describe('usePresenterController command routing & invariants', () => {
       pointerTool: 'none',
       laserColor: '#ef4444',
       spotlightRadius: 0.16,
-      zoomState: DEFAULT_ZOOM_STATE,
+      zoomState: { scale: 1, panX: 0, panY: 0 },
       qrOverlay: { visible: false, url: '', label: '' },
       audienceProgressBar: false,
     };

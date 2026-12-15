@@ -553,18 +553,31 @@ export function useSpeakerNotes({
         createEmptyNotesBundle(meta?.deckId ?? 'deck', meta?.fileName ?? 'deck.pdf');
       const numPages = meta?.numPages ?? 1;
 
+      let exportedFileName: string;
       if (format === 'md') {
         const content = exportNotesToMarkdown(bundle, numPages);
-        triggerTextDownload(`${baseName}-notes.md`, content, 'text/markdown;charset=utf-8');
+        exportedFileName = `${baseName}-notes.md`;
+        triggerTextDownload(exportedFileName, content, 'text/markdown;charset=utf-8');
       } else if (format === 'json') {
         const content = exportNotesToJson(bundle);
-        triggerTextDownload(`${baseName}-notes.json`, content, 'application/json;charset=utf-8');
+        exportedFileName = `${baseName}-notes.json`;
+        triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
       } else {
         const content = exportNotesToPdfpc(bundle, numPages, meta?.pageLabels);
-        triggerTextDownload(`${baseName}.pdfpc`, content, 'application/json;charset=utf-8');
+        exportedFileName = `${baseName}.pdfpc`;
+        triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
       }
+      setInfoMessage(`${t.msgExportNotesSuccess} ${exportedFileName}`);
     },
-    [meta?.fileName, meta?.deckId, meta?.numPages, meta?.pageLabels, notesBundle],
+    [
+      meta?.fileName,
+      meta?.deckId,
+      meta?.numPages,
+      meta?.pageLabels,
+      notesBundle,
+      t.msgExportNotesSuccess,
+      setInfoMessage,
+    ],
   );
 
   const handleOverwriteLinkedMarkdown = useCallback(async () => {

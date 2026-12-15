@@ -138,11 +138,16 @@ async function main() {
     process.exit(1);
   }
 
+  const tauriEnv = {
+    ...process.env,
+    TAURI_BUILD: '1',
+  };
+
   const child = spawn(process.execPath, [tauriCliEntry, ...args], {
     cwd: projectRoot,
     stdio: 'inherit',
     shell: false,
-    env: process.env,
+    env: tauriEnv,
   });
 
   child.on('exit', (code, signal) => {

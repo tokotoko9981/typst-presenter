@@ -14,7 +14,7 @@ export function isTauriBuildEnv(env: Record<string, string | undefined> = proces
 
 export const TAURI_SW_KILL_SWITCH_SOURCE = [
   '// Self-destructing Service Worker for Tauri desktop builds.',
-  '// Clears legacy CacheStorage and unregisters itself without touching IndexedDB or localStorage.',
+  '// Clears legacy CacheStorage and unregisters itself while preserving user data stores.',
   "self.addEventListener('install', () => {",
   '  self.skipWaiting();',
   '});',

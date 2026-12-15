@@ -7,9 +7,119 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use tauri::{Emitter, Manager};
 
+/// Injected into every Tauri webview at document creation (before any page script runs).
+/// Neutralizes `navigator.serviceWorker.register`, unregisters any legacy Service Workers
+/// registered by older desktop builds (e.g. v0.5.0), clears CacheStorage, and reloads once
+/// if stale SW/caches were present. Never touches IndexedDB or localStorage.
+pub(crate) const TAURI_DISABLE_SW_INIT_SCRIPT: &str = r#"(function () {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  var RELOAD_GUARD_KEY = '__tp_tauri_sw_cleanup_reloaded__';
+
+  try {
+    var sw = navigator.serviceWorker;
+    if (sw && typeof sw.register === 'function') {
+      var noopRegister = function () {
+        return Promise.resolve(undefined);
+      };
+      try {
+        Object.defineProperty(sw, 'register', {
+          value: noopRegister,
+          configurable: true,
+          writable: true,
+        });
+      } catch (_e) {
+        try {
+          sw.register = noopRegister;
+        } catch (_e2) {}
+      }
+    }
+  } catch (_e) {}
+
+  var tasks = [];
+  var hadLegacySw = false;
+  var hadLegacyCaches = false;
+
+  try {
+    if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      tasks.push(
+        navigator.serviceWorker
+          .getRegistrations()
+          .then(function (regs) {
+            if (regs && regs.length > 0) {
+              hadLegacySw = true;
+              return Promise.all(
+                regs.map(function (reg) {
+                  return reg.unregister().catch(function () {
+                    return false;
+                  });
+                }),
+              );
+            }
+          })
+          .catch(function () {}),
+      );
+    }
+  } catch (_e) {}
+
+  try {
+    if (typeof window.caches !== 'undefined' && typeof window.caches.keys === 'function') {
+      tasks.push(
+        window.caches
+          .keys()
+          .then(function (keys) {
+            if (keys && keys.length > 0) {
+              hadLegacyCaches = true;
+              return Promise.all(
+                keys.map(function (key) {
+                  return window.caches.delete(key).catch(function () {
+                    return false;
+                  });
+                }),
+              );
+            }
+          })
+          .catch(function () {}),
+      );
+    }
+  } catch (_e) {}
+
+  if (tasks.length === 0) return;
+
+  Promise.all(tasks).then(function () {
+    if (!hadLegacySw && !hadLegacyCaches) {
+      try {
+        if (window.sessionStorage) {
+          window.sessionStorage.removeItem(RELOAD_GUARD_KEY);
+        }
+      } catch (_e) {}
+      return;
+    }
+
+    var alreadyReloaded = false;
+    try {
+      alreadyReloaded =
+        Boolean(window.sessionStorage) &&
+        window.sessionStorage.getItem(RELOAD_GUARD_KEY) === '1';
+      if (!alreadyReloaded && window.sessionStorage) {
+        window.sessionStorage.setItem(RELOAD_GUARD_KEY, '1');
+      }
+    } catch (_e) {
+      alreadyReloaded = true;
+    }
+
+    if (!alreadyReloaded) {
+      window.location.reload();
+    }
+  });
+})();"#;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let mut builder = tauri::Builder::default();
+    let mut builder = tauri::Builder::default().plugin(
+        tauri::plugin::Builder::new("disable-service-worker")
+            .js_init_script(TAURI_DISABLE_SW_INIT_SCRIPT)
+            .build(),
+    );
     #[cfg(desktop)]
     {
         builder = builder
@@ -133,4 +243,20 @@ pub fn run() {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::TAURI_DISABLE_SW_INIT_SCRIPT;
+
+    #[test]
+    fn tauri_disable_sw_init_script_clears_sw_and_caches_without_touching_idb_or_local_storage() {
+        assert!(TAURI_DISABLE_SW_INIT_SCRIPT.contains("getRegistrations"));
+        assert!(TAURI_DISABLE_SW_INIT_SCRIPT.contains("unregister"));
+        assert!(TAURI_DISABLE_SW_INIT_SCRIPT.contains("caches"));
+        assert!(TAURI_DISABLE_SW_INIT_SCRIPT.contains("__tp_tauri_sw_cleanup_reloaded__"));
+        assert!(!TAURI_DISABLE_SW_INIT_SCRIPT.contains("indexedDB"));
+        assert!(!TAURI_DISABLE_SW_INIT_SCRIPT.contains("localStorage"));
+        assert!(!TAURI_DISABLE_SW_INIT_SCRIPT.contains("clear_all_browsing_data"));
+    }
 }

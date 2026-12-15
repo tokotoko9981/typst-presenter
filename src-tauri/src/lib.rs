@@ -116,7 +116,7 @@ pub(crate) const TAURI_DISABLE_SW_INIT_SCRIPT: &str = r#"(function () {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default().plugin(
-        tauri::plugin::Builder::new("disable-service-worker")
+        tauri::plugin::Builder::<tauri::Wry, ()>::new("disable-service-worker")
             .js_init_script(TAURI_DISABLE_SW_INIT_SCRIPT)
             .build(),
     );

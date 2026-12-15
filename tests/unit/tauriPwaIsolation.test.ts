@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +50,6 @@ async function flushMicrotasks(): Promise<void> {
 describe('Tauri desktop PWA Service Worker isolation', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    window.sessionStorage.clear();
   });
 
   it('detects Tauri build environments via TAURI_ENV_PLATFORM or TAURI_BUILD', () => {

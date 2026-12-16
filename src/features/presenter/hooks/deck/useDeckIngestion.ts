@@ -71,7 +71,7 @@ export function useDeckIngestion({
       fileName: string,
       pairedSidecar?: { text: string; name: string },
       extraTypstQuery?: TypstPdfpcQueryResult | null,
-      options?: { keepPdfWatch?: boolean },
+      options?: { keepPdfWatch?: boolean; keepTypstWatch?: boolean },
     ): Promise<void> => {
       const deps = bridgeRef.current;
       if (!deps) return;
@@ -86,6 +86,9 @@ export function useDeckIngestion({
       if (!options?.keepPdfWatch && fileWatchRef.current) {
         fileWatchRef.current.stopPdfWatch();
         setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
+      }
+      if (!options?.keepTypstWatch) {
+        void typstLive.stopWatch();
       }
 
       const opSeq = ++deckOpSeqRef.current;
@@ -164,6 +167,7 @@ export function useDeckIngestion({
       setPdfWatchStatus,
       setSplitBannerDismissed,
       setSwapSplitHalves,
+      typstLive,
     ],
   );
 
@@ -385,6 +389,7 @@ export function useDeckIngestion({
         fileWatchRef.current.stopPdfWatch();
         setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
       }
+      void typstLive.stopWatch();
 
       try {
         const loadedMeta = await engineRef.current!.loadDeck(record.bytes, record.fileName);
@@ -454,6 +459,7 @@ export function useDeckIngestion({
       setPdfWatchStatus,
       setSplitBannerDismissed,
       setSwapSplitHalves,
+      typstLive,
     ],
   );
 
@@ -466,7 +472,8 @@ export function useDeckIngestion({
   );
 
   const handleCloseDeck = useCallback(async () => {
-    deckOpSeqRef.current += 1;
+    const opSeq = ++deckOpSeqRef.current;
+    const isCurrent = () => deckOpSeqRef.current === opSeq;
     const deps = bridgeRef.current;
     fileWatchRef.current?.stopPdfWatch();
     if (fileWatchRef.current) {
@@ -483,7 +490,9 @@ export function useDeckIngestion({
     deps?.setInfoMessage(null);
     deps?.setErrorMessage(null);
     await engineRef.current?.destroy();
+    if (!isCurrent()) return;
     await storageService.savePrefs({ activeDeckId: null });
+    if (!isCurrent()) return;
     await refreshRecentDecks();
   }, [
     bridgeRef,

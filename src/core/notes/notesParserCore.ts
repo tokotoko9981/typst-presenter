@@ -213,6 +213,26 @@ function unquoteFrontmatterScalar(rawVal: string): string {
   return trimmed;
 }
 
+function isLikelyYamlFrontmatterBlock(rawYaml: string): boolean {
+  let sawKey = false;
+  for (const line of rawYaml.split('\n')) {
+    const trimmed = line.trim();
+    if (trimmed.length === 0 || trimmed.startsWith('#')) {
+      continue;
+    }
+    if (/^[ \t]+\S/.test(line) || /^[ \t]*-\s+/.test(line)) {
+      if (!sawKey) return false;
+      continue;
+    }
+    if (/^[A-Za-z0-9_-]+[ \t]*:/.test(trimmed)) {
+      sawKey = true;
+      continue;
+    }
+    return false;
+  }
+  return sawKey;
+}
+
 export function parseFrontmatterConfig(text: string): {
   rawFrontmatter: string | null;
   body: string;
@@ -223,6 +243,9 @@ export function parseFrontmatterConfig(text: string): {
     return { rawFrontmatter: null, body: text, config: {} };
   }
   const rawYaml = m[1] ?? '';
+  if (!isLikelyYamlFrontmatterBlock(rawYaml)) {
+    return { rawFrontmatter: null, body: text, config: {} };
+  }
   const body = text.slice(m[0].length);
   const config: NormalizedNotesConfig = {};
 
@@ -523,6 +546,15 @@ export function parseJsonOrPdfpcCore(
   }
 
   // 4. DeckNotesBundle v1 or generic JSON: { slides: { "1": ... } } or { "1": ... }
+  if ('slides' in obj && (obj.slides === null || typeof obj.slides !== 'object')) {
+    if (mode === 'strict') {
+      throw new Error(
+        `Invalid notes JSON format in "${fileName}": "slides" must be an object or array.`,
+      );
+    }
+    return { slides, config };
+  }
+
   const rawSlides =
     obj.slides && typeof obj.slides === 'object' && !Array.isArray(obj.slides)
       ? (obj.slides as Record<string, unknown>)

@@ -24,7 +24,7 @@ export function detectNotesSourceFormat(fileName: string): 'md' | 'json' | 'pdfp
   const lower = fileName.trim().toLowerCase();
   if (lower.endsWith('.pdfpc')) return 'pdfpc';
   if (lower.endsWith('.json')) return 'json';
-  if (lower.endsWith('.md') || lower.endsWith('.markdown') || lower.endsWith('.txt')) return 'md';
+  if (lower.endsWith('.md') || lower.endsWith('.markdown')) return 'md';
   return 'unknown';
 }
 

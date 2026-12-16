@@ -466,9 +466,13 @@ export function useStageZoomPan({
 
     window.addEventListener('mousemove', handlePanMove);
     window.addEventListener('mouseup', handlePanEnd);
+    window.addEventListener('blur', handlePanEnd);
+    window.addEventListener('pointercancel', handlePanEnd);
     return () => {
       window.removeEventListener('mousemove', handlePanMove);
       window.removeEventListener('mouseup', handlePanEnd);
+      window.removeEventListener('blur', handlePanEnd);
+      window.removeEventListener('pointercancel', handlePanEnd);
     };
   }, [interactive, isPanning, renderedSizeRef, animateToTarget, emitZoomToParent, scheduleSettle]);
 

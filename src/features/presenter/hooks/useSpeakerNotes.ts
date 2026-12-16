@@ -52,12 +52,15 @@ export function triggerTextDownload(filename: string, content: string, mimeType:
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  try {
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
 }
 
 export function deriveDurationMinutesFromSlides(
@@ -203,10 +206,17 @@ export function useSpeakerNotes({
       const slideNums = Object.keys(parsed.slides)
         .map((k) => Number.parseInt(k, 10))
         .filter((n) => Number.isInteger(n) && n >= 1);
+      const safeParsedQrUrl = sanitizeQrUrl(parsed.qrUrl);
+      const parsedQrLabel =
+        typeof parsed.qrLabel === 'string' && parsed.qrLabel.trim().length > 0
+          ? parsed.qrLabel.trim()
+          : undefined;
       const hasMeta =
         parsed.durationMinutes !== undefined ||
         parsed.lastMinutesWarning !== undefined ||
-        parsed.noteFontSizePx !== undefined;
+        parsed.noteFontSizePx !== undefined ||
+        safeParsedQrUrl !== null ||
+        parsedQrLabel !== undefined;
 
       if (slideNums.length === 0 && !hasMeta) {
         const fallbackBundle =
@@ -247,7 +257,6 @@ export function useSpeakerNotes({
 
       const mergedSlides =
         slideNums.length > 0 ? parsed.slides : (notesBundleRef.current?.slides ?? {});
-      const safeParsedQrUrl = sanitizeQrUrl(parsed.qrUrl);
       const updatedBundle: DeckNotesBundle = {
         version: 1,
         deckId: targetDeckId,
@@ -255,17 +264,17 @@ export function useSpeakerNotes({
         globalTargetSeconds: nextDuration * 60,
         lastMinutesWarning: nextWarning,
         ...(safeParsedQrUrl ? { qrUrl: safeParsedQrUrl } : {}),
-        ...(parsed.qrLabel ? { qrLabel: parsed.qrLabel } : {}),
+        ...(parsedQrLabel ? { qrLabel: parsedQrLabel } : {}),
         noteFontSizePx: nextFont,
         slides: mergedSlides,
       };
       setNotesBundle(updatedBundle);
       await storageService.saveNotes(updatedBundle);
-      if (safeParsedQrUrl) {
+      if (safeParsedQrUrl || parsedQrLabel) {
         setQrOverlay((prev) => ({
           visible: prev.visible,
-          url: safeParsedQrUrl,
-          label: parsed.qrLabel ?? prev.label ?? '',
+          url: safeParsedQrUrl ?? prev.url,
+          label: parsedQrLabel ?? prev.label ?? '',
         }));
       }
 
@@ -325,6 +334,7 @@ export function useSpeakerNotes({
           setLinkedNotesSource(null);
         }
       } catch (err) {
+        setInfoMessage(null);
         setErrorMessage(
           `${t.msgSidecarParseFailed} "${file.name}" (${
             err instanceof Error ? err.message : String(err)
@@ -547,27 +557,34 @@ export function useSpeakerNotes({
 
   const handleExportNotes = useCallback(
     (format: 'md' | 'json' | 'pdfpc') => {
+      setErrorMessage(null);
       const baseName = (meta?.fileName ?? 'deck').replace(/\.pdf$/i, '');
       const bundle =
         notesBundle ??
         createEmptyNotesBundle(meta?.deckId ?? 'deck', meta?.fileName ?? 'deck.pdf');
       const numPages = meta?.numPages ?? 1;
 
-      let exportedFileName: string;
-      if (format === 'md') {
-        const content = exportNotesToMarkdown(bundle, numPages);
-        exportedFileName = `${baseName}-notes.md`;
-        triggerTextDownload(exportedFileName, content, 'text/markdown;charset=utf-8');
-      } else if (format === 'json') {
-        const content = exportNotesToJson(bundle);
-        exportedFileName = `${baseName}-notes.json`;
-        triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
-      } else {
-        const content = exportNotesToPdfpc(bundle, numPages, meta?.pageLabels);
-        exportedFileName = `${baseName}.pdfpc`;
-        triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
+      try {
+        let exportedFileName: string;
+        if (format === 'md') {
+          const content = exportNotesToMarkdown(bundle, numPages);
+          exportedFileName = `${baseName}-notes.md`;
+          triggerTextDownload(exportedFileName, content, 'text/markdown;charset=utf-8');
+        } else if (format === 'json') {
+          const content = exportNotesToJson(bundle);
+          exportedFileName = `${baseName}-notes.json`;
+          triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
+        } else {
+          const content = exportNotesToPdfpc(bundle, numPages, meta?.pageLabels);
+          exportedFileName = `${baseName}.pdfpc`;
+          triggerTextDownload(exportedFileName, content, 'application/json;charset=utf-8');
+        }
+        setInfoMessage(`${t.msgExportNotesSuccess} ${exportedFileName}`);
+      } catch (err) {
+        setErrorMessage(
+          `${t.msgExportNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
+        );
       }
-      setInfoMessage(`${t.msgExportNotesSuccess} ${exportedFileName}`);
     },
     [
       meta?.fileName,
@@ -576,7 +593,9 @@ export function useSpeakerNotes({
       meta?.pageLabels,
       notesBundle,
       t.msgExportNotesSuccess,
+      t.msgExportNotesFailed,
       setInfoMessage,
+      setErrorMessage,
     ],
   );
 

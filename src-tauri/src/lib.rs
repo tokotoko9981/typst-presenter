@@ -1,7 +1,7 @@
 mod commands;
 
 use commands::files::{AllowedPathsState, LaunchFileState};
-use commands::typst::TypstWatchState;
+use commands::typst::{AllowedTypstBinariesState, TypstWatchState};
 use commands::window::CloseGuardState;
 use std::path::Path;
 use std::sync::atomic::Ordering;
@@ -222,12 +222,23 @@ fn clamp_main_window_to_monitor(window: &tauri::WebviewWindow) {
     };
 
     if clamped.needs_resize {
+        // Lower min_size when the monitor work_area is smaller than the configured
+        // logical minimum (1024x680), otherwise the OS rejects or snaps back set_size.
+        let scale = monitor.scale_factor().max(0.5);
+        let default_min_w = (1024.0 * scale).round() as u32;
+        let default_min_h = (680.0 * scale).round() as u32;
+        if clamped.inner_size.0 < default_min_w || clamped.inner_size.1 < default_min_h {
+            let _ = window.set_min_size(Some(tauri::Size::Physical(tauri::PhysicalSize::new(
+                clamped.inner_size.0.min(default_min_w),
+                clamped.inner_size.1.min(default_min_h),
+            ))));
+        }
         let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(
             clamped.inner_size.0,
             clamped.inner_size.1,
         )));
     }
-    if clamped.needs_move {
+    if clamped.needs_move || clamped.needs_resize {
         let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
             clamped.position.0,
             clamped.position.1,
@@ -281,6 +292,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(CloseGuardState::default())
         .manage(TypstWatchState::default())
+        .manage(AllowedTypstBinariesState::default())
         .manage(allowed_paths)
         .manage(launch_file)
         .setup(|app| {
@@ -499,11 +511,17 @@ mod tests {
 
     #[test]
     fn clamp_returns_none_for_zero_sized_work_area() {
-        let zero_wa = PhysicalRectGeometry {
+        let zero_w = PhysicalRectGeometry {
             x: 0,
             y: 0,
             width: 0,
             height: 1080,
+        };
+        let zero_h = PhysicalRectGeometry {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 0,
         };
         let win = PhysicalRectGeometry {
             x: 0,
@@ -511,6 +529,7 @@ mod tests {
             width: 1200,
             height: 720,
         };
-        assert_eq!(clamp_window_to_work_area(win, (1200, 720), zero_wa), None);
+        assert_eq!(clamp_window_to_work_area(win, (1200, 720), zero_w), None);
+        assert_eq!(clamp_window_to_work_area(win, (1200, 720), zero_h), None);
     }
 }

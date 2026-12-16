@@ -349,6 +349,43 @@ describe('PR-7 Feature 3: suggestTypstRootForDiagnostics', () => {
     );
     expect(atRoot).toBeNull();
   });
+  it('rejects filesystem root, home directories, and traversals exceeding 4 levels up', () => {
+    // Home directory POSIX (/home/alice) & macOS (/Users/alice) & Windows (C:\Users\alice)
+    expect(
+      suggestTypstRootForDiagnostics(
+        [{ severity: 'error', message: 'cannot escape project root: ../secret.typ', raw: '' }],
+        '',
+        '/home/alice/slides/talk.typ',
+        '',
+      ),
+    ).toBeNull();
+    expect(
+      suggestTypstRootForDiagnostics(
+        [{ severity: 'error', message: 'cannot escape project root: ../secret.typ', raw: '' }],
+        '',
+        '/Users/alice/slides/talk.typ',
+        '',
+      ),
+    ).toBeNull();
+    expect(
+      suggestTypstRootForDiagnostics(
+        [{ severity: 'error', message: 'cannot escape project root: ..\\secret.typ', raw: '' }],
+        '',
+        'C:\\Users\\alice\\slides\\talk.typ',
+        '',
+      ),
+    ).toBeNull();
+
+    // Exceeds 4 levels up (5 levels)
+    expect(
+      suggestTypstRootForDiagnostics(
+        [{ severity: 'error', message: 'cannot read file outside of project root: ../../../../../lib.typ', raw: '' }],
+        '',
+        '/work/a/b/c/d/e/f/slides.typ',
+        '',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('PR-7 Integration: useTypstLiveCompile options persistence, pickers & root suggestion', () => {

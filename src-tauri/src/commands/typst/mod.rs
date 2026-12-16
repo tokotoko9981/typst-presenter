@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State, WebviewWindow};
 
 pub(crate) use watcher::stop_existing_watch;
+pub use binary::AllowedTypstBinariesState;
 pub use watcher::TypstWatchState;
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -48,23 +49,29 @@ pub struct TypstCompileResultEvent {
 #[tauri::command]
 pub async fn check_typst_cli(
     window: WebviewWindow,
+    allowed_binaries: State<'_, AllowedTypstBinariesState>,
     typst_path: Option<String>,
 ) -> Result<TypstCliStatus, String> {
     ensure_main_window(&window)?;
-    tauri::async_runtime::spawn_blocking(move || binary::check_typst_cli_blocking(typst_path))
-        .await
-        .map_err(|e| e.to_string())
+    let allowed = allowed_binaries.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        binary::check_typst_cli_blocking(typst_path, Some(&allowed))
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub async fn list_typst_fonts(
     window: WebviewWindow,
+    allowed_binaries: State<'_, AllowedTypstBinariesState>,
     font_paths: Option<Vec<String>>,
     typst_path: Option<String>,
 ) -> Result<Vec<String>, String> {
     ensure_main_window(&window)?;
+    let allowed = allowed_binaries.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        binary::list_typst_fonts_blocking(font_paths, typst_path)
+        binary::list_typst_fonts_blocking(font_paths, typst_path, Some(&allowed))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -84,9 +91,10 @@ pub async fn pick_typst_file(
 pub async fn pick_typst_binary(
     window: WebviewWindow,
     app: AppHandle,
+    allowed_binaries: State<'_, AllowedTypstBinariesState>,
 ) -> Result<Option<String>, String> {
     ensure_main_window(&window)?;
-    dialogs::pick_typst_binary_impl(app).await
+    dialogs::pick_typst_binary_impl(app, &allowed_binaries).await
 }
 
 #[tauri::command]
@@ -106,11 +114,20 @@ pub async fn start_typst_watch(
     app: AppHandle,
     state: State<'_, TypstWatchState>,
     allowed_paths: State<'_, AllowedPathsState>,
+    allowed_binaries: State<'_, AllowedTypstBinariesState>,
     file_path: String,
     options: Option<TypstCompileOptions>,
 ) -> Result<(), String> {
     ensure_main_window(&window)?;
-    watcher::start_typst_watch_impl(app, &state, &allowed_paths, file_path, options).await
+    watcher::start_typst_watch_impl(
+        app,
+        &state,
+        &allowed_paths,
+        allowed_binaries.inner().clone(),
+        file_path,
+        options,
+    )
+    .await
 }
 
 #[tauri::command]

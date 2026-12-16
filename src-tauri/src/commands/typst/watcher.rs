@@ -9,6 +9,7 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 use tauri::AppHandle;
 
+use super::binary::AllowedTypstBinariesState;
 use super::compiler::{compile_typst_blocking, resolve_typst_option_path};
 use super::TypstCompileOptions;
 
@@ -67,6 +68,9 @@ pub(crate) fn stop_existing_watch(state: &TypstWatchState) {
             let _ = tx.send(WatchSignal::Stop);
         }
         session.watcher = None;
+    }
+    if let Ok(mut pdf) = state.last_good_pdf.lock() {
+        *pdf = None;
     }
 }
 
@@ -390,6 +394,7 @@ pub(super) async fn start_typst_watch_impl(
     app: AppHandle,
     state: &TypstWatchState,
     allowed_paths: &AllowedPathsState,
+    allowed_binaries: AllowedTypstBinariesState,
     file_path: String,
     options: Option<TypstCompileOptions>,
 ) -> Result<(), String> {
@@ -437,6 +442,7 @@ pub(super) async fn start_typst_watch_impl(
     let pdf_init = Arc::clone(&last_good_pdf);
     let counter_init = Arc::clone(&build_counter);
     let token_init = cancel_token.clone();
+    let allowed_bin_init = allowed_binaries.clone();
     tauri::async_runtime::spawn_blocking(move || {
         compile_typst_blocking(
             &app_init,
@@ -445,6 +451,7 @@ pub(super) async fn start_typst_watch_impl(
             &canonical_init,
             &opts_init,
             Some(&token_init),
+            Some(&allowed_bin_init),
         );
     })
     .await
@@ -500,6 +507,7 @@ pub(super) async fn start_typst_watch_impl(
                 &canonical,
                 &compile_opts,
                 Some(&cancel_token),
+                Some(&allowed_binaries),
             );
         });
     });

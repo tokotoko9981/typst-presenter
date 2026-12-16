@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LoadedDeckMeta } from '../../src/core/deck/types.ts';
+import type { LoadedDeckMeta } from '../../src/core/pdf/types.ts';
 import { TRANSLATIONS, type Locale } from '../../src/core/i18n/translations.ts';
 import { DEFAULT_PREFS, storageService } from '../../src/core/storage/StorageService.ts';
 import {

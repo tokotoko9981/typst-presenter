@@ -164,6 +164,7 @@ export function PresenterConsole() {
         <LaserColorPopover
           t={t}
           anchor={ui.laserMenuAnchor}
+          anchorRef={ui.laserMenuBtnRef}
           laserColor={stage.laserColor}
           popoverRef={ui.laserPopoverRef}
           onSelectColor={stage.handleSelectLaserColor}

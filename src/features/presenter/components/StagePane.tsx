@@ -319,7 +319,7 @@ export function StagePane({
                 <div
                   role="group"
                   title={t.inkColorsLabel}
-                  aria-label="Ink colors"
+                  aria-label={t.ariaInkColors}
                   className="flex items-center gap-1"
                 >
                   {PEN_COLOR_SWATCHES.map((swatch) => {
@@ -340,7 +340,7 @@ export function StagePane({
                             ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
                             : isWhite
                               ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
-                              : 'border-black/30 opacity-85 hover:opacity-100'
+                              : 'border-black/30 opacity-85 hover:opacity-100 dark:border-white/35'
                         }`}
                       />
                     );
@@ -352,12 +352,12 @@ export function StagePane({
                 <div
                   role="group"
                   title={t.penWidthLabel}
-                  aria-label="Pen width"
+                  aria-label={t.ariaPenWidth}
                   className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
                 >
                   <button
                     type="button"
-                    aria-label="Pen size -"
+                    aria-label={t.ariaPenSizeDown}
                     title={t.penMinus}
                     onClick={() => onAdjustPenSize(-0.004)}
                     className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
@@ -381,7 +381,7 @@ export function StagePane({
                   </span>
                   <button
                     type="button"
-                    aria-label="Pen size +"
+                    aria-label={t.ariaPenSizeUp}
                     title={t.penPlus}
                     onClick={() => onAdjustPenSize(0.004)}
                     className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
@@ -396,13 +396,13 @@ export function StagePane({
               <div
                 role="group"
                 title={t.spotlightSizeLabel}
-                aria-label="Spotlight radius"
+                aria-label={t.ariaSpotlightRadius}
                 className="flex h-5 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]"
               >
                 <button
                   type="button"
                   data-testid="spotlight-size-down"
-                  aria-label="Spotlight size -"
+                  aria-label={t.ariaSpotlightSizeDown}
                   title={`${t.spotMinus} (${Math.round(spotlightRadius * 100)}%)`}
                   onClick={() => onSpotlightRadiusDelta(-0.04)}
                   className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
@@ -419,7 +419,7 @@ export function StagePane({
                 <button
                   type="button"
                   data-testid="spotlight-size-up"
-                  aria-label="Spotlight size +"
+                  aria-label={t.ariaSpotlightSizeUp}
                   title={`${t.spotPlus} (${Math.round(spotlightRadius * 100)}%)`}
                   onClick={() => onSpotlightRadiusDelta(0.04)}
                   className="inline-flex h-full w-5 items-center justify-center text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"

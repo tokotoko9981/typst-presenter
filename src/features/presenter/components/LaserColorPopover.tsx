@@ -1,10 +1,15 @@
-import type { RefObject } from 'react';
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { LASER_COLOR_SWATCHES } from '../../../components/SlideStage.tsx';
 import type { TranslationDict } from '../../../core/i18n/translations.ts';
+
+const POPOVER_ESTIMATED_WIDTH_PX = 216;
+const POPOVER_ESTIMATED_HEIGHT_PX = 36;
+const VIEWPORT_MARGIN_PX = 8;
 
 export interface LaserColorPopoverProps {
   t: TranslationDict;
   anchor: { top: number; left: number };
+  anchorRef?: RefObject<HTMLButtonElement | null>;
   laserColor: string;
   popoverRef: RefObject<HTMLDivElement | null>;
   onSelectColor: (hex: string) => void;
@@ -13,17 +18,58 @@ export interface LaserColorPopoverProps {
 export function LaserColorPopover({
   t,
   anchor,
+  anchorRef,
   laserColor,
   popoverRef,
   onSelectColor,
 }: LaserColorPopoverProps) {
+  const [liveAnchor, setLiveAnchor] = useState(anchor);
+  const [measuredWidth, setMeasuredWidth] = useState(POPOVER_ESTIMATED_WIDTH_PX);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+
+  useEffect(() => {
+    setLiveAnchor(anchor);
+  }, [anchor]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setViewport({ w: window.innerWidth, h: window.innerHeight });
+      const rect = anchorRef?.current?.getBoundingClientRect();
+      if (rect) {
+        setLiveAnchor({
+          top: Math.max(VIEWPORT_MARGIN_PX, Math.round(rect.top - POPOVER_ESTIMATED_HEIGHT_PX)),
+          left: Math.round(rect.left - 32),
+        });
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [anchorRef]);
+
+  useLayoutEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const width = Math.ceil(el.getBoundingClientRect().width);
+    if (width > 0 && Math.abs(width - measuredWidth) > 2) {
+      setMeasuredWidth(width);
+    }
+  }, [popoverRef, measuredWidth, t.laserColorRed, t.laserColorGreen, t.laserColorBlue]);
+
+  const maxLeft = Math.max(VIEWPORT_MARGIN_PX, viewport.w - measuredWidth - VIEWPORT_MARGIN_PX);
+  const clampedLeft = Math.max(VIEWPORT_MARGIN_PX, Math.min(maxLeft, liveAnchor.left));
+  const maxTop = Math.max(VIEWPORT_MARGIN_PX, viewport.h - POPOVER_ESTIMATED_HEIGHT_PX - VIEWPORT_MARGIN_PX);
+  const clampedTop = Math.max(VIEWPORT_MARGIN_PX, Math.min(maxTop, liveAnchor.top));
+
   return (
     <div
       ref={popoverRef}
       role="menu"
       data-testid="laser-color-popover"
       aria-label={t.laserColorMenuTooltip}
-      style={{ top: `${anchor.top}px`, left: `${anchor.left}px` }}
+      style={{ top: `${clampedTop}px`, left: `${clampedLeft}px` }}
       className="fixed z-30 flex items-center gap-1.5 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
     >
       {LASER_COLOR_SWATCHES.map((swatch) => {

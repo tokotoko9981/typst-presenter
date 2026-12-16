@@ -148,7 +148,7 @@ export function MasterBar({
     <header
       data-testid="master-bar"
       role="toolbar"
-      aria-label="Presenter controls"
+      aria-label={t.ariaPresenterControls}
       className="relative z-30 flex h-10 shrink-0 items-center justify-between gap-1 border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)] select-none min-[860px]:gap-2 min-[860px]:px-2"
     >
       {/* Left: Input Menu, File Open & Live Watch Status */}
@@ -238,7 +238,7 @@ export function MasterBar({
                 </div>
                 <div className="flex items-center gap-1">
                   <select
-                    aria-label="Crop mode"
+                    aria-label={t.ariaCropMode}
                     data-testid="crop-mode-select"
                     title={t.cropSelectTooltip}
                     value={cropMode}
@@ -278,6 +278,39 @@ export function MasterBar({
                   }`}
                 >
                   {audienceProgressBar ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                data-testid="guard-toggle"
+                aria-label={t.guardBtn}
+                title={t.guardBtn}
+                aria-checked={guardEnabled}
+                onClick={onToggleGuard}
+                className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  {guardEnabled ? (
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 shrink-0 text-amber-800 dark:text-amber-300"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Shield
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="truncate">{t.guardShortBtn}</span>
+                </span>
+                <span
+                  className={`shrink-0 font-mono text-[10px] font-semibold uppercase ${
+                    guardEnabled ? 'text-amber-800 dark:text-amber-300' : 'text-[var(--tp-text-muted)]'
+                  }`}
+                >
+                  {guardEnabled ? 'ON' : 'OFF'}
                 </span>
               </button>
 
@@ -507,7 +540,7 @@ export function MasterBar({
             >
               <input
                 type="number"
-                aria-label="Jump to slide"
+                aria-label={t.ariaJumpToSlide}
                 min={1}
                 max={meta.numPages}
                 value={jumpInputText}
@@ -555,7 +588,7 @@ export function MasterBar({
             <select
               data-testid="monitor-select"
               title={t.monitorSelectTooltip}
-              aria-label="Target display"
+              aria-label={t.ariaTargetDisplay}
               value={selectedMonitorIndex !== undefined ? String(selectedMonitorIndex) : ''}
               onChange={(e) => {
                 const raw = e.target.value;
@@ -621,29 +654,19 @@ export function MasterBar({
           </button>
         </div>
 
-        {/* Guard Toggle */}
-        <button
-          type="button"
-          data-testid="guard-toggle"
-          data-coachmark-group="sys"
-          data-coachmark-block="sys-util"
-          aria-label={t.guardBtn}
-          title={t.guardBtn}
-          aria-pressed={guardEnabled}
-          onClick={onToggleGuard}
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[2px] border px-1.5 text-xs font-medium transition-colors min-[860px]:px-2 ${
-            guardEnabled
-              ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
-              : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-          }`}
-        >
-          {guardEnabled ? (
+        {/* Active Guard Compact Indicator (toggled via Master Menu) */}
+        {guardEnabled && (
+          <button
+            type="button"
+            data-testid="guard-active-indicator"
+            aria-label={t.guardBtn}
+            title={t.guardBtn}
+            onClick={onToggleMasterMenu}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-amber-500/70 bg-amber-500/15 text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+          >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          ) : (
-            <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          )}
-          <span className="hidden min-[860px]:inline">{t.guardShortBtn}</span>
-        </button>
+          </button>
+        )}
 
         {/* UI Guide Overlay (I) */}
         <button

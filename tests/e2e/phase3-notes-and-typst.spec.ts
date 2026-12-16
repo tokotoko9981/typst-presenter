@@ -367,8 +367,10 @@ test.describe('Phase 3 — Single .typ Notes, Logical Slides, Direct Overwrite &
     await pressShortcut(page, 'Escape');
     await expect(page.getByTestId('typst-compile-drawer')).toBeHidden();
 
-    // Enable Close Guard and simulate CloseRequested blocked event
+    // Enable Close Guard via Master Menu and simulate CloseRequested blocked event
+    await page.getByTestId('master-menu-button').click();
     await page.getByTestId('guard-toggle').click();
+    await expect(page.getByTestId('guard-active-indicator')).toBeVisible();
     await page.evaluate(() => {
       window.dispatchEvent(new CustomEvent('tauri-mock:close-guard-blocked'));
     });

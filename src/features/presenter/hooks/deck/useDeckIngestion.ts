@@ -532,7 +532,7 @@ export function useDeckIngestion({
       e.target.value = '';
       if (!file) return;
       if (file.size === 0) {
-        deps?.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${file.name}" (0 bytes).`);
+        deps?.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${file.name}" (0 bytes)`);
         return;
       }
       let buf: ArrayBuffer;
@@ -569,7 +569,7 @@ export function useDeckIngestion({
 
       if (pdfFile) {
         if (pdfFile.size === 0) {
-          deps.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes).`);
+          deps.setErrorMessage(`${deps.t.msgEmptyPdfNamed} "${pdfFile.name}" (0 bytes)`);
           return;
         }
         let buf: ArrayBuffer;

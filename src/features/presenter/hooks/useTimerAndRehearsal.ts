@@ -64,6 +64,8 @@ export function useTimerAndRehearsal({
   currentPageRef.current = currentPage;
   const timerRunningRef = useRef(timerRunning);
   timerRunningRef.current = timerRunning;
+  const chimeEnabledRef = useRef(chimeEnabled);
+  chimeEnabledRef.current = chimeEnabled;
   const onGlobalTargetSecondsChangeRef = useRef(onGlobalTargetSecondsChange);
   onGlobalTargetSecondsChangeRef.current = onGlobalTargetSecondsChange;
 
@@ -85,7 +87,9 @@ export function useTimerAndRehearsal({
     setLastMinutesWarning(prefs.lastMinutesWarning);
     setLastMinutesInputText(String(prefs.lastMinutesWarning));
     setAutoStartTimerOnFirstNav(Boolean(prefs.autoStartTimerOnFirstNav));
-    setChimeEnabled(Boolean(prefs.chimeEnabled));
+    const nextChime = Boolean(prefs.chimeEnabled);
+    chimeEnabledRef.current = nextChime;
+    setChimeEnabled(nextChime);
     setChimeVolume(clampChimeVolume(prefs.chimeVolume ?? DEFAULT_PREFS.chimeVolume ?? 0.7));
   }, []);
 
@@ -103,11 +107,10 @@ export function useTimerAndRehearsal({
   }, []);
 
   const handleToggleChime = useCallback(() => {
-    setChimeEnabled((prev) => {
-      const next = !prev;
-      void storageService.savePrefs({ chimeEnabled: next });
-      return next;
-    });
+    const next = !chimeEnabledRef.current;
+    chimeEnabledRef.current = next;
+    setChimeEnabled(next);
+    void storageService.savePrefs({ chimeEnabled: next });
   }, []);
 
   const handleChangeChimeVolume = useCallback((next: number) => {

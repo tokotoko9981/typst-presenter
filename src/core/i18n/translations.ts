@@ -278,6 +278,7 @@ export interface TranslationDict {
   overwriteNotesMdItem: string;
   msgOverwriteMdSuccess: string;
   msgExportNotesSuccess: string;
+  msgExportNotesFailed: string;
   msgOverwriteMarpProtected: string;
   closeGuardModalTitle: string;
   closeGuardModalDesc: string;
@@ -656,6 +657,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     overwriteNotesMdItem: 'Overwrite linked .md',
     msgOverwriteMdSuccess: 'Overwrote linked Markdown notes:',
     msgExportNotesSuccess: 'Exported notes:',
+    msgExportNotesFailed: 'Error: Failed to export notes',
     msgOverwriteMarpProtected:
       'Direct overwrite is blocked for Marp/Slidev source files to protect slide content. Export as a separate file instead.',
     closeGuardModalTitle: 'Presentation Guard Active',
@@ -1034,6 +1036,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     overwriteNotesMdItem: '元の .md へ直接上書き',
     msgOverwriteMdSuccess: '元の Markdown ノートを上書き保存しました:',
     msgExportNotesSuccess: 'ノートを書き出しました:',
+    msgExportNotesFailed: 'エラー: ノートの書き出しに失敗しました',
     msgOverwriteMarpProtected:
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
     closeGuardModalTitle: '誤操作防止が有効です',

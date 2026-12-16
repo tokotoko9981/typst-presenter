@@ -24,7 +24,17 @@ function isValidPoint(value: unknown): boolean {
 function isValidZoom(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const z = value as Record<string, unknown>;
-  return isFiniteNumber(z.scale) && isFiniteNumber(z.panX) && isFiniteNumber(z.panY);
+  return isFiniteNumber(z.scale) && z.scale > 0 && isFiniteNumber(z.panX) && isFiniteNumber(z.panY);
+}
+
+function isValidQrOverlay(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const ov = value as Record<string, unknown>;
+  return (
+    typeof ov.visible === 'boolean' &&
+    typeof ov.url === 'string' &&
+    (ov.label === undefined || typeof ov.label === 'string')
+  );
 }
 
 function isValidStroke(value: unknown): boolean {
@@ -35,7 +45,8 @@ function isValidStroke(value: unknown): boolean {
     isPositiveSafeInt(st.page) &&
     typeof st.color === 'string' &&
     isFiniteNumber(st.width) &&
-    Array.isArray(st.points)
+    Array.isArray(st.points) &&
+    st.points.every(isValidPoint)
   );
 }
 
@@ -81,11 +92,14 @@ export function isValidSyncMessage(raw: unknown): raw is SyncMessage {
         typeof msg.curtainMode === 'string' &&
         typeof msg.frozen === 'boolean' &&
         Array.isArray(msg.strokesForPage) &&
+        msg.strokesForPage.every(isValidStroke) &&
         typeof msg.inkVisible === 'boolean' &&
         typeof msg.pointerTool === 'string' &&
         (msg.laserPoint === null || isValidPoint(msg.laserPoint)) &&
         (msg.spotlightPoint === null || isValidPoint(msg.spotlightPoint)) &&
-        isFiniteNumber(msg.spotlightRadius)
+        isFiniteNumber(msg.spotlightRadius) &&
+        (msg.zoomState === undefined || isValidZoom(msg.zoomState)) &&
+        (msg.qrOverlay === undefined || isValidQrOverlay(msg.qrOverlay))
       );
     case 'NAVIGATE':
       return isPositiveSafeInt(msg.page);
@@ -114,11 +128,8 @@ export function isValidSyncMessage(raw: unknown): raw is SyncMessage {
       );
     case 'ZOOM_STATE':
       return isValidZoom(msg.zoom);
-    case 'QR_OVERLAY': {
-      if (!msg.overlay || typeof msg.overlay !== 'object') return false;
-      const ov = msg.overlay as Record<string, unknown>;
-      return typeof ov.visible === 'boolean' && typeof ov.url === 'string';
-    }
+    case 'QR_OVERLAY':
+      return isValidQrOverlay(msg.overlay);
     case 'PROGRESS_BAR':
       return typeof msg.visible === 'boolean';
     case 'STROKE_ADD':

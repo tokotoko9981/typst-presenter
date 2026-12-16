@@ -59,7 +59,7 @@ describe('PR-9: DesktopBridge hardening & core boundary guards', () => {
   it('rejects unknown extensions in detectNotesSourceFormat and aborts writable when close() fails', async () => {
     expect(detectNotesSourceFormat('notes.md')).toBe('md');
     expect(detectNotesSourceFormat('notes.MARKDOWN')).toBe('md');
-    expect(detectNotesSourceFormat('notes.txt')).toBe('md');
+    expect(detectNotesSourceFormat('notes.txt')).toBe('unknown');
     expect(detectNotesSourceFormat('slides.pdfpc')).toBe('pdfpc');
     expect(detectNotesSourceFormat('notes.json')).toBe('json');
     expect(detectNotesSourceFormat('presentation.typ')).toBe('unknown');

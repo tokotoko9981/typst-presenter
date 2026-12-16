@@ -748,12 +748,22 @@ export function exportNotesToPdfpc(
     });
   }
 
+  const safeDurationMinutes =
+    Number.isFinite(bundle.globalTargetSeconds) && bundle.globalTargetSeconds > 0
+      ? Math.max(1, Math.round(bundle.globalTargetSeconds / 60))
+      : DEFAULT_PREFS.countdownMinutes;
+  const safeLastMinutes =
+    Number.isFinite(bundle.lastMinutesWarning) && bundle.lastMinutesWarning >= 0
+      ? bundle.lastMinutesWarning
+      : DEFAULT_PREFS.lastMinutesWarning;
+  const safeNoteFontSize = clampNoteFontSize(bundle.noteFontSizePx);
+
   const payload = {
     pdfpcFormat: 2,
     disableMarkdown: false,
-    duration: Math.max(1, Math.round(bundle.globalTargetSeconds / 60)),
-    lastMinutes: bundle.lastMinutesWarning,
-    noteFontSize: bundle.noteFontSizePx,
+    duration: safeDurationMinutes,
+    lastMinutes: safeLastMinutes,
+    noteFontSize: safeNoteFontSize,
     pages,
   };
 

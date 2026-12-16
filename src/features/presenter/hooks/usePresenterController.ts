@@ -44,7 +44,11 @@ function getOrCreateSessionId(): string {
     if (existing && existing.trim().length > 0) {
       return existing.trim();
     }
-    const created = `sess-${Math.random().toString(36).slice(2, 10)}`;
+    const uuid =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : Math.random().toString(36).slice(2, 10);
+    const created = `sess-${uuid}`;
     sessionStorage.setItem('typst-presenter-session-id', created);
     return created;
   } catch {

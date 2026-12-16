@@ -105,6 +105,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   const watchSessionRef = useRef(0);
   const watchStoppedRef = useRef(false);
   const cliCheckSeqRef = useRef(0);
+  const fontsSeqRef = useRef(0);
   const prefsHydrationPromiseRef = useRef<Promise<void> | null>(null);
 
   const onCompiledPdfRef = useRef(onCompiledPdf);
@@ -180,6 +181,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
       watchStoppedRef.current = true;
       watchSessionRef.current += 1;
       cliCheckSeqRef.current += 1;
+      fontsSeqRef.current += 1;
       void Promise.resolve(stopTypstWatch()).catch(() => {});
     };
   }, [flushPendingPersist]);
@@ -580,6 +582,8 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         }
       }
 
+      const prevWatchedPath = watchedPathRef.current;
+      const prevLastWatchedKey = lastWatchedKeyRef.current;
       if (nextKey) {
         lastWatchedKeyRef.current = nextKey;
       }
@@ -601,6 +605,12 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
       } catch (err) {
         if (!mountedRef.current || watchSessionRef.current !== session || watchStoppedRef.current) {
           return false;
+        }
+        watchedPathRef.current = prevWatchedPath;
+        lastWatchedKeyRef.current = prevLastWatchedKey;
+        setWatchedPath(prevWatchedPath);
+        if (!prevWatchedPath) {
+          watchStoppedRef.current = prevWatchStopped;
         }
         const msg = err instanceof Error ? err.message : String(err);
         setBuildStatus('error');
@@ -645,6 +655,15 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         return null;
       }
       return await applyTypstBinaryPath(picked);
+    } catch (err) {
+      if (mountedRef.current) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setBuildStatus('error');
+        setRawStderr(msg);
+        setDiagnostics([{ severity: 'error', message: msg, raw: msg }]);
+        setDrawerOpen(true);
+      }
+      return null;
     } finally {
       pickingBinaryRef.current = false;
       if (mountedRef.current) {
@@ -751,6 +770,15 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         return false;
       }
       return await startWatchPath(picked);
+    } catch (err) {
+      if (mountedRef.current) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setBuildStatus('error');
+        setRawStderr(msg);
+        setDiagnostics([{ severity: 'error', message: msg, raw: msg }]);
+        setDrawerOpen(true);
+      }
+      return false;
     } finally {
       pickingFileRef.current = false;
       if (mountedRef.current) {
@@ -830,6 +858,7 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
   }, [flushPendingPersist]);
 
   const refreshFonts = useCallback(async () => {
+    const seq = ++fontsSeqRef.current;
     setLoadingFonts(true);
     try {
       const customPath = typstBinaryPathRef.current.trim();
@@ -837,15 +866,15 @@ export function useTypstLiveCompile({ onCompiledPdf }: UseTypstLiveCompileOption
         parsePathOptionLines(fontPathsTextRef.current),
         customPath || undefined,
       );
-      if (mountedRef.current) {
+      if (mountedRef.current && fontsSeqRef.current === seq) {
         setFonts(list);
       }
     } catch {
-      if (mountedRef.current) {
+      if (mountedRef.current && fontsSeqRef.current === seq) {
         setFonts([]);
       }
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && fontsSeqRef.current === seq) {
         setLoadingFonts(false);
       }
     }

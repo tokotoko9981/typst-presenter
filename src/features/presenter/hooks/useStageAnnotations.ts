@@ -61,10 +61,24 @@ export function useStageAnnotations({
   });
   const [audienceProgressBar, setAudienceProgressBar] = useState<boolean>(false);
 
+  const curtainModeRef = useRef(curtainMode);
+  curtainModeRef.current = curtainMode;
+  const frozenRef = useRef(frozen);
+  frozenRef.current = frozen;
   const pointerToolRef = useRef(pointerTool);
   pointerToolRef.current = pointerTool;
   const laserColorRef = useRef(laserColor);
   laserColorRef.current = laserColor;
+  const penWidthRef = useRef(penWidth);
+  penWidthRef.current = penWidth;
+  const inkVisibleRef = useRef(inkVisible);
+  inkVisibleRef.current = inkVisible;
+  const zoomModeRef = useRef(zoomMode);
+  zoomModeRef.current = zoomMode;
+  const qrOverlayRef = useRef(qrOverlay);
+  qrOverlayRef.current = qrOverlay;
+  const audienceProgressBarRef = useRef(audienceProgressBar);
+  audienceProgressBarRef.current = audienceProgressBar;
   // Kept in Refs (not React state) so high-frequency pointer moves never re-render PresenterConsole
   const laserPointRef = useRef<NormalizedPoint | null>(null);
   const spotlightPointRef = useRef<NormalizedPoint | null>(null);
@@ -245,11 +259,19 @@ export function useStageAnnotations({
   }, [cancelLaserSyncTimer, cancelSpotlightSyncTimer, cancelStrokeLiveSyncTimer]);
 
   const restoreAnnotationPrefs = useCallback((prefs: PresenterPrefs) => {
-    setLaserColor(prefs.laserColor || DEFAULT_PREFS.laserColor);
+    const nextLaser = prefs.laserColor || DEFAULT_PREFS.laserColor;
+    const nextPenWidth = clampPenWidth(prefs.penWidth);
+    const nextSpotRadius = clampSpotlightRadius(prefs.spotlightRadius);
+    const nextProgress = Boolean(prefs.audienceProgressBar);
+    laserColorRef.current = nextLaser;
+    penWidthRef.current = nextPenWidth;
+    spotlightRadiusRef.current = nextSpotRadius;
+    audienceProgressBarRef.current = nextProgress;
+    setLaserColor(nextLaser);
     setPenColor(prefs.penColor || DEFAULT_PREFS.penColor);
-    setPenWidth(clampPenWidth(prefs.penWidth));
-    setSpotlightRadius(clampSpotlightRadius(prefs.spotlightRadius));
-    setAudienceProgressBar(Boolean(prefs.audienceProgressBar));
+    setPenWidth(nextPenWidth);
+    setSpotlightRadius(nextSpotRadius);
+    setAudienceProgressBar(nextProgress);
   }, []);
 
   const resetZoomLocal = useCallback(() => {
@@ -265,28 +287,26 @@ export function useStageAnnotations({
 
   const handleToggleCurtain = useCallback(
     (target: 'black' | 'white') => {
-      setCurtainMode((prev) => {
-        const next: CurtainMode = prev === target ? 'none' : target;
-        postSync({ type: 'CURTAIN', mode: next });
-        return next;
-      });
+      const next: CurtainMode = curtainModeRef.current === target ? 'none' : target;
+      curtainModeRef.current = next;
+      setCurtainMode(next);
+      postSync({ type: 'CURTAIN', mode: next });
     },
     [postSync],
   );
 
   const handleToggleFreeze = useCallback(() => {
-    setFrozen((prev) => {
-      const next = !prev;
-      postSync({ type: 'FREEZE', frozen: next });
-      if (!next && hasMeta) {
-        postSync({
-          type: 'NAVIGATE',
-          page: currentPage,
-          strokesForPage: strokesByPageRef.current[currentPage] ?? [],
-        });
-      }
-      return next;
-    });
+    const next = !frozenRef.current;
+    frozenRef.current = next;
+    setFrozen(next);
+    postSync({ type: 'FREEZE', frozen: next });
+    if (!next && hasMeta) {
+      postSync({
+        type: 'NAVIGATE',
+        page: currentPage,
+        strokesForPage: strokesByPageRef.current[currentPage] ?? [],
+      });
+    }
   }, [hasMeta, currentPage, postSync]);
 
   const handleToggleTool = useCallback(
@@ -355,72 +375,68 @@ export function useStageAnnotations({
   );
 
   const handleToggleZoomMode = useCallback(() => {
-    setZoomMode((prev) => {
-      const next = !prev;
-      if (!next && isZoomed(zoomStateRef.current)) {
-        setZoomState(DEFAULT_ZOOM_STATE);
-        postSync({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
-      }
-      return next;
-    });
+    const next = !zoomModeRef.current;
+    zoomModeRef.current = next;
+    setZoomMode(next);
+    if (!next && isZoomed(zoomStateRef.current)) {
+      zoomStateRef.current = DEFAULT_ZOOM_STATE;
+      setZoomState(DEFAULT_ZOOM_STATE);
+      postSync({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+    }
   }, [postSync]);
 
   const handleToggleAudienceProgressBar = useCallback(() => {
-    setAudienceProgressBar((prev) => {
-      const next = !prev;
-      void storageService.savePrefs({ audienceProgressBar: next });
-      postSync({ type: 'PROGRESS_BAR', visible: next });
-      return next;
-    });
+    const next = !audienceProgressBarRef.current;
+    audienceProgressBarRef.current = next;
+    setAudienceProgressBar(next);
+    void storageService.savePrefs({ audienceProgressBar: next });
+    postSync({ type: 'PROGRESS_BAR', visible: next });
   }, [postSync]);
 
   const handleToggleQrOnAudience = useCallback(() => {
-    setQrOverlay((prev) => {
-      const nextVisible = !prev.visible;
-      if (nextVisible && !sanitizeQrUrl(prev.url)) {
-        return prev;
-      }
-      const next: QrOverlayState = {
-        ...prev,
-        visible: nextVisible,
-      };
-      postSync({ type: 'QR_OVERLAY', overlay: next });
-      return next;
-    });
+    const prev = qrOverlayRef.current;
+    const nextVisible = !prev.visible;
+    if (nextVisible && !sanitizeQrUrl(prev.url)) {
+      return;
+    }
+    const next: QrOverlayState = {
+      ...prev,
+      visible: nextVisible,
+    };
+    qrOverlayRef.current = next;
+    setQrOverlay(next);
+    postSync({ type: 'QR_OVERLAY', overlay: next });
   }, [postSync]);
 
   const handleChangeQrUrl = useCallback(
     (nextUrl: string) => {
-      setQrOverlay((prev) => {
-        const next: QrOverlayState = { ...prev, url: nextUrl };
-        if (next.visible) {
-          postSync({ type: 'QR_OVERLAY', overlay: next });
-        }
-        return next;
-      });
+      const next: QrOverlayState = { ...qrOverlayRef.current, url: nextUrl };
+      qrOverlayRef.current = next;
+      setQrOverlay(next);
+      if (next.visible) {
+        postSync({ type: 'QR_OVERLAY', overlay: next });
+      }
     },
     [postSync],
   );
 
   const handleChangeQrLabel = useCallback(
     (nextLabel: string) => {
-      setQrOverlay((prev) => {
-        const next: QrOverlayState = { ...prev, label: nextLabel };
-        if (next.visible) {
-          postSync({ type: 'QR_OVERLAY', overlay: next });
-        }
-        return next;
-      });
+      const next: QrOverlayState = { ...qrOverlayRef.current, label: nextLabel };
+      qrOverlayRef.current = next;
+      setQrOverlay(next);
+      if (next.visible) {
+        postSync({ type: 'QR_OVERLAY', overlay: next });
+      }
     },
     [postSync],
   );
 
   const handleAdjustPenSize = useCallback((delta: number) => {
-    setPenWidth((prev) => {
-      const next = clampPenWidth(prev + delta);
-      void storageService.savePrefs({ penWidth: next });
-      return next;
-    });
+    const next = clampPenWidth(penWidthRef.current + delta);
+    penWidthRef.current = next;
+    setPenWidth(next);
+    void storageService.savePrefs({ penWidth: next });
   }, []);
 
   const handleSelectPenColor = useCallback((color: string) => {
@@ -429,11 +445,10 @@ export function useStageAnnotations({
   }, []);
 
   const handleToggleInkVisibility = useCallback(() => {
-    setInkVisible((prev) => {
-      const next = !prev;
-      postSync({ type: 'INK_VISIBILITY', visible: next });
-      return next;
-    });
+    const next = !inkVisibleRef.current;
+    inkVisibleRef.current = next;
+    setInkVisible(next);
+    postSync({ type: 'INK_VISIBILITY', visible: next });
   }, [postSync]);
 
   const handleAdjustSpotlightRadius = useCallback(

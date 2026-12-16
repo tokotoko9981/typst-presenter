@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type MutableRefObject } from 'react';
 import { useI18n } from '../core/i18n/I18nContext.tsx';
 import type { PdfEngine } from '../core/pdf/PdfEngine.ts';
 import type { CropRegion } from '../core/pdf/types.ts';
@@ -12,11 +12,13 @@ import type {
 import { DEFAULT_ZOOM_STATE, isZoomed } from '../core/zoom/zoomMath.ts';
 import { PdfLinkOverlay } from './slide-stage/PdfLinkOverlay.tsx';
 import { LASER_COLOR_SWATCHES, parseHexRgb } from './slide-stage/overlayRenderer.ts';
-import { useStageAnnotationsInput } from './slide-stage/useStageAnnotationsInput.ts';
+import { useStageAnnotationsInput, type StageLiveOverlayControl } from './slide-stage/useStageAnnotationsInput.ts';
 import { useStageViewportRender } from './slide-stage/useStageViewportRender.ts';
 import { useStageZoomPan } from './slide-stage/useStageZoomPan.ts';
 
-export { LASER_COLOR_SWATCHES, parseHexRgb };
+export { LASER_COLOR_SWATCHES, parseHexRgb, type StageLiveOverlayControl };
+
+const EMPTY_STROKES: InkStroke[] = [];
 
 export interface SlideStageProps {
   engine: PdfEngine | null;
@@ -50,6 +52,7 @@ export interface SlideStageProps {
   onHoverPointChange?: (point: NormalizedPoint | null) => void;
   onStrokeCommit?: (stroke: InkStroke) => void;
   onStrokeLiveUpdate?: (stroke: InkStroke) => void;
+  liveOverlayControlRef?: MutableRefObject<StageLiveOverlayControl | null>;
 }
 
 export function SlideStage({
@@ -68,7 +71,7 @@ export function SlideStage({
   laserPoint = null,
   spotlightPoint = null,
   spotlightRadius = 0.16,
-  strokes = [],
+  strokes = EMPTY_STROKES,
   inkVisible = true,
   curtainMode = 'none',
   isAudience = false,
@@ -84,6 +87,7 @@ export function SlideStage({
   onHoverPointChange,
   onStrokeCommit,
   onStrokeLiveUpdate,
+  liveOverlayControlRef,
 }: SlideStageProps) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -153,6 +157,7 @@ export function SlideStage({
     onHoverPointChange,
     onStrokeCommit,
     onStrokeLiveUpdate,
+    liveOverlayControlRef,
   });
 
   const { isPanning } = useStageZoomPan({

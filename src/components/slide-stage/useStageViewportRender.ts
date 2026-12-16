@@ -102,11 +102,34 @@ export function useStageViewportRender({
       return;
     }
 
-    const controller = new AbortController();
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    const offscreenCanvas = document.createElement('canvas');
     const targetWidth = Math.max(120, containerSize.width - 8);
     const targetHeight = Math.max(80, containerSize.height - 8);
+
+    const prefetched =
+      engine.tryBlitPrefetchedPage?.(pageNumber, visibleCanvas, {
+        targetWidth,
+        targetHeight,
+        dpr,
+        cropRegion,
+      }) ?? null;
+    if (prefetched) {
+      setRenderedSize((prev) =>
+        prev.width === prefetched.cssWidth && prev.height === prefetched.cssHeight
+          ? prev
+          : { width: prefetched.cssWidth, height: prefetched.cssHeight },
+      );
+      engine.prefetchAdjacentPages(pageNumber, {
+        targetWidth,
+        targetHeight,
+        dpr,
+        cropRegion,
+      });
+      return;
+    }
+
+    const controller = new AbortController();
+    const offscreenCanvas = document.createElement('canvas');
     let released = false;
     const releaseOffscreen = () => {
       if (released) return;
@@ -135,7 +158,11 @@ export function useStageViewportRender({
               ctx.drawImage(offscreenCanvas, 0, 0);
             }
           }
-          setRenderedSize({ width: res.cssWidth, height: res.cssHeight });
+          setRenderedSize((prev) =>
+            prev.width === res.cssWidth && prev.height === res.cssHeight
+              ? prev
+              : { width: res.cssWidth, height: res.cssHeight },
+          );
           engine.prefetchAdjacentPages(pageNumber, {
             targetWidth,
             targetHeight,

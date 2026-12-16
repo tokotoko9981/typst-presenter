@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 import { MAX_PANE_SPLIT_RATIO, MIN_PANE_SPLIT_RATIO } from '../../core/layout/paneSplit.ts';
+import type { InkStroke } from '../../core/sync/types.ts';
+
+const EMPTY_STROKES: InkStroke[] = [];
 import { LaserColorPopover } from './components/LaserColorPopover.tsx';
 import { MasterBar } from './components/MasterBar.tsx';
 import { NextSlidePreviewPanel } from './components/NextSlidePreviewPanel.tsx';
@@ -236,7 +239,7 @@ export function PresenterConsole() {
             penWidth={stage.penWidth}
             laserColor={stage.laserColor}
             spotlightRadius={stage.spotlightRadius}
-            strokes={stage.strokesByPage[deck.currentPage] ?? []}
+            strokes={stage.strokesByPage[deck.currentPage] ?? EMPTY_STROKES}
             inkVisible={stage.inkVisible}
             laserMenuOpen={ui.laserMenuAnchor !== null}
             laserMenuBtnRef={ui.laserMenuBtnRef}

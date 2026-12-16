@@ -158,8 +158,44 @@ export function useAudienceSync({
     };
   }, [sessionId, syncBridgeRef, broadcastStateSnapshot]);
 
-  // Broadcast snapshot whenever core synchronized state changes
+  const persistSessionSnapshot = useCallback(() => {
+    const s = snapshotRef.current;
+    void storageService.saveSessionSnapshot({
+      sessionId,
+      deckId: s.meta?.deckId ?? null,
+      fileName: s.meta?.fileName ?? null,
+      currentPage: s.currentPage,
+      totalPages: s.meta?.numPages ?? 0,
+      cropMode: s.cropMode,
+      swapSplitHalves: s.swapSplitHalves,
+      curtainMode: s.curtainMode,
+      frozen: s.frozen,
+      audienceProgressBar: s.audienceProgressBar,
+      updatedAt: Date.now(),
+    });
+  }, [sessionId]);
+
+  const prevCoreSyncKeyRef = useRef<string | null>(null);
+
+  // Broadcast full snapshot when core state changes; for page-only changes, NAVIGATE already synced
+  // so we only persist the IDB session snapshot for reload recovery.
   useEffect(() => {
+    const coreKey = [
+      snapshot.meta?.deckId ?? '',
+      snapshot.cropMode,
+      snapshot.swapSplitHalves ? '1' : '0',
+      snapshot.curtainMode,
+      snapshot.frozen ? '1' : '0',
+      snapshot.inkVisible ? '1' : '0',
+      snapshot.laserColor,
+      snapshot.audienceProgressBar ? '1' : '0',
+    ].join('|');
+
+    if (prevCoreSyncKeyRef.current === coreKey) {
+      persistSessionSnapshot();
+      return;
+    }
+    prevCoreSyncKeyRef.current = coreKey;
     broadcastStateSnapshot();
   }, [
     snapshot.meta?.deckId,
@@ -172,6 +208,7 @@ export function useAudienceSync({
     snapshot.laserColor,
     snapshot.audienceProgressBar,
     broadcastStateSnapshot,
+    persistSessionSnapshot,
   ]);
 
   return {

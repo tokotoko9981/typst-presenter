@@ -25,6 +25,12 @@ import {
 
 const STROKE_LIVE_THROTTLE_MS = 40;
 
+export interface StageLiveOverlayControl {
+  setLaser: (active: boolean, point: NormalizedPoint | null, color?: string) => void;
+  setSpotlight: (active: boolean, point: NormalizedPoint | null, radius: number) => void;
+  setLiveStroke: (stroke: InkStroke | null) => void;
+}
+
 export interface UseStageAnnotationsInputParams {
   deckId: string | null;
   pageNumber: number;
@@ -44,6 +50,7 @@ export interface UseStageAnnotationsInputParams {
   displayZoomRef: MutableRefObject<ZoomState>;
   drawOverlayRef: MutableRefObject<(z: ZoomState) => void>;
   startPanDragRef: MutableRefObject<(clientX: number, clientY: number) => boolean>;
+  liveOverlayControlRef?: MutableRefObject<StageLiveOverlayControl | null>;
   onSwipeNext?: () => void;
   onSwipePrev?: () => void;
   onLaserMove?: (point: NormalizedPoint | null) => void;
@@ -72,6 +79,7 @@ export function useStageAnnotationsInput({
   displayZoomRef,
   drawOverlayRef,
   startPanDragRef,
+  liveOverlayControlRef,
   onSwipeNext,
   onSwipePrev,
   onLaserMove,
@@ -104,6 +112,10 @@ export function useStageAnnotationsInput({
 
   const pointerToolRef = useRef(pointerTool);
   pointerToolRef.current = pointerTool;
+  const liveLaserColorRef = useRef(laserColor);
+  liveLaserColorRef.current = laserColor;
+  const liveSpotlightRadiusRef = useRef(spotlightRadius);
+  liveSpotlightRadiusRef.current = spotlightRadius;
   const onStrokeLiveUpdateRef = useRef(onStrokeLiveUpdate);
   onStrokeLiveUpdateRef.current = onStrokeLiveUpdate;
   const onStrokeCommitRef = useRef(onStrokeCommit);
@@ -121,9 +133,9 @@ export function useStageAnnotationsInput({
         renderedWidth: renderedSize.width,
         renderedHeight: renderedSize.height,
         zoom: z,
-        pointerTool,
-        laserColor,
-        spotlightRadius,
+        pointerTool: pointerToolRef.current,
+        laserColor: liveLaserColorRef.current,
+        spotlightRadius: liveSpotlightRadiusRef.current,
         interactive,
         inkVisible,
         strokes,
@@ -288,6 +300,39 @@ export function useStageAnnotationsInput({
     },
     [clearLaserTrailTimer, scheduleLaserTrailDecay],
   );
+
+  // Expose imperative rAF overlay control for high-frequency Audience updates (zero React re-renders)
+  useLayoutEffect(() => {
+    if (!liveOverlayControlRef) return;
+    liveOverlayControlRef.current = {
+      setLaser: (active, point, color) => {
+        pointerToolRef.current = active ? 'laser' : 'none';
+        if (color) {
+          liveLaserColorRef.current = color;
+          overlayCanvasRef.current?.setAttribute('data-laser-color', color);
+        }
+        const nextPt = active ? point : null;
+        localLaserPointRef.current = nextPt;
+        recordLaserTrailPoint(nextPt);
+        scheduleOverlayDraw();
+      },
+      setSpotlight: (active, point, radius) => {
+        pointerToolRef.current = active ? 'spotlight' : 'none';
+        localSpotlightPointRef.current = active ? point : null;
+        liveSpotlightRadiusRef.current = radius;
+        scheduleOverlayDraw();
+      },
+      setLiveStroke: (stroke) => {
+        activeDraftStrokeRef.current = stroke;
+        scheduleOverlayDraw();
+      },
+    };
+    return () => {
+      if (liveOverlayControlRef) {
+        liveOverlayControlRef.current = null;
+      }
+    };
+  }, [liveOverlayControlRef, overlayCanvasRef, recordLaserTrailPoint, scheduleOverlayDraw]);
 
   // Cleanup overlay timers, rAF, and buffer on unmount (StrictMode safe)
   useEffect(() => {

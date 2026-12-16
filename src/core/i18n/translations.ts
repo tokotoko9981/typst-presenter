@@ -327,7 +327,6 @@ export interface TranslationDict {
   onAirLabel: string;
   liveBadgeLabel: string;
   cropModeLabel: string;
-  recentSectionMeta: string;
 
   // Phase 2 & 3: Tally, Timer Instrument, Technical HUD & Reference Help
   tallyOffline: string;
@@ -372,6 +371,26 @@ export interface TranslationDict {
   updaterBlockTimerRunning: string;
   updaterBlockAudienceConnected: string;
   updaterBlockFullscreen: string;
+  pacingWarningLineTooltip: string;
+  pacingBarTooltip: string;
+  ariaPresenterControls: string;
+  ariaCropMode: string;
+  ariaJumpToSlide: string;
+  ariaTargetDisplay: string;
+  ariaDropPdfHere: string;
+  ariaRecentDecks: string;
+  ariaTimerPanel: string;
+  ariaCountdownDuration: string;
+  ariaLastMinutesWarning: string;
+  ariaAutoStartTimer: string;
+  ariaElapsedTime: string;
+  ariaInkColors: string;
+  ariaPenWidth: string;
+  ariaPenSizeDown: string;
+  ariaPenSizeUp: string;
+  ariaSpotlightRadius: string;
+  ariaSpotlightSizeDown: string;
+  ariaSpotlightSizeUp: string;
 }
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
@@ -688,7 +707,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     onAirLabel: 'ON AIR',
     liveBadgeLabel: 'LIVE',
     cropModeLabel: 'Crop Mode',
-    recentSectionMeta: 'Local History',
 
     tallyOffline: 'OFFLINE',
     tallyFrozen: 'FROZEN',
@@ -704,7 +722,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideSysInput: 'Menu · Open File',
     uiGuideSysNav: 'Slide Nav & Jump',
     uiGuideSysOutput: 'Display & Audience',
-    uiGuideSysUtil: 'Guard · Guide · Help · Theme/Lang',
+    uiGuideSysUtil: 'Guide · Help · Theme/Lang',
     uiGuideStageCurtain: 'Blackout · Whiteout · Freeze',
     uiGuideStagePointer: 'Laser · Spotlight · Zoom · Pen',
     uiGuideStageViews: 'QR · Grid · Outline · Stats',
@@ -732,6 +750,26 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockTimerRunning: 'Timer running',
     updaterBlockAudienceConnected: 'Audience display connected',
     updaterBlockFullscreen: 'Fullscreen active',
+    pacingWarningLineTooltip: 'Warning line ({min} min remaining)',
+    pacingBarTooltip: 'Timeline progress (amber line = {min} min left)',
+    ariaPresenterControls: 'Presenter controls',
+    ariaCropMode: 'Crop mode',
+    ariaJumpToSlide: 'Jump to slide',
+    ariaTargetDisplay: 'Target display',
+    ariaDropPdfHere: 'Drop PDF file here',
+    ariaRecentDecks: 'Recent decks',
+    ariaTimerPanel: 'Timer panel',
+    ariaCountdownDuration: 'Countdown duration (min)',
+    ariaLastMinutesWarning: 'Last minutes warning',
+    ariaAutoStartTimer: 'Auto-start timer',
+    ariaElapsedTime: 'Elapsed time',
+    ariaInkColors: 'Ink colors',
+    ariaPenWidth: 'Pen width',
+    ariaPenSizeDown: 'Pen size -',
+    ariaPenSizeUp: 'Pen size +',
+    ariaSpotlightRadius: 'Spotlight radius',
+    ariaSpotlightSizeDown: 'Spotlight size -',
+    ariaSpotlightSizeUp: 'Spotlight size +',
   },
 
   ja: {
@@ -798,7 +836,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     undoBtn: '直前の手書きを取り消す',
     clearInkBtn: '手書きを消去 (C)',
     inkBtn: '手書きの表示切替 (H)',
-    guardBtn: '誤操作ガード（終了・リロード防止）',
+    guardBtn: '誤操作防止（終了・リロード防止）',
     guardShortBtn: '誤操作防止',
     statsBtn: 'リハーサル時間分析 (R)',
     gridBtn: 'スライド一覧 (G)',
@@ -998,11 +1036,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgExportNotesSuccess: 'ノートを書き出しました:',
     msgOverwriteMarpProtected:
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
-    closeGuardModalTitle: '誤操作ガードが有効です',
+    closeGuardModalTitle: '誤操作防止が有効です',
     closeGuardModalDesc:
       '発表中の誤終了・リロードを防止中です。アプリを終了しますか？',
     closeGuardKeepPresenting: '発表を続ける',
-    closeGuardForceExit: 'ガードを解除して終了',
+    closeGuardForceExit: '誤操作防止を解除して終了',
     formatBulletTypstSingle:
       '単一 .typ 原稿（デスクトップ版）: typst/package/lib.typ（#speaker-note / #presenter-config）または Polylux / Touying の <pdfpc> に対応します。',
     paneSplitHandleAria: 'スライドとノート領域の幅を調整',
@@ -1031,7 +1069,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgSidecarParseFailed: 'エラー: ノートファイルの解析に失敗しました',
     msgOpenNotesFailed: 'エラー: ノートファイルを開けませんでした',
     msgOverwriteFailed: 'エラー: ファイルの上書き保存に失敗しました',
-    msgEmptyPdfNamed: 'エラー: 空の PDF ファイル (0 bytes) です:',
+    msgEmptyPdfNamed: 'エラー: 空の PDF ファイルです:',
     msgPairedSidecarParseFailed: 'エラー: PDF は読み込みましたが、同時ドロップされたノートの解析に失敗しました',
     msgPdfLoadFailed: 'エラー: 無効または破損した PDF の読み込みに失敗しました',
     msgPdfReloadFailed: 'エラー: PDF の再読み込みに失敗しました',
@@ -1047,7 +1085,6 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     onAirLabel: 'ON AIR',
     liveBadgeLabel: 'LIVE',
     cropModeLabel: '分割クロップ',
-    recentSectionMeta: 'ローカル履歴',
 
     tallyOffline: 'OFFLINE',
     tallyFrozen: 'FROZEN',
@@ -1063,7 +1100,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     uiGuideSysInput: 'メニュー・資料を開く',
     uiGuideSysNav: 'スライド移動・番号ジャンプ',
     uiGuideSysOutput: '出力先・聴衆画面',
-    uiGuideSysUtil: 'ガード・ガイド・ヘルプ・テーマ/言語',
+    uiGuideSysUtil: 'ガイド・ヘルプ・テーマ/言語',
     uiGuideStageCurtain: '黒画面・白画面・画面固定',
     uiGuideStagePointer: 'レーザー・スポットライト・拡大・ペン',
     uiGuideStageViews: 'QR・一覧・目次・分析',
@@ -1091,5 +1128,25 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockTimerRunning: 'タイマー計測中',
     updaterBlockAudienceConnected: '聴衆画面が接続中',
     updaterBlockFullscreen: 'フルスクリーン中',
+    pacingWarningLineTooltip: '残り {min} 分の警告ライン',
+    pacingBarTooltip: '発表時間の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    ariaPresenterControls: '発表者コントロール',
+    ariaCropMode: '分割クロップモード',
+    ariaJumpToSlide: 'スライド番号へ移動',
+    ariaTargetDisplay: '投影先ディスプレイ',
+    ariaDropPdfHere: 'PDF ファイルをここへドロップ',
+    ariaRecentDecks: '最近開いた資料',
+    ariaTimerPanel: 'タイマーパネル',
+    ariaCountdownDuration: '発表時間 (分)',
+    ariaLastMinutesWarning: '警告 (残り分)',
+    ariaAutoStartTimer: 'スライド移動でタイマー自動開始',
+    ariaElapsedTime: '経過時間',
+    ariaInkColors: 'ペンの色',
+    ariaPenWidth: 'ペンの太さ',
+    ariaPenSizeDown: 'ペンを細く',
+    ariaPenSizeUp: 'ペンを太く',
+    ariaSpotlightRadius: 'スポットライトのサイズ',
+    ariaSpotlightSizeDown: 'スポットライトを縮小',
+    ariaSpotlightSizeUp: 'スポットライトを拡大',
   },
 };

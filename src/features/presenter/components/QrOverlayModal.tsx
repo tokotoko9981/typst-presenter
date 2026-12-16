@@ -50,8 +50,8 @@ export function QrOverlayModal({
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex w-full max-w-md flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+      <div className="flex max-h-[90vh] w-full max-w-md flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-center gap-2">
             <QrCode className="h-4 w-4 text-[var(--tp-text-muted)]" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
@@ -67,7 +67,7 @@ export function QrOverlayModal({
           </button>
         </div>
 
-        <div className="space-y-3 px-5 py-4 text-xs">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4 text-xs">
           <p className="text-[var(--tp-text-muted)]">{t.qrModalDesc}</p>
 
           <label className="flex flex-col gap-1">
@@ -115,7 +115,7 @@ export function QrOverlayModal({
           </div>
 
         </div>
-        <div className="flex items-center justify-end gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3">
           <button
             type="button"
             data-testid="qr-toggle-audience-button"

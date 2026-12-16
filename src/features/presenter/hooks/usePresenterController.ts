@@ -419,9 +419,10 @@ export function usePresenterController() {
     }
     const rect = ui.laserMenuBtnRef.current?.getBoundingClientRect();
     if (rect) {
+      const maxLeft = Math.max(8, (typeof window !== 'undefined' ? window.innerWidth : 1280) - 224);
       ui.setLaserMenuAnchor({
         top: Math.max(8, Math.round(rect.top - 36)),
-        left: Math.max(8, Math.round(rect.left - 32)),
+        left: Math.max(8, Math.min(maxLeft, Math.round(rect.left - 32))),
       });
     }
   }, [ui.laserMenuAnchor, ui.setLaserMenuAnchor, ui.laserMenuBtnRef]);

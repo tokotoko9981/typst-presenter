@@ -36,10 +36,18 @@ export function StandbyView({
       <div className="w-full max-w-2xl border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)]">
         {/* Section 1: File Drop & Source Selection */}
         <div
+          role="button"
+          tabIndex={0}
           data-testid="pdf-dropzone"
-          aria-label="Drop PDF file here"
+          aria-label={t.ariaDropPdfHere}
           onClick={onTriggerPdfPicker}
-          className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)]/40"
+          onKeyDown={(e) => {
+            if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+              e.preventDefault();
+              onTriggerPdfPicker();
+            }
+          }}
+          className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-lg font-semibold tracking-tight text-[var(--tp-text-primary)]">
@@ -120,7 +128,7 @@ export function StandbyView({
         {recentDecks.length > 0 && (
           <section
             data-testid="recent-decks-section"
-            aria-label="Recent decks"
+            aria-label={t.ariaRecentDecks}
             className="border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
           >
             <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-4 py-1.5 text-xs font-medium text-[var(--tp-text-muted)]">

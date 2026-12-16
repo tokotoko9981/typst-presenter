@@ -428,6 +428,7 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
     renderMasterBar({
       audienceConnected: true,
       guardEnabled: true,
+      masterMenuOpen: true,
       tauriMode: true,
       typstWatchedPath: '/tmp/slides.typ',
       typstBuildStatus: 'error',
@@ -435,7 +436,13 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Presenter controls' });
     expect(toolbar).toHaveClass('h-10');
-    expect(screen.getByTestId('guard-toggle')).toHaveClass('text-amber-800', 'dark:text-amber-300');
+    expect(screen.getByTestId('guard-active-indicator')).toHaveClass(
+      'text-amber-800',
+      'dark:text-amber-300',
+    );
+    const guardMenuItem = screen.getByTestId('guard-toggle');
+    expect(guardMenuItem).toHaveAttribute('role', 'menuitemcheckbox');
+    expect(guardMenuItem).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByTestId('typst-status-badge')).toHaveClass('text-red-700', 'dark:text-red-400');
     expect(screen.getByTestId('audience-status').closest('button')).toHaveClass(
       'text-emerald-800',

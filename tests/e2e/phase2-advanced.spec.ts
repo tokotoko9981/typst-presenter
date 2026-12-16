@@ -179,15 +179,20 @@ test.describe('Phase 2 — Advanced Presenter Features E2E', () => {
     const audRestored = await sampleElementVisual(audiencePage, audStage);
     expect(visualSamplesDiffer(audBaseline, audRestored, { minChangedPixels: 5 })).toBe(true);
 
-    // Toggle Guard mode ON then back OFF cleanly
+    // Toggle Guard mode ON then back OFF cleanly via Master Menu
     await page.bringToFront();
+    await expect(page.getByTestId('guard-active-indicator')).toBeHidden();
+    await page.getByTestId('master-menu-button').click();
     const guardToggle = page.getByTestId('guard-toggle');
     await expect(guardToggle).toBeVisible();
-    await expect(guardToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(guardToggle).toHaveAttribute('aria-checked', 'false');
     await guardToggle.click();
-    await expect(guardToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(guardToggle).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('guard-active-indicator')).toBeVisible();
     await guardToggle.click();
-    await expect(guardToggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(guardToggle).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('guard-active-indicator')).toBeHidden();
+    await page.keyboard.press('Escape');
 
     presenterErrors.assertNoErrors();
     audienceErrors.assertNoErrors();

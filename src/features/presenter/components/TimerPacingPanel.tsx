@@ -167,7 +167,7 @@ export function TimerPacingPanel({
       data-testid="timer-panel"
       data-coachmark-group="timer"
       data-coachmark-block="timer-instrument"
-      aria-label="Timer panel"
+      aria-label={t.ariaTimerPanel}
       className="relative col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
     >
       {/* Header Row: Mode Label + Quiet Bell Indicator + Gear Popover */}
@@ -239,7 +239,7 @@ export function TimerPacingPanel({
                   <span className="truncate">{t.durationMin}</span>
                   <input
                     type="number"
-                    aria-label="Countdown duration (min)"
+                    aria-label={t.ariaCountdownDuration}
                     value={countdownInputText}
                     onChange={(e) => onChangeCountdownInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -257,7 +257,7 @@ export function TimerPacingPanel({
                   <span className="truncate">{t.warningMin}</span>
                   <input
                     type="number"
-                    aria-label="Last minutes warning"
+                    aria-label={t.ariaLastMinutesWarning}
                     value={lastMinutesInputText}
                     onChange={(e) => onChangeLastMinutesInput(e.target.value)}
                     onKeyDown={(e) => {
@@ -275,7 +275,7 @@ export function TimerPacingPanel({
               <label className="mt-2.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]" title={t.autoStart}>
                 <input
                   type="checkbox"
-                  aria-label="Auto-start timer"
+                  aria-label={t.ariaAutoStartTimer}
                   checked={autoStartTimerOnFirstNav}
                   onChange={(e) => onChangeAutoStart(e.target.checked)}
                 />
@@ -378,7 +378,7 @@ export function TimerPacingPanel({
         ) : (
           <div
             data-testid="elapsed-timer"
-            aria-label="Elapsed time"
+            aria-label={t.ariaElapsedTime}
             className="font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums text-[var(--tp-text-primary)] xl:text-[44px]"
           >
             {formatDurationMMSS(effectiveSnapshot.totalElapsedMs)}
@@ -402,7 +402,7 @@ export function TimerPacingPanel({
             {t.timerShortElapsed}{' '}
             <strong
               data-testid="elapsed-timer"
-              aria-label="Elapsed time"
+              aria-label={t.ariaElapsedTime}
               className="font-semibold text-[var(--tp-text-primary)]"
             >
               {formatDurationMMSS(effectiveSnapshot.totalElapsedMs)}
@@ -443,20 +443,30 @@ export function TimerPacingPanel({
       <div
         data-testid="pacing-badge"
         data-pacing={effectiveSnapshot.pacingStatus}
-        title={compatLabel}
+        title={
+          warnPct !== null
+            ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
+            : compatLabel
+        }
         className="my-2 flex items-center"
       >
-        <div className="relative h-1.5 flex-1 overflow-hidden bg-[var(--tp-border-hairline)]">
-          <div
-            className={`h-full transition-all duration-200 ${barFillClass}`}
-            style={{ width: `${progressPct}%` }}
-          />
+        <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)]">
+          <div className="h-full w-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-200 ${barFillClass}`}
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
           {warnPct !== null && (
             <span
-              aria-hidden="true"
+              data-testid="timer-warning-marker"
+              title={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
+              aria-label={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
               style={{ left: `${warnPct}%` }}
-              className="absolute top-0 bottom-0 w-[2px] bg-amber-500/80"
-            />
+              className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
+            >
+              <span aria-hidden="true" className="w-[2px] bg-amber-500/90" />
+            </span>
           )}
         </div>
         <span className="sr-only">{compatEnglish}</span>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QrCodeSvg } from '../../components/QrCodeSvg.tsx';
-import { SlideStage } from '../../components/SlideStage.tsx';
+import { SlideStage, type StageLiveOverlayControl } from '../../components/SlideStage.tsx';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { PdfEngine } from '../../core/pdf/PdfEngine.ts';
 import type { CropMode } from '../../core/pdf/types.ts';
@@ -32,6 +32,7 @@ function parseSessionIdFromHash(hash: string): string {
 }
 
 const IDLE_CURSOR_MS = 2500;
+const EMPTY_STROKES: InkStroke[] = [];
 
 function checkIsFullscreen(): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
@@ -68,6 +69,7 @@ export function AudienceView() {
   const frozenRef = useRef<boolean>(false);
   const pendingPageRef = useRef<number>(1);
   const strokesByPageRef = useRef<Record<number, InkStroke[]>>({});
+  const liveOverlayControlRef = useRef<StageLiveOverlayControl | null>(null);
   const [renderVersion, setRenderVersion] = useState<number>(0);
 
   const [deckId, setDeckId] = useState<string | null>(null);
@@ -172,7 +174,10 @@ export function AudienceView() {
           if (!mountedRef.current || loadSeqRef.current !== seq) return;
           if (stored && stored.bytes && engineRef.current) {
             try {
-              const loadedMeta = await engineRef.current.loadDeck(stored.bytes, stored.fileName);
+              const loadedMeta = await engineRef.current.loadDeck(stored.bytes, stored.fileName, {
+                skipMetadataExtraction: true,
+                precomputedDeckId: targetDeckId,
+              });
               if (!mountedRef.current || loadSeqRef.current !== seq) return;
               loadedDeckIdRef.current = targetDeckId;
               setHasLoadError(false);
@@ -362,6 +367,7 @@ export function AudienceView() {
             setAudienceProgressBar(msg.audienceProgressBar);
           }
 
+          liveOverlayControlRef.current?.setLiveStroke(null);
           if (!msg.frozen || !wasFrozen || loadedDeckIdRef.current === null || isDeckChanged) {
             updateDisplayedPage(msg.currentPage);
             strokesByPageRef.current[msg.currentPage] = msg.strokesForPage;
@@ -395,8 +401,9 @@ export function AudienceView() {
         case 'DECK_READY': {
           const isNewDeck = msg.deckId !== activeDeckIdRef.current;
           if (isNewDeck) {
+            liveOverlayControlRef.current?.setLiveStroke(null);
             strokesByPageRef.current = {};
-            setStrokes([]);
+            setStrokes(EMPTY_STROKES);
             activeDeckIdRef.current = msg.deckId;
             void loadDeckFromStorage(msg.deckId, 1);
           } else {
@@ -410,8 +417,9 @@ export function AudienceView() {
             strokesByPageRef.current[msg.page] = msg.strokesForPage;
           }
           if (!frozenRef.current) {
+            liveOverlayControlRef.current?.setLiveStroke(null);
             updateDisplayedPage(msg.page);
-            setStrokes(strokesByPageRef.current[msg.page] ?? []);
+            setStrokes(strokesByPageRef.current[msg.page] ?? EMPTY_STROKES);
             setZoomState(DEFAULT_ZOOM_STATE);
           }
           break;
@@ -435,17 +443,33 @@ export function AudienceView() {
           break;
         }
         case 'LASER_MOVE': {
-          setPointerTool(msg.active ? 'laser' : 'none');
-          if (msg.color) {
-            setLaserColor(msg.color);
+          if (liveOverlayControlRef.current) {
+            liveOverlayControlRef.current.setLaser(
+              msg.active,
+              msg.active ? msg.point : null,
+              msg.color,
+            );
+          } else {
+            setPointerTool(msg.active ? 'laser' : 'none');
+            if (msg.color) {
+              setLaserColor(msg.color);
+            }
+            setLaserPoint(msg.active ? msg.point : null);
           }
-          setLaserPoint(msg.active ? msg.point : null);
           break;
         }
         case 'SPOTLIGHT_MOVE': {
-          setPointerTool(msg.active ? 'spotlight' : 'none');
-          setSpotlightPoint(msg.active ? msg.point : null);
-          setSpotlightRadius(msg.radius);
+          if (liveOverlayControlRef.current) {
+            liveOverlayControlRef.current.setSpotlight(
+              msg.active,
+              msg.active ? msg.point : null,
+              msg.radius,
+            );
+          } else {
+            setPointerTool(msg.active ? 'spotlight' : 'none');
+            setSpotlightPoint(msg.active ? msg.point : null);
+            setSpotlightRadius(msg.radius);
+          }
           break;
         }
         case 'ZOOM_STATE': {
@@ -460,8 +484,28 @@ export function AudienceView() {
           setAudienceProgressBar(msg.visible);
           break;
         }
-        case 'STROKE_ADD':
         case 'STROKE_UPDATE': {
+          if (liveOverlayControlRef.current) {
+            if (!frozenRef.current && msg.stroke.page === displayedPageRef.current) {
+              liveOverlayControlRef.current.setLiveStroke(msg.stroke);
+            }
+          } else {
+            const p = msg.stroke.page;
+            const existing = strokesByPageRef.current[p] ?? [];
+            const idx = existing.findIndex((s) => s.id === msg.stroke.id);
+            const next =
+              idx >= 0
+                ? existing.map((s, i) => (i === idx ? msg.stroke : s))
+                : [...existing, msg.stroke];
+            strokesByPageRef.current[p] = next;
+            if (!frozenRef.current && p === displayedPageRef.current) {
+              setStrokes(next);
+            }
+          }
+          break;
+        }
+        case 'STROKE_ADD': {
+          liveOverlayControlRef.current?.setLiveStroke(null);
           const p = msg.stroke.page;
           const existing = strokesByPageRef.current[p] ?? [];
           const idx = existing.findIndex((s) => s.id === msg.stroke.id);
@@ -476,6 +520,7 @@ export function AudienceView() {
           break;
         }
         case 'STROKE_UNDO': {
+          liveOverlayControlRef.current?.setLiveStroke(null);
           const p = msg.page;
           const existing = strokesByPageRef.current[p] ?? [];
           const next = existing.slice(0, -1);
@@ -486,10 +531,11 @@ export function AudienceView() {
           break;
         }
         case 'STROKE_CLEAR': {
+          liveOverlayControlRef.current?.setLiveStroke(null);
           const p = msg.page;
           strokesByPageRef.current[p] = [];
           if (!frozenRef.current && p === displayedPageRef.current) {
-            setStrokes([]);
+            setStrokes(EMPTY_STROKES);
           }
           break;
         }
@@ -590,6 +636,7 @@ export function AudienceView() {
           curtainMode={curtainMode}
           isAudience={true}
           zoomState={zoomState}
+          liveOverlayControlRef={liveOverlayControlRef}
         />
       ) : hasLoadError ? (
         <div

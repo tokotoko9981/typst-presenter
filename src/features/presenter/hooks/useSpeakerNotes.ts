@@ -581,6 +581,7 @@ export function useSpeakerNotes({
         }
         setInfoMessage(`${t.msgExportNotesSuccess} ${exportedFileName}`);
       } catch (err) {
+        setInfoMessage(null);
         setErrorMessage(
           `${t.msgExportNotesFailed} (${err instanceof Error ? err.message : String(err)}).`,
         );

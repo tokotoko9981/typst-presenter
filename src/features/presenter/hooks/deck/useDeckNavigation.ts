@@ -85,6 +85,11 @@ export function useDeckNavigation({
       void storageService.updateDeckState(currentMeta.deckId, { currentPage: target });
 
       if (!deps.frozen) {
+        deps.postSync({
+          type: 'NAVIGATE',
+          page: target,
+          strokesForPage: deps.strokesByPage[target] ?? [],
+        });
         deps.handleResetZoom();
       } else {
         deps.resetZoomLocal();

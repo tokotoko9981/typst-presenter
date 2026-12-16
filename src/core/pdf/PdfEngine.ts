@@ -82,6 +82,13 @@ export interface PdfEngineOptions {
   assetBaseUrl?: string;
 }
 
+export interface LoadDeckOptions {
+  /** Skip outline, page labels, embedded notes, and per-page sticky annotation scans (for AudienceView). */
+  skipMetadataExtraction?: boolean;
+  /** Reuse a known deckId instead of re-hashing the entire PDF buffer. */
+  precomputedDeckId?: string;
+}
+
 const PDF_TEXT_ANNOTATION_TYPE = 1;
 const PDF_LINK_ANNOTATION_TYPE = 2;
 const ALLOWED_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
@@ -335,17 +342,22 @@ export class PdfEngine {
     return this.loadDeckWithGeneration(buffer, resolvedName, fetchGen);
   }
 
-  async loadDeck(bytes: ArrayBuffer | ArrayBufferView, fileName: string): Promise<LoadedDeckMeta> {
+  async loadDeck(
+    bytes: ArrayBuffer | ArrayBufferView,
+    fileName: string,
+    options?: LoadDeckOptions,
+  ): Promise<LoadedDeckMeta> {
     const myGen = (this.loadGeneration += 1);
     this.abortInFlightFetch();
     void this.abortInFlightLoadingTask();
-    return this.loadDeckWithGeneration(bytes, fileName, myGen);
+    return this.loadDeckWithGeneration(bytes, fileName, myGen, options);
   }
 
   private async loadDeckWithGeneration(
     bytes: ArrayBuffer | ArrayBufferView,
     fileName: string,
     myGen: number,
+    options?: LoadDeckOptions,
   ): Promise<LoadedDeckMeta> {
     const rawView = toByteView(bytes);
     const byteLength = rawView.byteLength;
@@ -353,7 +365,10 @@ export class PdfEngine {
     // Clone caller buffer so PDF.js worker transfer cannot detach caller-owned ArrayBuffers
     const workerData = rawView.slice();
 
-    const deckId = await computeDeckId(rawView);
+    const deckId =
+      options?.precomputedDeckId && options.precomputedDeckId.trim().length > 0
+        ? options.precomputedDeckId.trim()
+        : await computeDeckId(rawView);
     if (myGen !== this.loadGeneration) {
       throw new Error('PdfEngine: loadDeck aborted or superseded.');
     }
@@ -431,10 +446,7 @@ export class PdfEngine {
       if (!Number.isInteger(numPages) || numPages < 1) {
         throw new Error('PdfEngine: PDF document contains 0 pages.');
       }
-      const pageLabels = normalizePageLabels(await localDoc.getPageLabels().catch(() => null));
-      assertCurrentGeneration();
-
-      const firstPage = await localDoc.getPage(1);
+      let pageLabels: LoadedDeckMeta['pageLabels'] = null;
       let firstPageAspectRatio = 16 / 9;
       let suggestedCropMode = computeSuggestedCropMode(firstPageAspectRatio);
       let outline: LoadedDeckMeta['outline'] = [];
@@ -442,46 +454,52 @@ export class PdfEngine {
       let extractedSlideTargets: Record<number, number> | undefined;
       let pdfpcConfig: LoadedDeckMeta['extractedPdfpcConfig'];
 
-      try {
-        assertCurrentGeneration();
-        const vp1 = firstPage.getViewport({ scale: 1 });
-        firstPageAspectRatio = vp1.height > 0 ? vp1.width / vp1.height : 16 / 9;
-        suggestedCropMode = computeSuggestedCropMode(firstPageAspectRatio);
-
-        const rawOutline = await localDoc.getOutline().catch(() => null);
+      if (!options?.skipMetadataExtraction) {
+        pageLabels = normalizePageLabels(await localDoc.getPageLabels().catch(() => null));
         assertCurrentGeneration();
 
-        outline = await resolveOutlineTree(localDoc, rawOutline);
-        assertCurrentGeneration();
-
-        const parsedAttachments = await parseNotesAttachments(localDoc);
-        assertCurrentGeneration();
-        extractedNotes = parsedAttachments.notes;
-        extractedSlideTargets = parsedAttachments.targets;
-        pdfpcConfig = parsedAttachments.pdfpcConfig;
-
-        const textAnnotationType = this.pdfjs.AnnotationType?.TEXT ?? PDF_TEXT_ANNOTATION_TYPE;
-        const firstSticky = await extractStickyNotesFromPage(firstPage, textAnnotationType);
-        assertCurrentGeneration();
-        if (firstSticky) {
-          mergePageNote(extractedNotes, 1, firstSticky);
-        }
-      } finally {
-        firstPage.cleanup();
-      }
-
-      const textAnnotationType = this.pdfjs.AnnotationType?.TEXT ?? PDF_TEXT_ANNOTATION_TYPE;
-      for (let pageNum = 2; pageNum <= numPages; pageNum += 1) {
-        const page = await localDoc.getPage(pageNum);
+        const firstPage = await localDoc.getPage(1);
         try {
           assertCurrentGeneration();
-          const sticky = await extractStickyNotesFromPage(page, textAnnotationType);
+          const vp1 = firstPage.getViewport({ scale: 1 });
+          firstPageAspectRatio = vp1.height > 0 ? vp1.width / vp1.height : 16 / 9;
+          suggestedCropMode = computeSuggestedCropMode(firstPageAspectRatio);
+
+          const rawOutline = await localDoc.getOutline().catch(() => null);
           assertCurrentGeneration();
-          if (sticky) {
-            mergePageNote(extractedNotes, pageNum, sticky);
+
+          outline = await resolveOutlineTree(localDoc, rawOutline);
+          assertCurrentGeneration();
+
+          const parsedAttachments = await parseNotesAttachments(localDoc);
+          assertCurrentGeneration();
+          extractedNotes = parsedAttachments.notes;
+          extractedSlideTargets = parsedAttachments.targets;
+          pdfpcConfig = parsedAttachments.pdfpcConfig;
+
+          const textAnnotationType = this.pdfjs.AnnotationType?.TEXT ?? PDF_TEXT_ANNOTATION_TYPE;
+          const firstSticky = await extractStickyNotesFromPage(firstPage, textAnnotationType);
+          assertCurrentGeneration();
+          if (firstSticky) {
+            mergePageNote(extractedNotes, 1, firstSticky);
           }
         } finally {
-          page.cleanup();
+          firstPage.cleanup();
+        }
+
+        const textAnnotationType = this.pdfjs.AnnotationType?.TEXT ?? PDF_TEXT_ANNOTATION_TYPE;
+        for (let pageNum = 2; pageNum <= numPages; pageNum += 1) {
+          const page = await localDoc.getPage(pageNum);
+          try {
+            assertCurrentGeneration();
+            const sticky = await extractStickyNotesFromPage(page, textAnnotationType);
+            assertCurrentGeneration();
+            if (sticky) {
+              mergePageNote(extractedNotes, pageNum, sticky);
+            }
+          } finally {
+            page.cleanup();
+          }
         }
       }
 
@@ -950,6 +968,53 @@ export class PdfEngine {
     }
   }
 
+  tryBlitPrefetchedPage(
+    pageNumber: number,
+    canvas: HTMLCanvasElement,
+    options: Omit<RenderOptions, 'signal'>,
+  ): RenderResult | null {
+    const doc = this.doc;
+    if (!doc) return null;
+    const hasZoomView = Boolean(
+      options.zoomView && Number.isFinite(options.zoomView.scale) && options.zoomView.scale > 1.001,
+    );
+    if (hasZoomView) return null;
+    if (this.activeRenderTasks.has(canvas) || this.settlingRenderTasks.has(canvas)) {
+      return null;
+    }
+    const cacheKey = this.buildPrefetchKey(pageNumber, options);
+    const cached = this.prefetchCache.get(cacheKey);
+    if (
+      !cached ||
+      cached.canvas === canvas ||
+      cached.canvas.width <= 0 ||
+      cached.canvas.height <= 0
+    ) {
+      return null;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.drawImage !== 'function') {
+      return null;
+    }
+    this.trackedCanvases.add(canvas);
+    const nextGen = (this.canvasRenderGeneration.get(canvas) ?? 0) + 1;
+    this.canvasRenderGeneration.set(canvas, nextGen);
+    canvas.width = cached.canvas.width;
+    canvas.height = cached.canvas.height;
+    canvas.style.width = `${cached.cssWidth}px`;
+    canvas.style.height = `${cached.cssHeight}px`;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(cached.canvas, 0, 0);
+    // Touch LRU order
+    this.prefetchCache.delete(cacheKey);
+    this.prefetchCache.set(cacheKey, cached);
+    return {
+      cssWidth: cached.cssWidth,
+      cssHeight: cached.cssHeight,
+      pageNumber: cached.pageNumber,
+    };
+  }
+
   prefetchAdjacentPages(currentPage: number, options: Omit<RenderOptions, 'signal'>): void {
     const doc = this.doc;
     if (!doc || typeof document === 'undefined') {
@@ -959,7 +1024,7 @@ export class PdfEngine {
       return;
     }
 
-    const gen = (this.prefetchGeneration += 1);
+    const clearGen = this.prefetchGeneration;
 
     const targets = [currentPage + 1, currentPage - 1].filter(
       (p) => Number.isInteger(p) && p >= 1 && p <= doc.numPages,
@@ -985,8 +1050,8 @@ export class PdfEngine {
 
     void (async () => {
       for (const [key, targetPage] of missing) {
-        if (gen !== this.prefetchGeneration || this.doc !== doc) break;
-        if (this.prefetchCache.has(key)) continue;
+        if (clearGen !== this.prefetchGeneration || this.doc !== doc) break;
+        if (this.prefetchCache.has(key) || this.prefetchControllers.has(key)) continue;
         const controller = new AbortController();
         this.prefetchControllers.set(key, controller);
         const offscreen = document.createElement('canvas');
@@ -998,8 +1063,9 @@ export class PdfEngine {
           if (
             res &&
             !controller.signal.aborted &&
-            gen === this.prefetchGeneration &&
+            clearGen === this.prefetchGeneration &&
             this.doc === doc &&
+            this.prefetchControllers.get(key) === controller &&
             offscreen.width > 0
           ) {
             this.setPrefetchEntry(key, {

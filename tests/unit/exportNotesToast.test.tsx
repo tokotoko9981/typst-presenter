@@ -121,4 +121,20 @@ describe('useSpeakerNotes handleExportNotes completion toast', () => {
       expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('shows error toast and clears info toast when export download fails', () => {
+    URL.createObjectURL = vi.fn(() => {
+      throw new Error('disk full');
+    });
+    const { result, setInfoMessage, setErrorMessage } = setupHook('en');
+
+    act(() => {
+      result.current.handleExportNotes('md');
+    });
+
+    expect(setInfoMessage).toHaveBeenCalledWith(null);
+    expect(setErrorMessage).toHaveBeenLastCalledWith(
+      `${TRANSLATIONS.en.msgExportNotesFailed} (disk full).`,
+    );
+  });
 });

@@ -309,13 +309,11 @@ export function usePresenterController() {
       }
     });
 
-    window.addEventListener('resize', refreshNativeFullscreen);
     window.addEventListener('focus', refreshNativeFullscreen);
 
     return () => {
       active = false;
       unlisten?.();
-      window.removeEventListener('resize', refreshNativeFullscreen);
       window.removeEventListener('focus', refreshNativeFullscreen);
     };
   }, [desktop.tauriMode]);

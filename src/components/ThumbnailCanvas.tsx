@@ -102,6 +102,45 @@ export class ThumbnailRenderQueue {
 
 export const defaultThumbnailRenderQueue = new ThumbnailRenderQueue(3);
 
+interface CachedThumbEntry {
+  canvas: HTMLCanvasElement;
+  cssWidth: number;
+  cssHeight: number;
+}
+
+const MAX_THUMBNAIL_CACHE_ENTRIES = 48;
+const thumbnailCache = new Map<string, CachedThumbEntry>();
+
+function touchThumbnailCache(key: string, entry: CachedThumbEntry): void {
+  const existing = thumbnailCache.get(key);
+  if (existing) {
+    thumbnailCache.delete(key);
+    if (existing.canvas !== entry.canvas) {
+      existing.canvas.width = 0;
+      existing.canvas.height = 0;
+    }
+  }
+  thumbnailCache.set(key, entry);
+  while (thumbnailCache.size > MAX_THUMBNAIL_CACHE_ENTRIES) {
+    const oldestKey = thumbnailCache.keys().next().value;
+    if (!oldestKey) break;
+    const oldest = thumbnailCache.get(oldestKey);
+    thumbnailCache.delete(oldestKey);
+    if (oldest) {
+      oldest.canvas.width = 0;
+      oldest.canvas.height = 0;
+    }
+  }
+}
+
+export function clearThumbnailCache(): void {
+  for (const entry of thumbnailCache.values()) {
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+  }
+  thumbnailCache.clear();
+}
+
 export interface ThumbnailCanvasProps {
   engine: PdfEngine | null;
   deckId: string | null;
@@ -164,6 +203,8 @@ export function ThumbnailCanvas({
 
   const renderTargetWidth = boxSize ? boxSize.width : targetWidth;
   const renderTargetHeight = boxSize ? boxSize.height : targetHeight;
+  const renderPriorityRef = useRef<number>(renderPriority);
+  renderPriorityRef.current = renderPriority;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -171,8 +212,25 @@ export function ThumbnailCanvas({
       return;
     }
 
-    const controller = new AbortController();
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const cacheKey = `${deckId}|${pageNumber}|${cropRegion}|${renderTargetWidth}x${renderTargetHeight}|${dpr.toFixed(2)}`;
+    const cached = thumbnailCache.get(cacheKey);
+    if (cached && cached.canvas.width > 0 && cached.canvas.height > 0) {
+      const ctx = canvas.getContext('2d');
+      if (ctx && typeof ctx.drawImage === 'function') {
+        canvas.width = cached.canvas.width;
+        canvas.height = cached.canvas.height;
+        canvas.style.width = `${cached.cssWidth}px`;
+        canvas.style.height = `${cached.cssHeight}px`;
+        canvas.style.aspectRatio = `${cached.cssWidth} / ${cached.cssHeight}`;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(cached.canvas, 0, 0);
+        touchThumbnailCache(cacheKey, cached);
+        return;
+      }
+    }
+
+    const controller = new AbortController();
 
     void renderQueue.enqueue(
       async () => {
@@ -189,13 +247,27 @@ export function ThumbnailCanvas({
           });
           if (res && !controller.signal.aborted) {
             canvas.style.aspectRatio = `${res.cssWidth} / ${res.cssHeight}`;
+            if (canvas.width > 0 && canvas.height > 0 && typeof document !== 'undefined') {
+              const snapshot = document.createElement('canvas');
+              snapshot.width = canvas.width;
+              snapshot.height = canvas.height;
+              const snapCtx = snapshot.getContext('2d');
+              if (snapCtx && typeof snapCtx.drawImage === 'function') {
+                snapCtx.drawImage(canvas, 0, 0);
+                touchThumbnailCache(cacheKey, {
+                  canvas: snapshot,
+                  cssWidth: res.cssWidth,
+                  cssHeight: res.cssHeight,
+                });
+              }
+            }
           }
         } catch {
           // Ignore cancelled render
         }
       },
       {
-        priority: renderPriority,
+        priority: renderPriorityRef.current,
         signal: controller.signal,
       },
     );
@@ -210,7 +282,6 @@ export function ThumbnailCanvas({
     cropRegion,
     renderTargetWidth,
     renderTargetHeight,
-    renderPriority,
     renderQueue,
   ]);
 

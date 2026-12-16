@@ -158,8 +158,80 @@ export function useAudienceSync({
     };
   }, [sessionId, syncBridgeRef, broadcastStateSnapshot]);
 
-  // Broadcast snapshot whenever core synchronized state changes
+  const persistSnapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persistSessionSnapshotNow = useCallback(() => {
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+      persistSnapshotTimerRef.current = null;
+    }
+    const s = snapshotRef.current;
+    void storageService.saveSessionSnapshot({
+      sessionId,
+      deckId: s.meta?.deckId ?? null,
+      fileName: s.meta?.fileName ?? null,
+      currentPage: s.currentPage,
+      totalPages: s.meta?.numPages ?? 0,
+      cropMode: s.cropMode,
+      swapSplitHalves: s.swapSplitHalves,
+      curtainMode: s.curtainMode,
+      frozen: s.frozen,
+      audienceProgressBar: s.audienceProgressBar,
+      updatedAt: Date.now(),
+    });
+  }, [sessionId]);
+
+  const schedulePersistSessionSnapshot = useCallback(() => {
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+    }
+    persistSnapshotTimerRef.current = setTimeout(() => {
+      persistSnapshotTimerRef.current = null;
+      persistSessionSnapshotNow();
+    }, 150);
+  }, [persistSessionSnapshotNow]);
+
   useEffect(() => {
+    const flushOnHide = () => {
+      if (persistSnapshotTimerRef.current !== null) {
+        persistSessionSnapshotNow();
+      }
+    };
+    window.addEventListener('pagehide', flushOnHide);
+    return () => {
+      window.removeEventListener('pagehide', flushOnHide);
+      if (persistSnapshotTimerRef.current !== null) {
+        clearTimeout(persistSnapshotTimerRef.current);
+        persistSnapshotTimerRef.current = null;
+      }
+    };
+  }, [persistSessionSnapshotNow]);
+
+  const prevCoreSyncKeyRef = useRef<string | null>(null);
+
+  // Broadcast full snapshot when core state changes; for page-only changes, NAVIGATE already synced
+  // so we coalesce the IDB session snapshot write to avoid double IDB writes on rapid navigation.
+  useEffect(() => {
+    const coreKey = [
+      snapshot.meta?.deckId ?? '',
+      snapshot.cropMode,
+      snapshot.swapSplitHalves ? '1' : '0',
+      snapshot.curtainMode,
+      snapshot.frozen ? '1' : '0',
+      snapshot.inkVisible ? '1' : '0',
+      snapshot.laserColor,
+      snapshot.audienceProgressBar ? '1' : '0',
+    ].join('|');
+
+    if (prevCoreSyncKeyRef.current === coreKey) {
+      schedulePersistSessionSnapshot();
+      return;
+    }
+    prevCoreSyncKeyRef.current = coreKey;
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+      persistSnapshotTimerRef.current = null;
+    }
     broadcastStateSnapshot();
   }, [
     snapshot.meta?.deckId,
@@ -172,6 +244,7 @@ export function useAudienceSync({
     snapshot.laserColor,
     snapshot.audienceProgressBar,
     broadcastStateSnapshot,
+    schedulePersistSessionSnapshot,
   ]);
 
   return {

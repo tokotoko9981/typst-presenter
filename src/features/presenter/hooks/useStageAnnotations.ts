@@ -275,14 +275,21 @@ export function useStageAnnotations({
   }, []);
 
   const resetZoomLocal = useCallback(() => {
+    zoomModeRef.current = false;
+    zoomStateRef.current = DEFAULT_ZOOM_STATE;
     setZoomMode(false);
     setZoomState(DEFAULT_ZOOM_STATE);
   }, []);
 
   const handleResetZoom = useCallback(() => {
+    const wasZoomed = isZoomed(zoomStateRef.current);
+    zoomModeRef.current = false;
+    zoomStateRef.current = DEFAULT_ZOOM_STATE;
     setZoomMode(false);
     setZoomState(DEFAULT_ZOOM_STATE);
-    postSync({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+    if (wasZoomed) {
+      postSync({ type: 'ZOOM_STATE', zoom: DEFAULT_ZOOM_STATE });
+    }
   }, [postSync]);
 
   const handleToggleCurtain = useCallback(
@@ -368,6 +375,7 @@ export function useStageAnnotations({
 
   const handleZoomChange = useCallback(
     (nextZoom: ZoomState) => {
+      zoomStateRef.current = nextZoom;
       setZoomState(nextZoom);
       postSync({ type: 'ZOOM_STATE', zoom: nextZoom });
     },

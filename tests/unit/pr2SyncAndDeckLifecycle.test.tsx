@@ -285,7 +285,7 @@ describe('PR-2 Sync & Deck Lifecycle (Worker A)', () => {
       });
 
       expect(loadDeckSpy).toHaveBeenCalledTimes(1);
-      expect(loadDeckSpy).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'deck-B.pdf');
+      expect(loadDeckSpy).toHaveBeenCalledWith(expect.any(ArrayBuffer), 'deck-B.pdf', { skipMetadataExtraction: true, precomputedDeckId: 'deck-B' });
       expect(getByTestId('mock-slide-stage').getAttribute('data-deck-id')).toMatch(/^deck-B-/);
     });
 
@@ -329,7 +329,7 @@ describe('PR-2 Sync & Deck Lifecycle (Worker A)', () => {
       await waitFor(() => {
         expect(loadDeckSpy).toHaveBeenCalledTimes(2);
       });
-      expect(loadDeckSpy).toHaveBeenNthCalledWith(2, expect.any(ArrayBuffer), 'deck-B.pdf');
+      expect(loadDeckSpy).toHaveBeenNthCalledWith(2, expect.any(ArrayBuffer), 'deck-B.pdf', { skipMetadataExtraction: true, precomputedDeckId: 'deck-B' });
 
       // 3. deck-A re-arrives before deck-B completes -> must NOT fast-path return; must re-issue loadDeck for deck-A
       act(() => {
@@ -338,7 +338,7 @@ describe('PR-2 Sync & Deck Lifecycle (Worker A)', () => {
       await waitFor(() => {
         expect(loadDeckSpy).toHaveBeenCalledTimes(3);
       });
-      expect(loadDeckSpy).toHaveBeenNthCalledWith(3, expect.any(ArrayBuffer), 'deck-A.pdf');
+      expect(loadDeckSpy).toHaveBeenNthCalledWith(3, expect.any(ArrayBuffer), 'deck-A.pdf', { skipMetadataExtraction: true, precomputedDeckId: 'deck-A' });
 
       // 4. Late deck-B resolution must be ignored
       await act(async () => {

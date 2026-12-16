@@ -485,8 +485,22 @@ export function AudienceView() {
           break;
         }
         case 'STROKE_UPDATE': {
-          if (!frozenRef.current && msg.stroke.page === displayedPageRef.current && liveOverlayControlRef.current) {
-            liveOverlayControlRef.current.setLiveStroke(msg.stroke);
+          if (liveOverlayControlRef.current) {
+            if (!frozenRef.current && msg.stroke.page === displayedPageRef.current) {
+              liveOverlayControlRef.current.setLiveStroke(msg.stroke);
+            }
+          } else {
+            const p = msg.stroke.page;
+            const existing = strokesByPageRef.current[p] ?? [];
+            const idx = existing.findIndex((s) => s.id === msg.stroke.id);
+            const next =
+              idx >= 0
+                ? existing.map((s, i) => (i === idx ? msg.stroke : s))
+                : [...existing, msg.stroke];
+            strokesByPageRef.current[p] = next;
+            if (!frozenRef.current && p === displayedPageRef.current) {
+              setStrokes(next);
+            }
           }
           break;
         }

@@ -1,13 +1,18 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_VERSION } from '../../src/core/appVersion.ts';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
 import { HelpModal } from '../../src/features/presenter/HelpModal.tsx';
 
-const REPO_ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const REPO_ROOT = path.resolve(process.cwd());
+
+afterEach(() => {
+  cleanup();
+});
 
 describe('v1.0.0 UI sharpness & version display contract', () => {
   it('exposes APP_VERSION matching package.json and renders it in HelpModal header for both Web and Tauri', () => {

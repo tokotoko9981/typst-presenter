@@ -71,7 +71,7 @@ export function useDeckIngestion({
       fileName: string,
       pairedSidecar?: { text: string; name: string },
       extraTypstQuery?: TypstPdfpcQueryResult | null,
-      options?: { keepPdfWatch?: boolean },
+      options?: { keepPdfWatch?: boolean; keepTypstWatch?: boolean },
     ): Promise<void> => {
       const deps = bridgeRef.current;
       if (!deps) return;
@@ -87,7 +87,9 @@ export function useDeckIngestion({
         fileWatchRef.current.stopPdfWatch();
         setPdfWatchStatus(fileWatchRef.current.getPdfStatus());
       }
-      void typstLive.stopWatch();
+      if (!options?.keepTypstWatch) {
+        void typstLive.stopWatch();
+      }
 
       const opSeq = ++deckOpSeqRef.current;
       const isCurrent = () => deckOpSeqRef.current === opSeq;

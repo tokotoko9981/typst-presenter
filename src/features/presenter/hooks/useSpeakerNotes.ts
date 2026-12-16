@@ -334,6 +334,7 @@ export function useSpeakerNotes({
           setLinkedNotesSource(null);
         }
       } catch (err) {
+        setInfoMessage(null);
         setErrorMessage(
           `${t.msgSidecarParseFailed} "${file.name}" (${
             err instanceof Error ? err.message : String(err)
@@ -557,7 +558,6 @@ export function useSpeakerNotes({
   const handleExportNotes = useCallback(
     (format: 'md' | 'json' | 'pdfpc') => {
       setErrorMessage(null);
-      setInfoMessage(null);
       const baseName = (meta?.fileName ?? 'deck').replace(/\.pdf$/i, '');
       const bundle =
         notesBundle ??

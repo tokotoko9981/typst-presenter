@@ -259,7 +259,7 @@ export function useDeckLoader(bridgeRef: MutableRefObject<DeckLoaderBridge | nul
   useLayoutEffect(() => {
     typstCompiledHandlerRef.current = async (bytes, fileName, queryResult) => {
       if (!metaRef.current) {
-        await ingestPdfBytes(bytes, fileName, undefined, queryResult);
+        await ingestPdfBytes(bytes, fileName, undefined, queryResult, { keepTypstWatch: true });
       } else {
         await hotReloadPdfBytes(bytes, fileName, queryResult);
       }

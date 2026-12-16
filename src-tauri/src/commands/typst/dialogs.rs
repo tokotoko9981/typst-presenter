@@ -2,6 +2,7 @@ use crate::commands::files::{is_windows_unc_path_str, AllowedPathsState};
 use crate::commands::{format_display_path, strip_windows_verbatim_prefix};
 use std::path::PathBuf;
 use tauri::AppHandle;
+use super::binary::AllowedTypstBinariesState;
 use tauri_plugin_dialog::DialogExt;
 
 pub fn resolve_dialog_default_directory(default_path: Option<&str>) -> Option<PathBuf> {
@@ -58,8 +59,11 @@ pub(super) async fn pick_typst_file_impl(
     }
 }
 
-pub(super) async fn pick_typst_binary_impl(app: AppHandle) -> Result<Option<String>, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+pub(super) async fn pick_typst_binary_impl(
+    app: AppHandle,
+    allowed_binaries: &AllowedTypstBinariesState,
+) -> Result<Option<String>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
         let dialog = app
             .dialog()
@@ -68,11 +72,18 @@ pub(super) async fn pick_typst_binary_impl(app: AppHandle) -> Result<Option<Stri
             .add_filter("Executable", &["exe"]);
         #[cfg(not(windows))]
         let dialog = app.dialog().file().set_title("Select Typst executable");
-        let picked = dialog.blocking_pick_file();
-        Ok(picked.and_then(|fp| fp.into_path().ok().map(|p| format_display_path(&p))))
+        dialog.blocking_pick_file().and_then(|fp| fp.into_path().ok())
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())?;
+
+    match picked {
+        Some(path) => {
+            let canonical = allowed_binaries.allow_binary(&path)?;
+            Ok(Some(format_display_path(&canonical)))
+        }
+        None => Ok(None),
+    }
 }
 
 pub(super) async fn pick_directory_impl(

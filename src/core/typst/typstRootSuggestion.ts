@@ -12,6 +12,8 @@ export interface TypstRootSuggestion {
   matchedReason: string;
 }
 
+export const MAX_SUGGESTED_ROOT_LEVELS_UP = 4;
+
 const OUTSIDE_ROOT_PATTERNS: readonly RegExp[] = [
   /cannot read file outside of project root/i,
   /cannot escape project root/i,
@@ -23,6 +25,36 @@ const OUTSIDE_ROOT_PATTERNS: readonly RegExp[] = [
 ];
 
 const PARENT_TRAVERSAL_SEQUENCE_RE = /(?:\.\.[\\/])+/g;
+
+/**
+ * Rejects overly broad directories that must never be auto-suggested as `--root`:
+ * - filesystem roots (`/`, `C:\`, `C:/`, etc.)
+ * - home directories (`/home/<user>`, `/Users/<user>`, `/root`, `C:\Users\<user>`)
+ *   and their parent roots (`/home`, `/Users`, `C:\Users`).
+ */
+export function isDisallowedTypstRootCandidate(dir: string): boolean {
+  const formatted = formatDisplayPath(dir).trim();
+  if (!formatted) return true;
+
+  // Filesystem root (no parent directory above it)
+  if (getParentDirectory(formatted) === null) {
+    return true;
+  }
+
+  const normalized = formatted.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!normalized || normalized === '/' || /^[a-zA-Z]:$/.test(normalized)) {
+    return true;
+  }
+
+  // POSIX home roots: /root, /home, /home/<user>, /Users, /Users/<user>
+  if (/^\/root$/i.test(normalized)) return true;
+  if (/^\/(?:home|users)(?:\/[^/]+)?$/i.test(normalized)) return true;
+
+  // Windows home roots: C:/Users, C:/Users/<user>
+  if (/^[a-zA-Z]:\/users(?:\/[^/]+)?$/i.test(normalized)) return true;
+
+  return false;
+}
 
 function detectOutsideRootReason(text: string): string | null {
   for (const pattern of OUTSIDE_ROOT_PATTERNS) {
@@ -79,7 +111,9 @@ function computeLevelsUp(fromDir: string, toDir: string): number {
  * Inspects Typst compiler diagnostics and raw stderr for parent-directory / outside-project-root
  * access errors and computes a candidate ancestor directory to suggest for `--root`.
  *
- * Returns `null` for unrelated syntax/missing-file errors or when no higher ancestor exists.
+ * Returns `null` for unrelated syntax/missing-file errors, when no higher ancestor exists,
+ * when the candidate exceeds `MAX_SUGGESTED_ROOT_LEVELS_UP`, or when it resolves to a
+ * filesystem root or user home directory.
  */
 export function suggestTypstRootForDiagnostics(
   diagnostics: readonly TypstDiagnostic[],
@@ -115,6 +149,9 @@ export function suggestTypstRootForDiagnostics(
   const trimmedCurrentRoot = formatDisplayPath(currentRootDir).trim();
   const currentRootKey = trimmedCurrentRoot ? normalizePathForStorageKey(trimmedCurrentRoot) : '';
   const maxTraversalDepth = detectMaxParentTraversalDepth(combinedText);
+  if (maxTraversalDepth > MAX_SUGGESTED_ROOT_LEVELS_UP) {
+    return null;
+  }
 
   let candidate: string | null = null;
   if (maxTraversalDepth > 0) {
@@ -139,9 +176,14 @@ export function suggestTypstRootForDiagnostics(
   }
 
   const formattedCandidate = formatDisplayPath(candidate);
+  const levelsUp = computeLevelsUp(watchedDir, formattedCandidate);
+  if (levelsUp > MAX_SUGGESTED_ROOT_LEVELS_UP || isDisallowedTypstRootCandidate(formattedCandidate)) {
+    return null;
+  }
+
   return {
     suggestedRoot: formattedCandidate,
-    levelsUp: computeLevelsUp(watchedDir, formattedCandidate),
+    levelsUp,
     matchedReason,
   };
 }

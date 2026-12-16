@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      create_draft:
+        description: 'Create/update a Draft GitHub Release even when manually dispatched from a branch'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,6 +23,9 @@ jobs:
   verify:
     name: Verify Release Readiness
     runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.version_check.outputs.version }}
+      tag_name: ${{ steps.version_check.outputs.tag_name }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -29,6 +38,7 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Verify version consistency across manifests and tag
+        id: version_check
         env:
           GITHUB_REF_TYPE: ${{ github.ref_type }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
@@ -72,12 +82,19 @@ jobs:
 
           const refType = process.env.GITHUB_REF_TYPE;
           const refName = process.env.GITHUB_REF_NAME;
+          const expectedTag = `v${pkgVersion}`;
           if (refType === 'tag') {
-            const expectedTag = `v${pkgVersion}`;
             if (refName !== expectedTag) {
               console.error(`Tag mismatch: GITHUB_REF_NAME=${refName}, expected=${expectedTag}`);
               process.exit(1);
             }
+          }
+
+          if (process.env.GITHUB_OUTPUT) {
+            fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `version=${pkgVersion}\ntag_name=${expectedTag}\n`
+            );
           }
 
           console.log(`Version check passed: ${pkgVersion}${refType === 'tag' ? ` (tag ${refName})` : ''}`);
@@ -128,8 +145,86 @@ jobs:
       - name: Run Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
 
-  publish-tauri:
+  prepare-release:
+    name: Prepare Single Draft Release
     needs: verify
+    if: >-
+      github.ref_type == 'tag' ||
+      (github.event_name == 'workflow_dispatch' && inputs.create_draft == true)
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.create_draft.outputs.release_id }}
+    steps:
+      - name: Create or reuse single Draft Release
+        id: create_draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG_NAME: ${{ needs.verify.outputs.tag_name }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          node - <<'EOF'
+          const { execFileSync } = require('node:child_process');
+          const fs = require('node:fs');
+
+          const repo = process.env.REPO;
+          const tag = process.env.TAG_NAME;
+          const version = process.env.VERSION;
+          const eventName = process.env.EVENT_NAME;
+          const refType = process.env.REF_TYPE;
+
+          const releasesJson = execFileSync(
+            'gh',
+            ['api', `repos/${repo}/releases?per_page=100`],
+            { encoding: 'utf8' }
+          );
+          const releases = JSON.parse(releasesJson);
+          const existing = releases.find((r) => r.tag_name === tag);
+
+          if (existing) {
+            if (!existing.draft) {
+              console.error(`::error::Release ${tag} is already published (id=${existing.id}). Refusing to mutate a published release.`);
+              process.exit(1);
+            }
+            if (eventName === 'workflow_dispatch' && refType !== 'tag') {
+              console.error(`::error::Draft release ${tag} already exists (id=${existing.id}). Refusing to overwrite from untagged workflow_dispatch.`);
+              process.exit(1);
+            }
+            console.log(`Reusing existing draft release for ${tag}: id=${existing.id}`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `release_id=${existing.id}\n`);
+            process.exit(0);
+          }
+
+          const createdJson = execFileSync(
+            'gh',
+            [
+              'api',
+              '--method', 'POST',
+              `repos/${repo}/releases`,
+              '-f', `tag_name=${tag}`,
+              '-f', `name=Typst Presenter v${version}`,
+              '-f', 'body=Desktop release for Typst Presenter (Windows, macOS Apple Silicon & Intel, Linux).',
+              '-F', 'draft=true',
+              '-F', 'prerelease=false',
+            ],
+            { encoding: 'utf8' }
+          );
+          const created = JSON.parse(createdJson);
+          if (!created.id) {
+            console.error('Failed to obtain release id from GitHub API response.');
+            process.exit(1);
+          }
+          console.log(`Created single draft release for ${tag}: id=${created.id}`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `release_id=${created.id}\n`);
+          EOF
+
+  publish-tauri:
+    needs: [verify, prepare-release]
+    if: needs.prepare-release.outputs.release_id != ''
     permissions:
       contents: write
     strategy:
@@ -200,14 +295,11 @@ jobs:
         uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_BUILD: '1'
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: '.'
           tauriScript: npx --no-install tauri
-          tagName: v__VERSION__
-          releaseName: 'Typst Presenter v__VERSION__'
-          releaseBody: 'Desktop release for Typst Presenter (Windows, macOS Apple Silicon & Intel, Linux).'
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.prepare-release.outputs.release_id }}
           args: ${{ matrix.args }}

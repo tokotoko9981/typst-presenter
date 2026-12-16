@@ -1,9 +1,9 @@
 use crate::commands::files::{is_windows_unc_path_str, reject_windows_unc_path};
 use crate::commands::{format_display_path, strip_windows_verbatim_prefix};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
 use super::compiler::resolve_typst_option_path;
@@ -15,10 +15,39 @@ const TYPST_EXE_NAME: &str = "typst.exe";
 #[cfg(not(windows))]
 const TYPST_EXE_NAME: &str = "typst";
 
-static VERIFIED_CUSTOM_TYPST_CACHE: OnceLock<Mutex<HashMap<PathBuf, (SystemTime, u64)>>> =
+#[derive(Default, Clone)]
+pub struct AllowedTypstBinariesState(pub Arc<Mutex<HashSet<PathBuf>>>);
+
+impl AllowedTypstBinariesState {
+    pub fn allow_binary(&self, path: &Path) -> Result<PathBuf, String> {
+        let validated = validate_custom_typst_path(&path.to_string_lossy())?;
+        let canonical = std::fs::canonicalize(&validated).map_err(|e| {
+            format!(
+                "Failed to resolve canonical path for {}: {e}",
+                validated.display()
+            )
+        })?;
+        let mut guard = self.0.lock().map_err(|e| e.to_string())?;
+        guard.insert(canonical.clone());
+        Ok(canonical)
+    }
+
+    pub fn is_allowed_binary(&self, path: &Path) -> Result<bool, String> {
+        let canonical = std::fs::canonicalize(path).map_err(|e| {
+            format!(
+                "Failed to resolve canonical path for {}: {e}",
+                path.display()
+            )
+        })?;
+        let guard = self.0.lock().map_err(|e| e.to_string())?;
+        Ok(guard.contains(&canonical))
+    }
+}
+
+static VERIFIED_CUSTOM_TYPST_CACHE: OnceLock<Mutex<HashMap<PathBuf, (SystemTime, u64, String)>>> =
     OnceLock::new();
 
-fn verified_custom_typst_cache() -> &'static Mutex<HashMap<PathBuf, (SystemTime, u64)>> {
+fn verified_custom_typst_cache() -> &'static Mutex<HashMap<PathBuf, (SystemTime, u64, String)>> {
     VERIFIED_CUSTOM_TYPST_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -145,7 +174,7 @@ pub fn is_valid_typst_version_output(stdout: &str) -> bool {
     stdout.trim().to_ascii_lowercase().starts_with("typst ")
 }
 
-fn verify_custom_typst_binary(path: &Path) -> Result<(), String> {
+fn verify_custom_typst_binary(path: &Path) -> Result<String, String> {
     reject_windows_unc_path(path)?;
     let metadata = std::fs::symlink_metadata(path)
         .map_err(|e| format!("Failed to inspect custom Typst binary: {e}"))?;
@@ -158,10 +187,12 @@ fn verify_custom_typst_binary(path: &Path) -> Result<(), String> {
     let cache_path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let cache_fingerprint = metadata.modified().ok().map(|mtime| (mtime, metadata.len()));
 
-    if let Some(fingerprint) = cache_fingerprint {
+    if let Some((mtime, len)) = cache_fingerprint {
         if let Ok(guard) = verified_custom_typst_cache().lock() {
-            if guard.get(&cache_path) == Some(&fingerprint) {
-                return Ok(());
+            if let Some((cached_mtime, cached_len, cached_version)) = guard.get(&cache_path) {
+                if *cached_mtime == mtime && *cached_len == len {
+                    return Ok(cached_version.clone());
+                }
             }
         }
     }
@@ -204,13 +235,13 @@ fn verify_custom_typst_binary(path: &Path) -> Result<(), String> {
         ));
     }
 
-    if let Some(fingerprint) = cache_fingerprint {
+    if let Some((mtime, len)) = cache_fingerprint {
         if let Ok(mut guard) = verified_custom_typst_cache().lock() {
-            guard.insert(cache_path, fingerprint);
+            guard.insert(cache_path, (mtime, len, version.clone()));
         }
     }
 
-    Ok(())
+    Ok(version)
 }
 
 fn push_unique_dir(dirs: &mut Vec<PathBuf>, dir: PathBuf) {
@@ -275,43 +306,74 @@ fn default_typst_search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-pub fn resolve_typst_command(
+pub fn resolve_typst_command_with_allowlist(
     custom_path: Option<&str>,
-) -> Result<(Command, Option<String>, &'static str), String> {
+    allowed_binaries: Option<&AllowedTypstBinariesState>,
+) -> Result<(Command, Option<String>, &'static str, Option<String>), String> {
     if let Some(raw) = normalize_custom_typst_path(custom_path) {
         let validated = validate_custom_typst_path(&raw)?;
-        verify_custom_typst_binary(&validated)?;
+        if let Some(allowlist) = allowed_binaries {
+            if !allowlist.is_allowed_binary(&validated)? {
+                return Err(format!(
+                    "Access denied: Custom Typst binary is not authorized; select it via Browse ({})",
+                    validated.display()
+                ));
+            }
+        }
+        let verified_version = verify_custom_typst_binary(&validated)?;
         let resolved_str = validated.to_string_lossy().to_string();
         let cmd = create_hidden_command(validated.as_os_str());
-        return Ok((cmd, Some(resolved_str), "custom"));
+        return Ok((cmd, Some(resolved_str), "custom", Some(verified_version)));
     }
     if let Some(path) = resolve_typst_in_dirs(&default_typst_search_dirs(), TYPST_EXE_NAME) {
         let resolved_str = path.to_string_lossy().to_string();
         let cmd = create_hidden_command(path.as_os_str());
-        return Ok((cmd, Some(resolved_str), "auto"));
+        return Ok((cmd, Some(resolved_str), "auto", None));
     }
     Ok((
         create_hidden_command(std::ffi::OsStr::new("typst")),
         None,
         "auto",
+        None,
     ))
 }
 
-pub(super) fn check_typst_cli_blocking(typst_path: Option<String>) -> TypstCliStatus {
-    let (mut cmd, resolved_path, source) = match resolve_typst_command(typst_path.as_deref()) {
-        Ok(resolved) => resolved,
-        Err(err) => {
-            return TypstCliStatus {
-                available: false,
-                version: None,
-                path: normalize_custom_typst_path(typst_path.as_deref())
-                    .map(|p| strip_windows_verbatim_prefix(&p)),
-                source: Some("custom".to_string()),
-                error: Some(err),
-            };
-        }
-    };
+#[cfg(test)]
+pub fn resolve_typst_command(
+    custom_path: Option<&str>,
+) -> Result<(Command, Option<String>, &'static str), String> {
+    let (cmd, resolved, source, _) = resolve_typst_command_with_allowlist(custom_path, None)?;
+    Ok((cmd, resolved, source))
+}
+
+pub(super) fn check_typst_cli_blocking(
+    typst_path: Option<String>,
+    allowed_binaries: Option<&AllowedTypstBinariesState>,
+) -> TypstCliStatus {
+    let (mut cmd, resolved_path, source, verified_version) =
+        match resolve_typst_command_with_allowlist(typst_path.as_deref(), allowed_binaries) {
+            Ok(resolved) => resolved,
+            Err(err) => {
+                return TypstCliStatus {
+                    available: false,
+                    version: None,
+                    path: normalize_custom_typst_path(typst_path.as_deref())
+                        .map(|p| strip_windows_verbatim_prefix(&p)),
+                    source: Some("custom".to_string()),
+                    error: Some(err),
+                };
+            }
+        };
     let display_path = resolved_path.map(|p| strip_windows_verbatim_prefix(&p));
+    if let Some(version) = verified_version {
+        return TypstCliStatus {
+            available: true,
+            version: Some(version),
+            path: display_path,
+            source: Some(source.to_string()),
+            error: None,
+        };
+    }
     cmd.arg("--version");
     let out = run_command_with_timeout(&mut cmd, SHORT_CMD_TIMEOUT, None);
     match out {
@@ -365,8 +427,10 @@ pub(super) fn check_typst_cli_blocking(typst_path: Option<String>) -> TypstCliSt
 pub(super) fn list_typst_fonts_blocking(
     font_paths: Option<Vec<String>>,
     typst_path: Option<String>,
+    allowed_binaries: Option<&AllowedTypstBinariesState>,
 ) -> Result<Vec<String>, String> {
-    let (mut cmd, _, _) = resolve_typst_command(typst_path.as_deref())?;
+    let (mut cmd, _, _, _) =
+        resolve_typst_command_with_allowlist(typst_path.as_deref(), allowed_binaries)?;
     cmd.arg("fonts");
     if let Some(paths) = font_paths {
         for dir in paths {
@@ -609,6 +673,53 @@ mod tests {
         assert!(err_bin.contains("Symbolic links are not allowed"));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn allowlist_blocks_unregistered_binary_before_exec_and_runs_version_once_on_cache_miss() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = unique_temp_dir("tp-typst-allowlist-once");
+        std::fs::create_dir_all(&dir).unwrap();
+        let counter_file = dir.join("count.txt");
+        let binary = dir.join(TYPST_EXE_NAME);
+        let script = format!(
+            "#!/bin/sh\necho x >> \"{}\"\necho 'typst 0.14.2'\n",
+            counter_file.display()
+        );
+        std::fs::write(&binary, script).unwrap();
+        std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let allowlist = AllowedTypstBinariesState::default();
+        let status_denied = check_typst_cli_blocking(
+            Some(binary.to_string_lossy().to_string()),
+            Some(&allowlist),
+        );
+        assert!(!status_denied.available);
+        assert!(status_denied
+            .error
+            .as_deref()
+            .unwrap_or("")
+            .contains("not authorized"));
+        // Must NOT have executed --version at all before allowlist check
+        assert!(!counter_file.exists());
+
+        allowlist.allow_binary(&binary).unwrap();
+        let status_ok = check_typst_cli_blocking(
+            Some(binary.to_string_lossy().to_string()),
+            Some(&allowlist),
+        );
+        assert!(status_ok.available);
+        assert_eq!(status_ok.version.as_deref(), Some("typst 0.14.2"));
+
+        let invocations = std::fs::read_to_string(&counter_file)
+            .unwrap()
+            .lines()
+            .count();
+        assert_eq!(invocations, 1, "expected exactly 1 --version invocation on cache miss");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[cfg(windows)]

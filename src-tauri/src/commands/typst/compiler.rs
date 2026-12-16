@@ -1,5 +1,6 @@
 use crate::commands::files::{is_windows_unc_path, is_windows_unc_path_str};
 use crate::commands::{format_display_path, strip_windows_verbatim_prefix};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -7,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime};
 use tauri::{AppHandle, Emitter};
 
-use super::binary::resolve_typst_command;
+use super::binary::{resolve_typst_command_with_allowlist, AllowedTypstBinariesState};
 use super::process::{create_hidden_command, run_command_with_timeout, COMPILE_CMD_TIMEOUT};
 use super::watcher::WatchCancelToken;
 use super::{TypstCompileOptions, TypstCompileResultEvent};
@@ -76,14 +77,19 @@ fn read_compiled_pdf_capped(path: &Path, max_bytes: u64) -> Result<Vec<u8>, Stri
     if meta.file_type().is_symlink() || !meta.file_type().is_file() {
         return Err("Compiled PDF output is not a regular file.".to_string());
     }
-    if meta.len() > max_bytes {
+    let file = std::fs::File::open(path)
+        .map_err(|e| format!("Failed to open compiled PDF: {e}"))?;
+    let mut buf = Vec::new();
+    file.take(max_bytes.saturating_add(1))
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("Failed to read compiled PDF: {e}"))?;
+    if (buf.len() as u64) > max_bytes {
         return Err(format!(
-            "Compiled PDF exceeds maximum allowed size ({} bytes > {} bytes).",
-            meta.len(),
+            "Compiled PDF exceeds maximum allowed size (> {} bytes).",
             max_bytes
         ));
     }
-    std::fs::read(path).map_err(|e| format!("Failed to read compiled PDF: {e}"))
+    Ok(buf)
 }
 
 pub fn resolve_typst_option_path(
@@ -162,6 +168,7 @@ pub fn compile_typst_blocking(
     file_path: &Path,
     options: &TypstCompileOptions,
     cancel_token: Option<&WatchCancelToken>,
+    allowed_binaries: Option<&AllowedTypstBinariesState>,
 ) -> TypstCompileResultEvent {
     let build_id = build_counter.fetch_add(1, Ordering::SeqCst) + 1;
     let started = Instant::now();
@@ -188,8 +195,8 @@ pub fn compile_typst_blocking(
 
     let stop_flag = cancel_token.map(|token| &token.stop_flag);
 
-    let (mut compile_cmd, resolved_typst_path, _) =
-        match resolve_typst_command(options.typst_path.as_deref()) {
+    let (mut compile_cmd, resolved_typst_path, _, _) =
+        match resolve_typst_command_with_allowlist(options.typst_path.as_deref(), allowed_binaries) {
             Ok(resolved) => resolved,
             Err(err_msg) => {
                 let evt = TypstCompileResultEvent {
@@ -439,15 +446,13 @@ mod tests {
         );
 
         stop_existing_watch(&state);
+        assert_eq!(state.last_good_pdf.lock().unwrap().as_deref(), None);
         assert!(!store_last_good_pdf_if_active(
             &state.last_good_pdf,
             b"%PDF-after-stop".to_vec(),
             Some(&second),
         ));
-        assert_eq!(
-            state.last_good_pdf.lock().unwrap().as_deref(),
-            Some(b"%PDF-second".as_slice())
-        );
+        assert_eq!(state.last_good_pdf.lock().unwrap().as_deref(), None);
     }
 
     #[test]

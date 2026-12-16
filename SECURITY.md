@@ -6,8 +6,8 @@ Security fixes are provided for the latest minor release line of **Typst Present
 
 | Version | Supported |
 | --- | --- |
-| `0.7.x` (latest) | Yes |
-| `< 0.7.0` | No |
+| `1.0.x` (latest) | Yes |
+| `< 1.0.0` | No |
 
 ## Reporting a Vulnerability
 

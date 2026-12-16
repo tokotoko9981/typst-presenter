@@ -135,7 +135,7 @@ export function ReadingTimePopover({
       aria-label={t.readingTimePopoverAria}
       data-testid="reading-time-popover"
       style={{ top: `${clampedTop}px`, left: `${clampedLeft}px`, width: `${POPOVER_WIDTH_PX}px` }}
-      className="fixed z-40 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
+      className="fixed z-30 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] p-3 text-xs text-[var(--tp-text-primary)]"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-semibold text-[var(--tp-text-primary)]">{t.readingTimeTitle}</span>

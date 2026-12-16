@@ -79,7 +79,7 @@ export function PresenterNotifications({
         : 'border-l-emerald-500';
 
   return (
-    <div className="pointer-events-none fixed right-3 bottom-[4.5rem] z-30 flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5 lg:bottom-12">
+    <div className="pointer-events-none fixed right-3 bottom-[4.5rem] z-[25] flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5 lg:bottom-12">
       {errorMessage && (
         <div
           role="alert"

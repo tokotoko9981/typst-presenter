@@ -70,7 +70,7 @@ export function LaserColorPopover({
       data-testid="laser-color-popover"
       aria-label={t.laserColorMenuTooltip}
       style={{ top: `${clampedTop}px`, left: `${clampedLeft}px` }}
-      className="fixed z-40 flex items-center gap-1.5 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
+      className="fixed z-30 flex items-center gap-1.5 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5"
     >
       {LASER_COLOR_SWATCHES.map((swatch) => {
         const selected = laserColor.toLowerCase() === swatch.hex.toLowerCase();

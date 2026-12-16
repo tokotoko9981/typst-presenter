@@ -158,7 +158,13 @@ export function useAudienceSync({
     };
   }, [sessionId, syncBridgeRef, broadcastStateSnapshot]);
 
-  const persistSessionSnapshot = useCallback(() => {
+  const persistSnapshotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persistSessionSnapshotNow = useCallback(() => {
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+      persistSnapshotTimerRef.current = null;
+    }
     const s = snapshotRef.current;
     void storageService.saveSessionSnapshot({
       sessionId,
@@ -175,10 +181,36 @@ export function useAudienceSync({
     });
   }, [sessionId]);
 
+  const schedulePersistSessionSnapshot = useCallback(() => {
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+    }
+    persistSnapshotTimerRef.current = setTimeout(() => {
+      persistSnapshotTimerRef.current = null;
+      persistSessionSnapshotNow();
+    }, 150);
+  }, [persistSessionSnapshotNow]);
+
+  useEffect(() => {
+    const flushOnHide = () => {
+      if (persistSnapshotTimerRef.current !== null) {
+        persistSessionSnapshotNow();
+      }
+    };
+    window.addEventListener('pagehide', flushOnHide);
+    return () => {
+      window.removeEventListener('pagehide', flushOnHide);
+      if (persistSnapshotTimerRef.current !== null) {
+        clearTimeout(persistSnapshotTimerRef.current);
+        persistSnapshotTimerRef.current = null;
+      }
+    };
+  }, [persistSessionSnapshotNow]);
+
   const prevCoreSyncKeyRef = useRef<string | null>(null);
 
   // Broadcast full snapshot when core state changes; for page-only changes, NAVIGATE already synced
-  // so we only persist the IDB session snapshot for reload recovery.
+  // so we coalesce the IDB session snapshot write to avoid double IDB writes on rapid navigation.
   useEffect(() => {
     const coreKey = [
       snapshot.meta?.deckId ?? '',
@@ -192,10 +224,14 @@ export function useAudienceSync({
     ].join('|');
 
     if (prevCoreSyncKeyRef.current === coreKey) {
-      persistSessionSnapshot();
+      schedulePersistSessionSnapshot();
       return;
     }
     prevCoreSyncKeyRef.current = coreKey;
+    if (persistSnapshotTimerRef.current !== null) {
+      clearTimeout(persistSnapshotTimerRef.current);
+      persistSnapshotTimerRef.current = null;
+    }
     broadcastStateSnapshot();
   }, [
     snapshot.meta?.deckId,
@@ -208,7 +244,7 @@ export function useAudienceSync({
     snapshot.laserColor,
     snapshot.audienceProgressBar,
     broadcastStateSnapshot,
-    persistSessionSnapshot,
+    schedulePersistSessionSnapshot,
   ]);
 
   return {

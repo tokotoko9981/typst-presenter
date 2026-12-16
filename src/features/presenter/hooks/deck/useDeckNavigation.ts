@@ -1,7 +1,5 @@
 import {
   useCallback,
-  useEffect,
-  useRef,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -26,42 +24,6 @@ export function useDeckNavigation({
   setCurrentPage,
   setJumpInputText,
 }: UseDeckNavigationParams) {
-  const pendingPagePersistRef = useRef<{ deckId: string; page: number } | null>(null);
-  const pagePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flushPendingPagePersist = useCallback(() => {
-    if (pagePersistTimerRef.current !== null) {
-      clearTimeout(pagePersistTimerRef.current);
-      pagePersistTimerRef.current = null;
-    }
-    const pending = pendingPagePersistRef.current;
-    pendingPagePersistRef.current = null;
-    if (pending) {
-      void storageService.updateDeckState(pending.deckId, { currentPage: pending.page });
-    }
-  }, []);
-
-  const schedulePagePersist = useCallback((deckId: string, page: number) => {
-    pendingPagePersistRef.current = { deckId, page };
-    if (pagePersistTimerRef.current !== null) {
-      clearTimeout(pagePersistTimerRef.current);
-    }
-    pagePersistTimerRef.current = setTimeout(() => {
-      pagePersistTimerRef.current = null;
-      const pending = pendingPagePersistRef.current;
-      pendingPagePersistRef.current = null;
-      if (pending) {
-        void storageService.updateDeckState(pending.deckId, { currentPage: pending.page });
-      }
-    }, 250);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      flushPendingPagePersist();
-    };
-  }, [flushPendingPagePersist]);
-
   const navigateToSlide = useCallback(
     (targetPage: number) => {
       const currentMeta = metaRef.current;
@@ -84,7 +46,7 @@ export function useDeckNavigation({
       setCurrentPage(clamped);
       setJumpInputText(String(clamped));
 
-      schedulePagePersist(currentMeta.deckId, clamped);
+      void storageService.updateDeckState(currentMeta.deckId, { currentPage: clamped });
 
       if (!deps.frozen) {
         deps.postSync({
@@ -97,7 +59,7 @@ export function useDeckNavigation({
         deps.resetZoomLocal();
       }
     },
-    [bridgeRef, currentPageRef, metaRef, schedulePagePersist, setCurrentPage, setJumpInputText],
+    [bridgeRef, currentPageRef, metaRef, setCurrentPage, setJumpInputText],
   );
 
   const applyRemotePageTarget = useCallback(
@@ -120,7 +82,7 @@ export function useDeckNavigation({
       currentPageRef.current = target;
       setCurrentPage(target);
       setJumpInputText(String(target));
-      schedulePagePersist(currentMeta.deckId, target);
+      void storageService.updateDeckState(currentMeta.deckId, { currentPage: target });
 
       if (!deps.frozen) {
         deps.postSync({
@@ -133,7 +95,7 @@ export function useDeckNavigation({
         deps.resetZoomLocal();
       }
     },
-    [bridgeRef, currentPageRef, metaRef, schedulePagePersist, setCurrentPage, setJumpInputText],
+    [bridgeRef, currentPageRef, metaRef, setCurrentPage, setJumpInputText],
   );
 
   const navigateRemoteDelta = useCallback(

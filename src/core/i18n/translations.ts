@@ -86,6 +86,7 @@ export interface TranslationDict {
   clearInkBtn: string;
   inkBtn: string;
   guardBtn: string;
+  guardShortBtn: string;
   statsBtn: string;
   gridBtn: string;
   gridAria: string;
@@ -439,6 +440,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     clearInkBtn: 'Clear Ink (C)',
     inkBtn: 'Toggle Ink Visibility (H)',
     guardBtn: 'Presentation Guard (Prevent Reload / Exit)',
+    guardShortBtn: 'Guard',
     statsBtn: 'Rehearsal Stats (R)',
     gridBtn: 'Slide Grid (G)',
     gridAria: 'Thumbnail Overview (G)',
@@ -797,6 +799,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     clearInkBtn: '手書きを消去 (C)',
     inkBtn: '手書きの表示切替 (H)',
     guardBtn: '誤操作ガード（終了・リロード防止）',
+    guardShortBtn: '誤操作防止',
     statsBtn: 'リハーサル時間分析 (R)',
     gridBtn: 'スライド一覧 (G)',
     gridAria: '一覧サムネイル (G)',

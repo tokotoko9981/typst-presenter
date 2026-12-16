@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Square,
   Terminal,
-  X,
 } from 'lucide-react';
 import { useI18n } from '../../../core/i18n/I18nContext.tsx';
 import type { TypstCliStatus } from '../../../core/platform/DesktopBridge.ts';
@@ -228,10 +227,9 @@ export function TypstCompileDrawer({
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.closeEsc}
-            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] p-1 text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            {t.closeEsc}
           </button>
         </div>
 
@@ -256,7 +254,7 @@ export function TypstCompileDrawer({
                 data-testid="typst-cli-recheck-btn"
                 disabled={checkingCli}
                 onClick={() => void handleRefreshCli()}
-                className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {recheckFeedback === 'checked' && !checkingCli ? (
                   <>
@@ -296,7 +294,7 @@ export function TypstCompileDrawer({
                 <p className="text-amber-800 dark:text-amber-300">{t.typstCliMissingGuide}</p>
 
                 {/* Primary OS Install Command */}
-                <div className="flex items-center justify-between gap-2 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
+                <div className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
                   <div className="min-w-0 flex-1">
                     <div className="text-[10px] text-[var(--tp-text-muted)]">
                       {installPlan.primary.label}
@@ -314,7 +312,7 @@ export function TypstCompileDrawer({
                     onClick={() =>
                       void handleCopyCommand(installPlan.primary.id, installPlan.primary.command)
                     }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                   >
                     {copiedId === installPlan.primary.id ? (
                       <>
@@ -331,7 +329,7 @@ export function TypstCompileDrawer({
                 </div>
 
                 {/* Alternate OS / Package Manager Commands */}
-                <details className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]/40">
+                <details className="border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
                   <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]">
                     {t.typstInstallOtherOptions}
                   </summary>
@@ -339,7 +337,7 @@ export function TypstCompileDrawer({
                     {installPlan.alternatives.map((opt) => (
                       <div
                         key={opt.id}
-                        className="flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1"
+                        className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="text-[10px] text-[var(--tp-text-muted)]">{opt.label}</div>
@@ -351,7 +349,7 @@ export function TypstCompileDrawer({
                           type="button"
                           data-testid={`typst-install-copy-${opt.id}`}
                           onClick={() => void handleCopyCommand(opt.id, opt.command)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                         >
                           {copiedId === opt.id ? (
                             <>
@@ -395,7 +393,7 @@ export function TypstCompileDrawer({
                     }
                   }}
                   placeholder={binaryPlaceholder}
-                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--tp-text-primary)]"
+                  className="min-w-0 flex-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--tp-text-primary)]"
                 />
                 <button
                   type="button"
@@ -403,7 +401,7 @@ export function TypstCompileDrawer({
                   disabled={pickingBinary}
                   onClick={onPickTypstBinary}
                   title={t.typstBinaryBrowseBtn}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {pickingBinary ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -417,7 +415,7 @@ export function TypstCompileDrawer({
                   data-testid="typst-binary-apply-btn"
                   disabled={applyingBinary || checkingCli}
                   onClick={() => void handleApplyBinary()}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {applyingBinary || checkingCli ? (
                     <>
@@ -441,7 +439,7 @@ export function TypstCompileDrawer({
                       setBinaryPathDraft('');
                       onClearTypstBinaryPath();
                     }}
-                    className="shrink-0 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+                    className="shrink-0 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
                   >
                     {t.typstBinaryClearBtn}
                   </button>
@@ -478,7 +476,7 @@ export function TypstCompileDrawer({
                 data-testid="typst-drawer-open-file-btn"
                 disabled={pickingFile}
                 onClick={onPickTypstFile}
-                className="inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {pickingFile && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
                 <span>{pickingFile ? t.typstDialogOpeningBtn : t.openTypstBtn}</span>
@@ -488,7 +486,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onRecompile}
-                    className="inline-flex items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{t.typstRecompileBtn}</span>
@@ -496,7 +494,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onStopWatch}
-                    className="inline-flex items-center gap-1 rounded-[3px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-500/20 dark:text-red-400"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-500/20 dark:text-red-400"
                   >
                     <Square className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstStopWatchBtn}</span>
@@ -546,7 +544,7 @@ export function TypstCompileDrawer({
                   {t.typstRootSuggestionTitle}
                 </div>
                 <p className="text-[var(--tp-text-muted)]">{t.typstRootSuggestionDesc}</p>
-                <div className="flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1">
+                <div className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1">
                   <code
                     data-testid="typst-root-suggestion-path"
                     title={rootSuggestion.suggestedRoot}
@@ -559,7 +557,7 @@ export function TypstCompileDrawer({
                     data-testid="typst-apply-root-suggestion-btn"
                     disabled={disableRootSuggestionApply}
                     onClick={() => onApplyRootSuggestion?.(rootSuggestion.suggestedRoot)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <RefreshCw className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstRootSuggestionApplyBtn}</span>
@@ -616,7 +614,7 @@ export function TypstCompileDrawer({
                   value={displayRootDir}
                   onChange={(e) => onChangeRootDir(e.target.value)}
                   placeholder="/path/to/project-root"
-                  className="min-w-0 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                  className="min-w-0 flex-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
                 />
                 <button
                   type="button"
@@ -625,7 +623,7 @@ export function TypstCompileDrawer({
                   onClick={() => onPickRootDir?.()}
                   aria-label={t.typstRootBrowseAria}
                   title={t.typstRootBrowseAria}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {pickingRootDir ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -648,7 +646,7 @@ export function TypstCompileDrawer({
                 value={inputsText}
                 onChange={(e) => onChangeInputsText(e.target.value)}
                 placeholder={"theme=dark\nlang=ja"}
-                className="mt-0.5 w-full resize-y rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                className="mt-0.5 w-full resize-y rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
               />
             </label>
             <div className="space-y-0.5">
@@ -668,7 +666,7 @@ export function TypstCompileDrawer({
                   value={fontPathsText}
                   onChange={(e) => onChangeFontPathsText(e.target.value)}
                   placeholder="./fonts"
-                  className="min-w-0 flex-1 resize-y rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
+                  className="min-w-0 flex-1 resize-y rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 font-mono text-[11px]"
                 />
                 <button
                   type="button"
@@ -677,7 +675,7 @@ export function TypstCompileDrawer({
                   onClick={() => onPickFontPath?.()}
                   aria-label={t.typstFontPathBrowseAria}
                   title={t.typstFontPathBrowseAria}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {pickingFontPath ? (
                     <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -698,7 +696,7 @@ export function TypstCompileDrawer({
                 type="button"
                 disabled={loadingFonts}
                 onClick={onRefreshFonts}
-                className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:opacity-50"
+                className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[11px] font-medium hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:opacity-50"
               >
                 {loadingFonts ? '...' : t.typstLoadFontsBtn}
               </button>

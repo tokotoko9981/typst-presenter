@@ -39,7 +39,7 @@ export function WhiteoutScreenIcon() {
         height="9.5"
         rx="1.5"
         fill="#ffffff"
-        stroke="#334155"
+        stroke="currentColor"
         strokeWidth="1.25"
       />
       <path

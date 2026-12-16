@@ -33,7 +33,7 @@ import { isZoomed, zoomAtPoint } from '../../../core/zoom/zoomMath.ts';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './CurtainIcons.tsx';
 
 const ICON_BTN_CLASS =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-40';
 
 const PEN_COLOR_SWATCHES = [
   { id: 'red', label: 'Red', hex: '#ef4444' },
@@ -437,7 +437,7 @@ export function StagePane({
                 aria-label={t.undoBtn}
                 title={t.undoBtn}
                 onClick={onUndoStroke}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
               >
                 <Undo2 className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -446,7 +446,7 @@ export function StagePane({
                 aria-label={t.clearInkBtn}
                 title={t.clearInkBtn}
                 onClick={onClearInk}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
               >
                 <Trash2 className="h-3 w-3" aria-hidden="true" />
               </button>
@@ -457,7 +457,7 @@ export function StagePane({
                 title={t.inkBtn}
                 aria-pressed={inkVisible}
                 onClick={onToggleInkVisibility}
-                className={`inline-flex h-6 w-6 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+                className={`inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
                   inkVisible
                     ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                     : 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
@@ -492,7 +492,7 @@ export function StagePane({
             title={t.blackoutBtn}
             aria-pressed={curtainMode === 'black'}
             onClick={() => onToggleCurtain('black')}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               curtainMode === 'black'
                 ? 'border-red-500/80 bg-red-500/20 text-red-700 dark:text-red-400'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -507,7 +507,7 @@ export function StagePane({
             title={t.whiteoutBtn}
             aria-pressed={curtainMode === 'white'}
             onClick={() => onToggleCurtain('white')}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               curtainMode === 'white'
                 ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -522,7 +522,7 @@ export function StagePane({
             title={t.freezeBtn}
             aria-pressed={frozen}
             onClick={onToggleFreeze}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               frozen
                 ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -539,7 +539,7 @@ export function StagePane({
           aria-label={t.uiGuideStagePointer}
           className="flex shrink-0 items-center gap-1 whitespace-nowrap"
         >
-          <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
+          <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
             <button
               type="button"
               aria-label={t.laserBtn}
@@ -580,7 +580,7 @@ export function StagePane({
             title={t.spotlightBtn}
             aria-pressed={pointerTool === 'spotlight'}
             onClick={() => onToggleTool('spotlight')}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               pointerTool === 'spotlight'
                 ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -596,7 +596,7 @@ export function StagePane({
             title={t.zoomBtn}
             aria-pressed={zoomMode || isZoomed(zoomState)}
             onClick={onToggleZoomMode}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               zoomMode || isZoomed(zoomState)
                 ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -611,7 +611,7 @@ export function StagePane({
             title={t.penBtn}
             aria-pressed={pointerTool === 'pen'}
             onClick={() => onToggleTool('pen')}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               pointerTool === 'pen'
                 ? 'border-red-500/80 bg-red-500/20 text-red-700 dark:text-red-400'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -635,7 +635,7 @@ export function StagePane({
             title={t.qrBtn}
             aria-pressed={qrOverlay.visible}
             onClick={onToggleQrModal}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               qrOverlay.visible
                 ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
                 : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'

@@ -210,7 +210,7 @@ export function SlideStage({
     >
       <div
         ref={stageFrameRef}
-        className="relative flex items-center justify-center overflow-hidden"
+        className="relative flex items-center justify-center overflow-hidden ring-1 ring-[var(--tp-border-hairline)]"
         style={{
           width: `${renderedSize.width}px`,
           height: `${renderedSize.height}px`,
@@ -278,7 +278,7 @@ export function SlideStage({
                 : 'bg-white/85 text-[#111317]'
             }`}
           >
-            <span className="rounded-[2px] border border-current px-3 py-1 text-xs font-semibold uppercase tracking-wider">
+            <span className="rounded-[2px] border border-current px-3 py-1 text-xs font-medium">
               {curtainMode === 'black' ? t.blackoutActive : t.whiteoutActive}
             </span>
           </div>

@@ -28,7 +28,7 @@ export function NextSlidePreviewPanel({
       className="col-span-5 flex flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-2"
     >
       <div className="mb-1 flex shrink-0 items-center justify-between text-[10px] text-[var(--tp-text-muted)]">
-        <span className="font-mono font-semibold uppercase tracking-wider">{t.nextSlide}</span>
+        <span className="text-[11px] font-medium">{t.nextSlide}</span>
         <span className="font-mono tabular-nums">
           {currentPage < numPages
             ? `${String(currentPage + 1).padStart(2, '0')} / ${String(numPages).padStart(2, '0')}`

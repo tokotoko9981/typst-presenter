@@ -28,10 +28,10 @@ import type { AppUpdaterStatus } from '../hooks/useAppUpdater.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 
 const ICON_BTN_CLASS =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
 const NEUTRAL_BTN_CLASS =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
 
 export interface MasterBarProps {
   t: TranslationDict;
@@ -175,7 +175,7 @@ export function MasterBar({
             <div
               role="menu"
               aria-label={t.masterMenuAria}
-              className="absolute top-full left-0 z-30 mt-px w-64 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+              className="absolute top-full left-0 z-30 mt-px w-64 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
             >
               {meta && (
                 <button
@@ -228,16 +228,12 @@ export function MasterBar({
                     />
                     <span>{pdfWatchStatus.active ? t.stopWatch : t.watchPdf}</span>
                   </span>
-                  {pdfWatchStatus.active && (
-                    <span className="font-mono text-[10px] font-semibold text-emerald-800 dark:text-emerald-400">
-                      {t.liveBadgeLabel}
-                    </span>
-                  )}
+
                 </button>
               )}
 
               <div className="mt-1 border-t border-[var(--tp-border-hairline)] px-3 py-2">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
+                <div className="mb-1 text-[11px] font-medium text-[var(--tp-text-muted)]">
                   {t.cropModeLabel}
                 </div>
                 <div className="flex items-center gap-1">
@@ -247,7 +243,7 @@ export function MasterBar({
                     title={t.cropSelectTooltip}
                     value={cropMode}
                     onChange={(e) => onSelectCropMode(e.target.value as CropMode)}
-                    className="h-7 flex-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)]"
+                    className="h-7 flex-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 text-xs text-[var(--tp-text-primary)]"
                   >
                     <option value="full">{t.cropFull}</option>
                     <option value="split-horizontal">{t.cropSplitHorizontal}</option>
@@ -379,7 +375,7 @@ export function MasterBar({
                 <div
                   role="menu"
                   aria-label={t.openFileTooltip}
-                  className="absolute top-full left-0 z-30 mt-px w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
+                  className="absolute top-full left-0 z-30 mt-px w-48 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] py-1 text-xs text-[var(--tp-text-primary)]"
                 >
                   <button
                     type="button"
@@ -432,7 +428,7 @@ export function MasterBar({
             type="button"
             data-testid="typst-status-badge"
             onClick={onOpenTypstDrawer}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 font-mono text-[11px] font-semibold transition-colors ${
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] font-semibold transition-colors ${
               typstHasError
                 ? 'border-red-500/70 bg-red-500/15 text-red-700 hover:bg-red-500/20 dark:text-red-400'
                 : typstBuildStatus === 'compiling'
@@ -467,7 +463,7 @@ export function MasterBar({
             title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
             aria-label={t.stopWatch}
             onClick={onToggleWatchPdf}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[3px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
           >
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             <span>{t.liveBadgeLabel}</span>
@@ -507,7 +503,7 @@ export function MasterBar({
             <div
               data-testid="slide-counter"
               title={t.jumpInputTooltip}
-              className="flex h-7 items-center gap-1 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+              className="flex h-7 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
             >
               <input
                 type="number"
@@ -553,7 +549,7 @@ export function MasterBar({
           data-coachmark-group="sys"
           data-coachmark-block="sys-output"
           aria-label={t.uiGuideSysOutput}
-          className="inline-flex h-7 items-center overflow-hidden rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
+          className="inline-flex h-7 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
         >
           {(tauriMode || monitors.length > 0) && (
             <select
@@ -635,7 +631,7 @@ export function MasterBar({
           title={t.guardBtn}
           aria-pressed={guardEnabled}
           onClick={onToggleGuard}
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[3px] border px-1.5 text-xs font-medium transition-colors min-[860px]:px-2 ${
+          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[2px] border px-1.5 text-xs font-medium transition-colors min-[860px]:px-2 ${
             guardEnabled
               ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -646,7 +642,7 @@ export function MasterBar({
           ) : (
             <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           )}
-          <span className="hidden min-[860px]:inline">Guard</span>
+          <span className="hidden min-[860px]:inline">{t.guardShortBtn}</span>
         </button>
 
         {/* UI Guide Overlay (I) */}
@@ -659,7 +655,7 @@ export function MasterBar({
           title={t.uiGuideBtn}
           aria-pressed={activeModal === 'ui-guide'}
           onClick={onToggleUiGuide}
-          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[3px] border font-mono text-xs font-semibold transition-colors ${
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border font-mono text-xs font-semibold transition-colors ${
             activeModal === 'ui-guide'
               ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -708,7 +704,7 @@ export function MasterBar({
           aria-label={t.localeToggleTitle}
           title={t.localeToggleTitle}
           onClick={onToggleLocale}
-          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
         >
           {locale === 'ja' ? 'JP' : 'EN'}
         </button>

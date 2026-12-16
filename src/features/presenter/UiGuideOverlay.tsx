@@ -532,7 +532,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
           {item.keys.map((k) => (
             <kbd
               key={k}
-              className="rounded-[2px] border border-[#363C47] bg-[#1A1D22] px-1 py-0 font-mono text-[9px] text-[#D1D5DB]"
+              className="border border-[#363C47] bg-[#1A1D22] px-1 py-0 font-mono text-[9px] text-[#D1D5DB]"
             >
               {k}
             </kbd>
@@ -616,7 +616,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             top: `${item.pillY}px`,
             maxWidth: `${item.pillW + 2}px`,
           }}
-          className="pointer-events-none fixed inline-flex items-center gap-1.5 rounded-[2px] border border-[#363C47] bg-[#111317] px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap text-[#F2F4F7]"
+          className="pointer-events-none fixed inline-flex items-center gap-1.5 border border-[#363C47] bg-[#111317] px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap text-[#F2F4F7]"
         >
           {renderCalloutContent(item)}
         </div>
@@ -626,7 +626,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
       <div
         data-testid="ui-guide-footer"
         onClick={(e) => e.stopPropagation()}
-        className="fixed right-3 bottom-2.5 z-30 flex max-w-[calc(100vw-24px)] items-center gap-2 rounded-[2px] border border-[#363C47] bg-[#111317] px-2.5 py-1 text-[11px] whitespace-nowrap text-[#F2F4F7]"
+        className="fixed right-3 bottom-2.5 z-30 flex max-w-[calc(100vw-24px)] items-center gap-2 border border-[#363C47] bg-[#111317] px-2.5 py-1 text-[11px] whitespace-nowrap text-[#F2F4F7]"
       >
         <span className="inline-flex shrink-0 items-center gap-1.5 font-mono font-semibold">
           <Tag className="h-3 w-3 text-[#8E95A2]" aria-hidden="true" />
@@ -637,7 +637,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
           type="button"
           onClick={onClose}
           aria-label={t.closeEsc}
-          className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[#363C47] bg-[#1A1D22] px-1.5 py-0.5 font-mono text-[10px] text-[#F2F4F7] hover:bg-[#22262D]"
+          className="inline-flex shrink-0 items-center gap-1 border border-[#363C47] bg-[#1A1D22] px-1.5 py-0.5 font-mono text-[10px] text-[#F2F4F7] hover:bg-[#22262D]"
         >
           <X className="h-2.5 w-2.5" aria-hidden="true" />
           <span>Esc</span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Copy, Download, RefreshCw, ShieldAlert } from 'lucide-react';
+import { APP_VERSION } from '../../core/appVersion.ts';
 import { useI18n } from '../../core/i18n/I18nContext.tsx';
 import { formatUpdateBlockReasons } from './components/PresenterNotifications.tsx';
 import type { AppUpdaterController } from './hooks/useAppUpdater.ts';
@@ -346,21 +347,24 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-baseline gap-2.5">
             <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
               {t.helpModalTitle}
             </h2>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
-              {isJa ? 'リファレンス' : 'REFERENCE'}
+            <span
+              data-testid="app-version"
+              className="font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]"
+            >
+              v{APP_VERSION}
             </span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             {t.closeEsc}
           </button>
@@ -456,14 +460,14 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
             <div className="divide-y divide-[var(--tp-border-hairline)]">
               {shortcutCategories.map((cat) => (
                 <div key={cat.title} className="px-5 py-3">
-                  <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--tp-text-muted)]">
+                  <div className="mb-2 text-xs font-medium text-[var(--tp-text-muted)]">
                     {cat.title}
                   </div>
                   <div className="divide-y divide-[var(--tp-border-hairline)] border border-[var(--tp-border-hairline)]">
                     {cat.items.map((item) => (
                       <div
                         key={item.label}
-                        className="flex items-center justify-between gap-4 bg-[var(--tp-bg-elevated)]/40 px-3 py-1.5"
+                        className="flex items-center justify-between gap-4 bg-[var(--tp-bg-elevated)] px-3 py-1.5"
                       >
                         <span className="text-[var(--tp-text-primary)]">{item.label}</span>
                         <span className="flex shrink-0 items-center gap-1.5">
@@ -490,7 +494,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   </div>
                 </div>
               ))}
-              <div className="bg-[var(--tp-bg-elevated)]/40 px-5 py-2.5 font-mono text-[11px] text-[var(--tp-text-muted)]">
+              <div className="bg-[var(--tp-bg-elevated)] px-5 py-2.5 text-[11px] text-[var(--tp-text-muted)]">
                 {t.helpAudienceNote}
               </div>
             </div>
@@ -516,8 +520,8 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
 
                   <div className="md:col-span-7">
                     <div className="flex items-center justify-between border border-b-0 border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1">
-                      <span className="font-mono text-[10px] uppercase text-[var(--tp-text-muted)]">
-                        {isJa ? '記述例' : 'EXAMPLE'}
+                      <span className="text-[11px] text-[var(--tp-text-muted)]">
+                        {isJa ? '記述例' : 'Example'}
                       </span>
                       <button
                         type="button"
@@ -555,15 +559,9 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
                 ) : updater.status === 'available' ? (
                   <Download className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
-                ) : (
+                ) : updater.status === 'idle' ? null : (
                   <RefreshCw
-                    className={`h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)] ${
-                      updater.status === 'checking' ||
-                      updater.status === 'downloading' ||
-                      updater.status === 'installing'
-                        ? 'animate-spin'
-                        : ''
-                    }`}
+                    className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--tp-text-muted)]"
                     aria-hidden="true"
                   />
                 )}
@@ -617,7 +615,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   data-testid="help-install-update-button"
                   disabled={!updater.canInstallNow}
                   onClick={() => void updater.installAndRestart()}
-                  className="inline-flex h-7 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   <Download className="h-3 w-3" aria-hidden="true" />
                   <span>{t.updaterInstallRestartBtn}</span>
@@ -632,7 +630,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   updater.status === 'installing'
                 }
                 onClick={() => void updater.checkForUpdates()}
-                className="inline-flex h-7 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex h-7 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <RefreshCw
                   className={`h-3 w-3 text-[var(--tp-text-muted)] ${

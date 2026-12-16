@@ -145,11 +145,11 @@ export function RehearsalStatsModal({
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
               {t.rehearsalTitle}
             </h2>
             <p className="truncate font-mono text-xs text-[var(--tp-text-muted)]">
@@ -163,7 +163,7 @@ export function RehearsalStatsModal({
                 data-testid="rehearsal-logical-toggle"
                 aria-pressed={groupByLogical}
                 onClick={() => setGroupByLogical((prev) => !prev)}
-                className={`shrink-0 rounded-[3px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`shrink-0 rounded-[2px] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   groupByLogical
                     ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
@@ -183,13 +183,20 @@ export function RehearsalStatsModal({
                 {t.totalDeltaPrefix} {formatDeltaSeconds(totalDelta)}
               </span>
             )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="shrink-0 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            >
+              {t.closeEsc}
+            </button>
           </div>
         </div>
 
         {/* Summary 1px-Tiled Strip */}
         <div className="grid grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
           <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
+            <div className="text-[11px] font-medium text-[var(--tp-text-muted)]">
               {t.totalActual}
             </div>
             <div
@@ -204,7 +211,7 @@ export function RehearsalStatsModal({
           </div>
 
           <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
+            <div className="text-[11px] font-medium text-[var(--tp-text-muted)]">
               {t.totalTarget}
             </div>
             <div
@@ -223,7 +230,7 @@ export function RehearsalStatsModal({
           </div>
 
           <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[var(--tp-text-muted)]">
+            <div className="text-[11px] font-medium text-[var(--tp-text-muted)]">
               {t.visitedSlides}
             </div>
             <div
@@ -287,7 +294,7 @@ export function RehearsalStatsModal({
                       )}
                       <span
                         data-status={slide.visits === 0 && slide.actualSeconds === 0 ? 'unmeasured' : slide.status}
-                        className={`rounded-[2px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                        className={`rounded-[2px] px-1.5 py-0.5 text-[11px] font-medium ${
                           slide.visits === 0 && slide.actualSeconds === 0
                             ? 'border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]'
                             : getStatusBadgeClasses(slide.status)
@@ -329,33 +336,27 @@ export function RehearsalStatsModal({
                   onApplyActualAsTargets(derivedTargets);
                 }
               }}
-              className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t.applyActualAsTargets}
             </button>
             <button
               type="button"
               onClick={onExportMarkdown}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.exportReportMd}
             </button>
             <button
               type="button"
               onClick={onExportCsv}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.exportReportCsv}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-          >
-            {t.closeEsc}
-          </button>
+
         </div>
       </div>
     </div>

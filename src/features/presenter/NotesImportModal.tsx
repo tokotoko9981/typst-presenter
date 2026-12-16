@@ -82,10 +82,10 @@ export function NotesImportModal({
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3.5">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div>
-            <h2 className="text-base font-semibold text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
               {t.notesImportTitle}
             </h2>
             <p className="text-xs text-[var(--tp-text-muted)]">{t.notesImportSubtitle}</p>
@@ -93,7 +93,7 @@ export function NotesImportModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             {t.closeEsc}
           </button>
@@ -117,7 +117,7 @@ export function NotesImportModal({
                 onClose();
               }
             }}
-            className="flex flex-col items-center justify-center bg-[var(--tp-bg-canvas)]/40 p-5 text-center transition hover:bg-[var(--tp-bg-hover)]/30"
+            className="flex flex-col items-center justify-center bg-[var(--tp-bg-canvas)] p-5 text-center transition-colors hover:bg-[var(--tp-bg-hover)]"
           >
             <p className="text-sm font-medium text-[var(--tp-text-primary)]">
               {t.notesDropzoneTitle}
@@ -129,7 +129,7 @@ export function NotesImportModal({
                 onChooseNotesFile();
                 onClose();
               }}
-              className="mt-3 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+              className="mt-3 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3.5 py-1.5 text-xs font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
             >
               {t.chooseNotesFile}
             </button>
@@ -152,7 +152,7 @@ export function NotesImportModal({
                 onImportEmbeddedNotes();
                 onClose();
               }}
-              className="shrink-0 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:opacity-40"
+              className="shrink-0 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:opacity-40"
             >
               {t.importEmbeddedBtn}
             </button>
@@ -168,14 +168,14 @@ export function NotesImportModal({
                 <button
                   type="button"
                   onClick={() => void handleCopyTemplate()}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                 >
                   {copied ? t.copiedTemplateBtn : t.copyTemplateBtn}
                 </button>
                 <button
                   type="button"
                   onClick={() => onDownloadTemplate(NOTES_TEMPLATE_MARKDOWN)}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                 >
                   {t.downloadTemplateBtn}
                 </button>

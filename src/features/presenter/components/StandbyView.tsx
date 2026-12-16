@@ -58,7 +58,7 @@ export function StandbyView({
             <button
               type="button"
               onClick={onTriggerPdfPicker}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] px-3.5 text-xs font-semibold text-[var(--tp-bg-canvas)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--tp-bg-panel)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] px-3.5 text-xs font-semibold text-[var(--tp-bg-canvas)] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-text-primary)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--tp-bg-panel)]"
             >
               <FolderOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.choosePdfFile}</span>
@@ -69,7 +69,7 @@ export function StandbyView({
                 type="button"
                 data-testid="standby-open-typst-button"
                 onClick={onPickTypstFile}
-                className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
               >
                 <FileCode2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.openTypstBtn}</span>
@@ -79,7 +79,7 @@ export function StandbyView({
             <button
               type="button"
               onClick={onLoadSampleDeck}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-primary)] transition hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.loadSampleDeck}</span>
@@ -91,9 +91,9 @@ export function StandbyView({
                 data-testid="watch-pdf-button"
                 aria-pressed={pdfWatchActive}
                 onClick={onToggleWatchPdf}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-[3px] border px-3 text-xs font-medium transition ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium transition ${
                   pdfWatchActive
-                    ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                 }`}
               >
@@ -108,7 +108,7 @@ export function StandbyView({
               title={t.helpModalTitle}
               aria-label={t.helpBtn}
               onClick={onOpenQuickGuide}
-              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 text-xs text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-transparent px-2.5 text-xs text-[var(--tp-text-muted)] transition hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
             >
               <CircleHelp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{t.quickGuideBtn}</span>
@@ -123,9 +123,8 @@ export function StandbyView({
             aria-label="Recent decks"
             className="border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-4 py-1.5 text-[10px] font-semibold tracking-wider text-[var(--tp-text-muted)] uppercase">
+            <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-4 py-1.5 text-xs font-medium text-[var(--tp-text-muted)]">
               <span>{t.recentDecksTitle}</span>
-              <span className="font-mono">{t.recentSectionMeta}</span>
             </div>
             <ul className="divide-y divide-[var(--tp-border-hairline)]">
               {recentDecks.map((deck) => (
@@ -146,7 +145,7 @@ export function StandbyView({
                       type="button"
                       data-testid={`open-recent-${deck.deckId}`}
                       onClick={() => onOpenRecentDeck(deck.deckId)}
-                      className="h-6 rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
+                      className="h-6 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] px-2.5 text-[11px] font-medium text-[var(--tp-text-primary)] transition hover:bg-[var(--tp-bg-hover)]"
                     >
                       {t.openRecent}
                     </button>
@@ -154,7 +153,7 @@ export function StandbyView({
                       type="button"
                       data-testid={`delete-recent-${deck.deckId}`}
                       onClick={() => onDeleteRecentDeck(deck.deckId)}
-                      className="h-6 rounded-[3px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-700 dark:hover:text-red-400"
+                      className="h-6 rounded-[2px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-700 dark:hover:text-red-400"
                     >
                       {t.deleteRecent}
                     </button>

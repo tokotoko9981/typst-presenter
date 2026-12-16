@@ -50,8 +50,8 @@ export function QrOverlayModal({
       }}
       className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="flex w-full max-w-md flex-col rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-4 py-3">
+      <div className="flex w-full max-w-md flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
+        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-center gap-2">
             <QrCode className="h-4 w-4 text-[var(--tp-text-muted)]" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
@@ -61,13 +61,13 @@ export function QrOverlayModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             {t.closeEsc}
           </button>
         </div>
 
-        <div className="space-y-3 px-4 py-4 text-xs">
+        <div className="space-y-3 px-5 py-4 text-xs">
           <p className="text-[var(--tp-text-muted)]">{t.qrModalDesc}</p>
 
           <label className="flex flex-col gap-1">
@@ -80,7 +80,7 @@ export function QrOverlayModal({
               maxLength={MAX_QR_URL_LENGTH}
               value={url}
               onChange={(e) => onChangeUrl(e.target.value)}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
+              className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
             />
           </label>
 
@@ -95,7 +95,7 @@ export function QrOverlayModal({
               placeholder={t.qrCaptionPlaceholder}
               value={label}
               onChange={(e) => onChangeLabel(e.target.value)}
-              className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
+              className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--tp-text-primary)] focus:border-[var(--tp-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--tp-accent)]/40"
             />
           </label>
 
@@ -114,21 +114,21 @@ export function QrOverlayModal({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              data-testid="qr-toggle-audience-button"
-              disabled={!hasValidUrl && !visibleOnAudience}
-              onClick={onToggleAudience}
-              className={`rounded-[3px] border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                visibleOnAudience
-                  ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
-                  : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
-              }`}
-            >
-              {visibleOnAudience ? t.qrHideFromAudience : t.qrShowOnAudience}
-            </button>
-          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3">
+          <button
+            type="button"
+            data-testid="qr-toggle-audience-button"
+            disabled={!hasValidUrl && !visibleOnAudience}
+            onClick={onToggleAudience}
+            className={`rounded-[2px] border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+              visibleOnAudience
+                ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+                : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
+            }`}
+          >
+            {visibleOnAudience ? t.qrHideFromAudience : t.qrShowOnAudience}
+          </button>
         </div>
       </div>
     </div>

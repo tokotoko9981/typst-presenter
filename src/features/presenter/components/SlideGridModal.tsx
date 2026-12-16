@@ -304,16 +304,16 @@ export function SlideGridModal({
       aria-modal="true"
       aria-label="Slide grid overview"
       data-testid="slide-grid-dialog"
-      className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)]/95 p-6 text-[var(--tp-text-primary)] backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)] p-6 text-[var(--tp-text-primary)]"
     >
       <div className="mb-4 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
-        <h2 className="text-base font-semibold tracking-tight text-[var(--tp-text-primary)]">
+        <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
           {t.gridOverviewTitle}
         </h2>
         <button
           type="button"
           onClick={onCloseModal}
-          className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
         >
           {t.closeEsc}
         </button>

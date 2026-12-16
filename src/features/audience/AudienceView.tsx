@@ -595,9 +595,9 @@ export function AudienceView() {
         <div
           role="alert"
           data-testid="audience-load-error"
-          className="max-w-md rounded-[2px] border border-red-500/40 bg-[#131518] px-5 py-4 text-left"
+          className="max-w-md border border-red-500/40 bg-[#131518] px-5 py-4 text-left"
         >
-          <div className="flex items-center gap-2 font-mono text-xs tracking-wider text-red-400 uppercase">
+          <div className="flex items-center gap-2 text-xs font-medium text-red-400">
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
             {t.audienceLoadErrorTitle}
           </div>
@@ -615,9 +615,9 @@ export function AudienceView() {
         <div
           role="alert"
           data-testid="audience-load-error"
-          className="fixed bottom-3 left-3 z-30 max-w-sm rounded-[2px] border border-red-500/40 bg-[#131518]/95 px-3.5 py-2.5 text-left"
+          className="fixed bottom-3 left-3 z-30 max-w-sm border border-red-500/40 bg-[#131518] px-3.5 py-2.5 text-left"
         >
-          <div className="flex items-center gap-2 font-mono text-[11px] tracking-wider text-red-400 uppercase">
+          <div className="flex items-center gap-2 text-[11px] font-medium text-red-400">
             <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
             {t.audienceLoadErrorTitle}
           </div>
@@ -631,7 +631,7 @@ export function AudienceView() {
           data-testid="audience-qr-overlay"
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-6"
         >
-          <div className="flex max-w-sm flex-col items-center rounded-[2px] border border-[#363C47] bg-white p-6 text-[#111317]">
+          <div className="flex max-w-sm flex-col items-center border border-[#363C47] bg-white p-6 text-[#111317]">
             <div
               data-testid="audience-qr-svg"
               className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full"
@@ -672,7 +672,7 @@ export function AudienceView() {
           type="button"
           onClick={enterFullscreen}
           data-testid="fullscreen-prompt"
-          className="fixed right-2 bottom-2.5 z-20 rounded-[3px] border border-[#262A32] bg-[#131518]/80 px-2.5 py-1 text-[11px] text-[#8E95A2] transition-opacity hover:border-[#363C47] hover:bg-[#1A1D22] hover:text-[#F2F4F7]"
+          className="fixed right-2 bottom-2.5 z-20 rounded-[2px] border border-[#262A32] bg-[#131518]/80 px-2.5 py-1 text-[11px] text-[#8E95A2] transition-opacity hover:border-[#363C47] hover:bg-[#1A1D22] hover:text-[#F2F4F7]"
         >
           {t.fullscreenPrompt}
         </button>

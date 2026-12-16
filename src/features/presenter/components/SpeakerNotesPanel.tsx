@@ -178,7 +178,7 @@ export function SpeakerNotesPanel({
             aria-label={t.fontDecreaseTooltip}
             title={t.fontDecreaseTooltip}
             onClick={() => onAdjustFontSize(-2)}
-            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             A-
           </button>
@@ -187,7 +187,7 @@ export function SpeakerNotesPanel({
             aria-label={t.fontIncreaseTooltip}
             title={t.fontIncreaseTooltip}
             onClick={() => onAdjustFontSize(2)}
-            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             A+
           </button>
@@ -213,7 +213,7 @@ export function SpeakerNotesPanel({
                 }
               }}
               onBlur={() => onCommitSlideTargetInput(slideTargetInputText)}
-              className="h-6 w-9 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              className="h-6 w-9 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1 text-center font-mono text-xs tabular-nums text-[var(--tp-text-primary)] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span>{t.secondsUnit}</span>
           </label>
@@ -226,7 +226,7 @@ export function SpeakerNotesPanel({
               aria-label={t.editNotesBtn}
               title={t.editNotesBtn}
               onClick={onOpenNotesEditor}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -236,7 +236,7 @@ export function SpeakerNotesPanel({
               aria-label={t.saveNotesBtn}
               title={t.saveNotesBtn}
               onClick={onSaveNotesEditor}
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition-colors"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)] transition-colors"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -248,7 +248,7 @@ export function SpeakerNotesPanel({
             aria-label={t.importNotesBtn}
             title={t.importNotesBtn}
             onClick={onOpenNotesImport}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -258,7 +258,7 @@ export function SpeakerNotesPanel({
             aria-label={t.importEmbeddedBtn}
             title={t.importEmbeddedBtn}
             onClick={onImportEmbeddedNotes}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
           >
             <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -271,7 +271,7 @@ export function SpeakerNotesPanel({
               aria-label={t.exportNotesBtn}
               title={t.exportNotesBtn}
               onClick={onToggleExportMenu}
-              className="inline-flex h-6 items-center gap-0.5 rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+              className="inline-flex h-6 items-center gap-0.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               <ChevronDown className="h-3 w-3 opacity-75" aria-hidden="true" />
@@ -281,7 +281,7 @@ export function SpeakerNotesPanel({
               <div
                 role="menu"
                 aria-label={t.exportNotesBtn}
-                className="absolute right-0 z-30 mt-1 w-48 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] py-1"
+                className="absolute right-0 z-30 mt-1 w-48 border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] py-1"
               >
                 {hasLinkedNotesSource && (
                   <button
@@ -385,24 +385,21 @@ export function SpeakerNotesPanel({
             renderedMarkdown
           ) : (
             <div className="flex flex-col items-start gap-2.5 py-2">
-              <p
-                style={{ fontSize: `${noteFontSizePx}px` }}
-                className="m-0 italic text-[var(--tp-text-muted)]"
-              >
+              <p className="m-0 text-xs italic text-[var(--tp-text-muted)]">
                 {t.noNotesPlaceholder}
               </p>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <button
                   type="button"
                   onClick={onOpenNotesEditor}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                  className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                 >
                   {t.quickEditHintBtn}
                 </button>
                 <button
                   type="button"
                   onClick={onOpenNotesImport}
-                  className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
+                  className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 font-medium text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]"
                 >
                   {t.quickImportHintBtn}
                 </button>
@@ -434,7 +431,7 @@ export function SpeakerNotesPanel({
           aria-label={t.readingTimeBtnTooltip}
           title={t.readingTimeBtnTooltip}
           onClick={onToggleReadingTimePopover}
-          className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[3px] border px-2 text-[11px] font-medium transition-colors ${
+          className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 text-[11px] font-medium transition-colors ${
             readingTimePopoverOpen
               ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
               : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'

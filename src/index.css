@@ -145,7 +145,7 @@ body,
   margin-bottom: 0.6em;
   overflow-x: auto;
   border: 1px solid var(--tp-border-hairline);
-  border-radius: 2px;
+  border-radius: 0;
   background-color: var(--tp-bg-canvas);
   padding: 0.6em 0.75em;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

@@ -161,7 +161,7 @@ export function PresenterModals({
               onCloseModal();
             }
           }}
-          className="fixed inset-0 z-40 flex bg-black/50"
+          className="fixed inset-0 z-40 flex bg-black/60"
         >
           <div
             ref={outlineDialogRef}
@@ -170,21 +170,21 @@ export function PresenterModals({
             aria-modal="true"
             aria-label="Document outline"
             data-testid="outline-drawer"
-            className="flex h-full w-80 max-w-full flex-col border-r border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] p-4 text-[var(--tp-text-primary)]"
+            className="flex h-full w-80 max-w-full flex-col border-r border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]"
           >
-            <div className="mb-3 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-2">
-              <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
+            <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+              <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
                 {t.outlineTitle}
               </h2>
               <button
                 type="button"
                 onClick={onCloseModal}
-                className="rounded-[3px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
               >
-                {t.close}
+                {t.closeEsc}
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto p-3">
               {meta && meta.outline.length > 0 ? (
                 renderOutlineNodes(meta.outline)
               ) : (
@@ -321,7 +321,7 @@ export function PresenterModals({
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
         >
-          <div className="w-full max-w-md rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] p-5 text-[var(--tp-text-primary)]">
+          <div className="w-full max-w-md border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] p-5 text-[var(--tp-text-primary)]">
             <h2 className="text-sm font-semibold">{t.closeGuardModalTitle}</h2>
             <p className="mt-2 text-xs leading-relaxed text-[var(--tp-text-muted)]">
               {t.closeGuardModalDesc}
@@ -330,7 +330,7 @@ export function PresenterModals({
               <button
                 type="button"
                 onClick={onCloseGuardKeepPresenting}
-                className="rounded-[3px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
+                className="rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-3 py-1.5 font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]"
               >
                 {t.closeGuardKeepPresenting}
               </button>
@@ -338,7 +338,7 @@ export function PresenterModals({
                 type="button"
                 data-testid="close-guard-force-exit"
                 onClick={onCloseGuardForceExit}
-                className="rounded-[3px] border border-red-500/80 bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
+                className="rounded-[2px] border border-red-500/80 bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
               >
                 {t.closeGuardForceExit}
               </button>

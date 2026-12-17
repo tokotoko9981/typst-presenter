@@ -28,10 +28,10 @@ import type { AppUpdaterStatus } from '../hooks/useAppUpdater.ts';
 import type { TypstBuildStatus } from '../hooks/useTypstLiveCompile.ts';
 
 const ICON_BTN_CLASS =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-transparent bg-transparent text-[var(--tp-text-primary)] transition-colors hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40';
 
 const NEUTRAL_BTN_CLASS =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-transparent bg-transparent px-1.5 text-xs font-medium text-[var(--tp-text-primary)] transition-colors hover:bg-[var(--tp-bg-hover)] disabled:pointer-events-none disabled:opacity-40 min-[860px]:px-2';
 
 export interface MasterBarProps {
   t: TranslationDict;
@@ -222,7 +222,7 @@ export function MasterBar({
                   <span className="flex items-center gap-2">
                     <Radio
                       className={`h-3.5 w-3.5 shrink-0 ${
-                        pdfWatchStatus.active ? 'text-emerald-800 dark:text-emerald-400' : 'text-[var(--tp-text-muted)]'
+                        pdfWatchStatus.active ? 'text-[var(--tp-ok)]' : 'text-[var(--tp-text-muted)]'
                       }`}
                       aria-hidden="true"
                     />
@@ -274,7 +274,7 @@ export function MasterBar({
                 <span className="truncate">{t.progressBarToggle}</span>
                 <span
                   className={`font-mono text-[10px] font-semibold uppercase ${
-                    audienceProgressBar ? 'text-emerald-800 dark:text-emerald-400' : 'text-[var(--tp-text-muted)]'
+                    audienceProgressBar ? 'text-[var(--tp-ok)]' : 'text-[var(--tp-text-muted)]'
                   }`}
                 >
                   {audienceProgressBar ? 'ON' : 'OFF'}
@@ -294,7 +294,7 @@ export function MasterBar({
                 <span className="flex min-w-0 items-center gap-2">
                   {guardEnabled ? (
                     <ShieldCheck
-                      className="h-3.5 w-3.5 shrink-0 text-amber-800 dark:text-amber-300"
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--tp-warn)]"
                       aria-hidden="true"
                     />
                   ) : (
@@ -307,7 +307,7 @@ export function MasterBar({
                 </span>
                 <span
                   className={`shrink-0 font-mono text-[10px] font-semibold uppercase ${
-                    guardEnabled ? 'text-amber-800 dark:text-amber-300' : 'text-[var(--tp-text-muted)]'
+                    guardEnabled ? 'text-[var(--tp-warn)]' : 'text-[var(--tp-text-muted)]'
                   }`}
                 >
                   {guardEnabled ? 'ON' : 'OFF'}
@@ -364,7 +364,7 @@ export function MasterBar({
                     </span>
                   </span>
                   {updaterStatus === 'available' && updaterAvailableVersion && (
-                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-emerald-800 dark:text-emerald-400">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold tabular-nums text-[var(--tp-ok)]">
                       v{updaterAvailableVersion}
                     </span>
                   )}
@@ -374,7 +374,7 @@ export function MasterBar({
                     </span>
                   )}
                   {updaterStatus === 'error' && (
-                    <span className="shrink-0 font-mono text-[10px] font-semibold text-red-700 dark:text-red-400">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold text-[var(--tp-danger)]">
                       ERR
                     </span>
                   )}
@@ -463,20 +463,20 @@ export function MasterBar({
             onClick={onOpenTypstDrawer}
             className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] font-semibold transition-colors ${
               typstHasError
-                ? 'border-red-500/70 bg-red-500/15 text-red-700 hover:bg-red-500/20 dark:text-red-400'
+                ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)] hover:bg-[var(--tp-bg-hover)]'
                 : typstBuildStatus === 'compiling'
-                  ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
-                  : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+                  ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)] hover:bg-[var(--tp-bg-hover)]'
+                  : 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <span
               aria-hidden="true"
               className={`h-1.5 w-1.5 rounded-full ${
                 typstHasError
-                  ? 'bg-red-500'
+                  ? 'bg-[var(--tp-danger-dot)]'
                   : typstBuildStatus === 'compiling'
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500'
+                    ? 'bg-[var(--tp-warn-dot)]'
+                    : 'bg-[var(--tp-ok-dot)]'
               }`}
             />
             <span>
@@ -496,9 +496,9 @@ export function MasterBar({
             title={`${t.stopWatch}: ${pdfWatchStatus.fileName ?? 'PDF'}`}
             aria-label={t.stopWatch}
             onClick={onToggleWatchPdf}
-            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-emerald-500/70 bg-emerald-500/15 px-2 font-mono text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] px-2 font-mono text-[11px] font-semibold text-[var(--tp-ok)] transition-colors hover:bg-[var(--tp-bg-hover)]"
           >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--tp-ok-dot)]" />
             <span>{t.liveBadgeLabel}</span>
           </button>
         )}
@@ -632,7 +632,7 @@ export function MasterBar({
                 : ''
             } ${
               audienceConnected
-                ? 'bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+                ? 'bg-[var(--tp-bg-elevated)] text-[var(--tp-info)] hover:bg-[var(--tp-bg-hover)]'
                 : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
@@ -643,7 +643,7 @@ export function MasterBar({
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  audienceConnected ? 'bg-emerald-500' : 'bg-[var(--tp-text-muted)]/60'
+                  audienceConnected ? 'bg-[var(--tp-info-dot)]' : 'bg-[var(--tp-text-muted)]/60'
                 }`}
               />
               <span>{audienceConnected ? t.onAirLabel : t.audienceShortBtn}</span>
@@ -662,7 +662,7 @@ export function MasterBar({
             aria-label={t.guardBtn}
             title={t.guardBtn}
             onClick={onToggleMasterMenu}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-amber-500/70 bg-amber-500/15 text-amber-800 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)] transition-colors hover:bg-[var(--tp-bg-hover)]"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </button>

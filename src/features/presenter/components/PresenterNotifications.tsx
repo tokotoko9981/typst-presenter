@@ -73,10 +73,10 @@ export function PresenterNotifications({
   );
   const updaterBorderClass =
     updater?.status === 'error'
-      ? 'border-l-red-500'
+      ? 'border-l-[var(--tp-danger-border)]'
       : updater?.status === 'available' && updaterBlocked
-        ? 'border-l-amber-500'
-        : 'border-l-emerald-500';
+        ? 'border-l-[var(--tp-warn-border)]'
+        : 'border-l-[var(--tp-ok-border)]';
 
   return (
     <div className="pointer-events-none fixed right-3 bottom-[4.5rem] z-[25] flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5 lg:bottom-12">
@@ -84,9 +84,9 @@ export function PresenterNotifications({
         <div
           role="alert"
           data-testid="error-banner"
-          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-red-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
-          <span className="min-w-0 break-words text-red-700 dark:text-red-400">{errorMessage}</span>
+          <span className="min-w-0 break-words text-[var(--tp-danger)]">{errorMessage}</span>
           <button
             type="button"
             aria-label={t.dismiss}
@@ -102,7 +102,7 @@ export function PresenterNotifications({
         <div
           role="status"
           data-testid="info-banner"
-          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-emerald-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <span className="min-w-0 break-words">{infoMessage}</span>
           <button
@@ -120,7 +120,7 @@ export function PresenterNotifications({
         <div
           role="alert"
           data-testid="popup-blocked-banner"
-          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <div className="break-all">
             {t.popupBlockedPrefix}{' '}
@@ -153,7 +153,7 @@ export function PresenterNotifications({
         <div
           role="alert"
           data-testid="split-banner"
-          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-amber-500 bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <span>{t.splitDetectedMessage}</span>
           <div className="flex items-center justify-end gap-1.5">
@@ -196,7 +196,7 @@ export function PresenterNotifications({
               {updaterBlocked && (
                 <div
                   data-testid="updater-blocked-reason"
-                  className="flex items-start gap-1.5 text-[11px] text-amber-800 dark:text-amber-400"
+                  className="flex items-start gap-1.5 text-[11px] text-[var(--tp-warn)]"
                 >
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="min-w-0 break-words">
@@ -244,13 +244,13 @@ export function PresenterNotifications({
                 {updater.progressPercent !== null ? (
                   <div
                     data-testid="updater-progress-bar"
-                    className="h-full bg-emerald-500 transition-[width] duration-150"
+                    className="h-full bg-[var(--tp-ok-dot)] transition-[width] duration-150"
                     style={{ width: `${updater.progressPercent}%` }}
                   />
                 ) : (
                   <div
                     data-testid="updater-progress-indeterminate"
-                    className="h-full w-1/3 animate-pulse bg-emerald-500/80"
+                    className="h-full w-1/3 animate-pulse bg-[var(--tp-ok-dot)]"
                   />
                 )}
               </div>
@@ -266,7 +266,7 @@ export function PresenterNotifications({
 
           {updater.status === 'error' && (
             <>
-              <div className="flex items-start gap-1.5 text-red-700 dark:text-red-400">
+              <div className="flex items-start gap-1.5 text-[var(--tp-danger)]">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">
                   {t.updaterErrorPrefix} {updater.errorMessage ?? ''}

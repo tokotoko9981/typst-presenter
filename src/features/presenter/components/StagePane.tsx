@@ -194,44 +194,51 @@ export function StagePane({
       data-testid="pane-left"
       className="relative flex min-h-[280px] min-w-0 flex-col overflow-hidden bg-[var(--tp-bg-canvas)] lg:min-h-0"
     >
-      {/* PGM / PVW Broadcast Tally Strip */}
+      {/* Status & Slide Strip */}
       <div
         data-testid="stage-tally-bar"
         title={tallyTitle}
-        className={`flex h-6 shrink-0 items-center justify-between border-b px-2.5 font-mono text-[10px] font-semibold tracking-wider uppercase ${tallyTone}`}
+        className={`flex h-6 shrink-0 items-center justify-between border-b px-2.5 text-[11px] font-medium ${tallyTone}`}
       >
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tallyDot}`} />
-          <span>{tallyLabel}</span>
+          {(curtainMode !== 'none' || frozen || audienceConnected) && (
+            <>
+              <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${tallyDot}`} />
+              <span>{tallyLabel}</span>
+            </>
+          )}
         </span>
-        <span className="tabular-nums">
+        <span className="font-mono text-[10px] tabular-nums">
           {t.slideLabel} {String(currentPage).padStart(2, '0')} / {String(meta.numPages).padStart(2, '0')}
         </span>
       </div>
 
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-2 pt-2 pb-10">
-        {qrOverlay.visible && (
-          <div
-            data-testid="presenter-qr-active-badge"
-            className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)]"
-          >
-            <QrCode className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
-            <span>{t.qrActiveBadge}</span>
-            <button
-              type="button"
-              onClick={onToggleQrOnAudience}
-              className="ml-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[10px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
-            >
-              {t.dismiss}
-            </button>
-          </div>
-        )}
-
-        {(zoomMode || isZoomed(zoomState)) && (
-          <div
-            data-testid="zoom-hud"
-            className="absolute top-3 right-3 z-20 flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-primary)]"
-          >
+        {(qrOverlay.visible || zoomMode || isZoomed(zoomState)) && (
+          <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-1.5">
+            {qrOverlay.visible ? (
+              <div
+                data-testid="presenter-qr-active-badge"
+                className="pointer-events-auto flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)]"
+              >
+                <QrCode className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
+                <span>{t.qrActiveBadge}</span>
+                <button
+                  type="button"
+                  onClick={onToggleQrOnAudience}
+                  className="ml-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-1.5 py-0.5 text-[10px] text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]"
+                >
+                  {t.dismiss}
+                </button>
+              </div>
+            ) : (
+              <span />
+            )}
+            {(zoomMode || isZoomed(zoomState)) && (
+              <div
+                data-testid="zoom-hud"
+                className="pointer-events-auto flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] text-[var(--tp-text-primary)]"
+              >
             <span className="font-mono font-semibold tabular-nums">
               {zoomState.scale.toFixed(1)}x
             </span>
@@ -265,6 +272,8 @@ export function StagePane({
             >
               {t.zoomResetBtn}
             </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -340,7 +349,7 @@ export function StagePane({
                             ? 'scale-110 border-[var(--tp-text-primary)] ring-1 ring-[var(--tp-text-primary)]'
                             : isWhite
                               ? 'border-[var(--tp-border-strong)] opacity-95 hover:opacity-100'
-                              : 'border-black/30 opacity-85 hover:opacity-100 dark:border-white/35'
+                              : 'border-[var(--tp-border-strong)] opacity-85 hover:opacity-100'
                         }`}
                       />
                     );
@@ -539,7 +548,13 @@ export function StagePane({
           aria-label={t.uiGuideStagePointer}
           className="flex shrink-0 items-center gap-1 whitespace-nowrap"
         >
-          <div className="flex h-7 shrink-0 items-center overflow-hidden rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
+          <div
+            className={`flex h-7 shrink-0 items-center overflow-hidden rounded-[2px] border transition-colors ${
+              pointerTool === 'laser'
+                ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)]'
+                : 'border-transparent bg-transparent hover:bg-[var(--tp-bg-hover)]'
+            }`}
+          >
             <button
               type="button"
               aria-label={t.laserBtn}
@@ -568,7 +583,9 @@ export function StagePane({
               aria-haspopup="menu"
               aria-expanded={laserMenuOpen}
               onClick={onToggleLaserColorMenu}
-              className="inline-flex h-full w-4 shrink-0 items-center justify-center border-l border-[var(--tp-border-hairline)] text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
+              className={`inline-flex h-full w-4 shrink-0 items-center justify-center text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
+                pointerTool === 'laser' ? 'border-l border-[var(--tp-danger-border)]' : ''
+              }`}
             >
               <ChevronDown className="h-2.5 w-2.5" aria-hidden="true" />
             </button>

@@ -28,7 +28,7 @@ export function QrOverlayModal({
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
@@ -99,7 +99,7 @@ export function QrOverlayModal({
             />
           </label>
 
-          <div className="flex flex-col items-center justify-center border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-4">
+          <div className="flex flex-col items-center justify-center rounded-[2px] bg-[var(--tp-bg-canvas)] p-4">
             {validUrl ? (
               <div
                 data-testid="qr-preview-svg"

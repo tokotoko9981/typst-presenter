@@ -53,7 +53,7 @@ export function NotesImportModal({
   const [copied, setCopied] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
@@ -85,7 +85,7 @@ export function NotesImportModal({
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.notesImportTitle}
             </h2>
             <p className="text-xs text-[var(--tp-text-muted)]">{t.notesImportSubtitle}</p>

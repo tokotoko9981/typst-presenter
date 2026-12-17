@@ -13,16 +13,16 @@
   --tp-text-muted: #5c6370;
   --tp-info: #006da8;
   --tp-info-border: #1a88c7;
-  --tp-info-dot: #33aaee;
+  --tp-info-dot: #0077b8;
   --tp-warn: #856500;
   --tp-warn-border: #a88400;
-  --tp-warn-dot: #ffdd44;
+  --tp-warn-dot: #9a7400;
   --tp-danger: #c22525;
   --tp-danger-border: #db4444;
-  --tp-danger-dot: #ff6666;
+  --tp-danger-dot: #d62f2f;
   --tp-ok: #566b00;
   --tp-ok-border: #6f8a00;
-  --tp-ok-dot: #bbdd22;
+  --tp-ok-dot: #637d00;
   --tp-accent: var(--tp-info);
 }
 
@@ -56,6 +56,10 @@ html.dark {
     outline: 2px solid var(--tp-accent);
     outline-style: solid;
     outline-offset: 2px;
+  }
+
+  [role='dialog'][tabindex='-1']:focus-visible {
+    outline: none;
   }
 }
 

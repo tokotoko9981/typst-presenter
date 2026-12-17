@@ -107,7 +107,7 @@ export function TypstCompileDrawer({
   const mountedRef = useRef(true);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   const installPlan = useMemo(() => getTypstInstallCommands(hostOs), [hostOs]);
 
@@ -219,7 +219,7 @@ export function TypstCompileDrawer({
     >
       <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-center gap-2">
             <FileCode2 className="h-4 w-4 text-[var(--tp-text-muted)]" aria-hidden="true" />
             <h2 className="text-sm font-semibold">{t.typstDrawerTitle}</h2>
@@ -233,7 +233,7 @@ export function TypstCompileDrawer({
           </button>
         </div>
 
-        <div className="flex-1 divide-y divide-[var(--tp-border-hairline)] overflow-y-auto text-xs">
+        <div className="flex-1 divide-y divide-[var(--tp-border-hairline)] overflow-x-hidden overflow-y-auto text-xs">
           {/* CLI Detection & Custom Binary Path */}
           <div className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
@@ -243,7 +243,7 @@ export function TypstCompileDrawer({
                 {cliStatus?.source && (
                   <span
                     data-testid="typst-cli-source-badge"
-                    className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--tp-text-muted)]"
+                    className="rounded-[2px] bg-[var(--tp-bg-hover)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--tp-text-muted)]"
                   >
                     {cliStatus.source === 'custom' ? t.typstCliSourceCustom : t.typstCliSourceAuto}
                   </span>
@@ -285,7 +285,7 @@ export function TypstCompileDrawer({
                 {cliStatus?.error && (
                   <div
                     data-testid="typst-cli-error"
-                    className="border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--tp-danger)]"
+                    className="rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] break-all [overflow-wrap:anywhere] text-[var(--tp-danger)]"
                   >
                     {cliStatus.error}
                   </div>
@@ -508,24 +508,24 @@ export function TypstCompileDrawer({
           <div className="p-4">
             <div className="mb-2 flex items-center justify-between">
               <span className="font-semibold">{t.typstDiagnosticsTitle}</span>
-              <span
-                data-build-status={buildStatus}
-                className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                  buildStatus === 'error'
-                    ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+              {buildStatus !== 'idle' && (
+                <span
+                  data-build-status={buildStatus}
+                  className={`rounded-[2px] px-2 py-0.5 text-[10px] font-semibold ${
+                    buildStatus === 'error'
+                      ? 'border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                      : buildStatus === 'ok'
+                        ? 'border border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
+                        : 'bg-[var(--tp-bg-hover)] text-[var(--tp-text-muted)]'
+                  }`}
+                >
+                  {buildStatus === 'error'
+                    ? t.typstBuildError
                     : buildStatus === 'ok'
-                      ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
-                      : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
-                }`}
-              >
-                {buildStatus === 'error'
-                  ? t.typstBuildError
-                  : buildStatus === 'ok'
-                    ? t.typstBuildOk
-                    : buildStatus === 'compiling'
-                      ? t.typstBuildCompiling
-                      : t.typstBuildIdle}
-              </span>
+                      ? t.typstBuildOk
+                      : t.typstBuildCompiling}
+                </span>
+              )}
             </div>
 
             {buildStatus === 'error' && (
@@ -576,7 +576,7 @@ export function TypstCompileDrawer({
                   <li
                     key={`${idx}-${d.line ?? 0}-${d.message}`}
                     data-testid="typst-diagnostic-item"
-                    className={`border p-2 font-mono text-[11px] ${
+                    className={`rounded-[2px] border p-2 font-mono text-[11px] break-words [overflow-wrap:anywhere] ${
                       d.severity === 'error'
                         ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
                         : 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'

@@ -461,7 +461,7 @@ export function MasterBar({
             type="button"
             data-testid="typst-status-badge"
             onClick={onOpenTypstDrawer}
-            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[11px] font-semibold transition-colors ${
+            className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 text-[11px] font-semibold transition-colors ${
               typstHasError
                 ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)] hover:bg-[var(--tp-bg-hover)]'
                 : typstBuildStatus === 'compiling'
@@ -536,7 +536,7 @@ export function MasterBar({
             <div
               data-testid="slide-counter"
               title={t.jumpInputTooltip}
-              className="flex h-7 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
+              className="flex h-7 items-center gap-1 px-1 font-mono text-xs tabular-nums text-[var(--tp-text-primary)]"
             >
               <input
                 type="number"
@@ -638,12 +638,12 @@ export function MasterBar({
           >
             <span
               data-testid="audience-status"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold"
+              className="inline-flex items-center gap-1.5 text-[11px] font-semibold"
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  audienceConnected ? 'bg-[var(--tp-info-dot)]' : 'bg-[var(--tp-text-muted)]/60'
+                  audienceConnected ? 'bg-[var(--tp-info-dot)]' : 'bg-[var(--tp-border-strong)]'
                 }`}
               />
               <span>{audienceConnected ? t.onAirLabel : t.audienceShortBtn}</span>
@@ -680,8 +680,8 @@ export function MasterBar({
           onClick={onToggleUiGuide}
           className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border font-mono text-xs font-semibold transition-colors ${
             activeModal === 'ui-guide'
-              ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-              : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+              ? 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]'
+              : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
           }`}
         >
           <Tag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -727,7 +727,7 @@ export function MasterBar({
           aria-label={t.localeToggleTitle}
           title={t.localeToggleTitle}
           onClick={onToggleLocale}
-          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          className="inline-flex h-7 shrink-0 items-center justify-center rounded-[2px] border border-transparent bg-transparent px-1.5 font-mono text-[11px] font-semibold text-[var(--tp-text-primary)] transition-colors hover:bg-[var(--tp-bg-hover)]"
         >
           {locale === 'ja' ? 'JP' : 'EN'}
         </button>

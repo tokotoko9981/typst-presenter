@@ -484,7 +484,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
   const measureRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   const refreshAnchors = useCallback(() => {
     setViewport({ w: window.innerWidth, h: window.innerHeight });

@@ -642,10 +642,10 @@ export function AudienceView() {
         <div
           role="alert"
           data-testid="audience-load-error"
-          className="max-w-md border border-red-500/40 bg-[#131518] px-5 py-4 text-left"
+          className="max-w-md border border-[#b84747] bg-[#131518] px-5 py-4 text-left"
         >
-          <div className="flex items-center gap-2 text-xs font-medium text-red-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-xs font-medium text-[#ff6666]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ff6666]" aria-hidden="true" />
             {t.audienceLoadErrorTitle}
           </div>
           <p className="mt-1.5 text-sm text-[#F2F4F7]">{t.audienceLoadErrorDesc}</p>
@@ -662,10 +662,10 @@ export function AudienceView() {
         <div
           role="alert"
           data-testid="audience-load-error"
-          className="fixed bottom-3 left-3 z-30 max-w-sm border border-red-500/40 bg-[#131518] px-3.5 py-2.5 text-left"
+          className="fixed bottom-3 left-3 z-30 max-w-sm border border-[#b84747] bg-[#131518] px-3.5 py-2.5 text-left"
         >
-          <div className="flex items-center gap-2 text-[11px] font-medium text-red-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-[11px] font-medium text-[#ff6666]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#ff6666]" aria-hidden="true" />
             {t.audienceLoadErrorTitle}
           </div>
           <p className="mt-1 text-xs text-[#F2F4F7]">{t.audienceLoadErrorDesc}</p>
@@ -678,7 +678,7 @@ export function AudienceView() {
           data-testid="audience-qr-overlay"
           className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-6"
         >
-          <div className="flex max-w-sm flex-col items-center border border-[#363C47] bg-white p-6 text-[#111317]">
+          <div className="flex max-h-[90vh] max-w-sm flex-col items-center overflow-y-auto border border-[#363C47] bg-white p-6 text-[#111317]">
             <div
               data-testid="audience-qr-svg"
               className="h-56 w-56 [&>svg]:h-full [&>svg]:w-full"
@@ -686,7 +686,7 @@ export function AudienceView() {
               <QrCodeSvg value={validQrUrl} />
             </div>
             {qrOverlay.label && qrOverlay.label.trim().length > 0 && (
-              <div className="mt-3 text-center text-sm font-semibold text-[#111317]">
+              <div className="mt-3 max-w-full text-center text-sm font-semibold [overflow-wrap:anywhere] text-[#111317]">
                 {qrOverlay.label}
               </div>
             )}

@@ -73,7 +73,7 @@ export function RehearsalStatsModal({
   const [groupByLogical, setGroupByLogical] = useState<boolean>(hasLogicalGroups);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   const logicalAggregated = useMemo(() => {
     if (!hasLogicalGroups || !groupByLogical) {
@@ -136,7 +136,7 @@ export function RehearsalStatsModal({
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Rehearsal timing analytics"
+      aria-label={t.rehearsalTitle}
       data-testid="rehearsal-stats-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -147,16 +147,16 @@ export function RehearsalStatsModal({
     >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.rehearsalTitle}
             </h2>
             <p className="truncate font-mono text-xs text-[var(--tp-text-muted)]">
               {deckFileName || t.presentationFallback}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {hasLogicalGroups && (
               <button
                 type="button"
@@ -194,7 +194,7 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Summary 1px-Tiled Strip */}
-        <div className="grid grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
+        <div className="grid shrink-0 grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
           <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
             <div className="text-[11px] font-medium text-[var(--tp-text-muted)]">
               {t.totalActual}
@@ -326,7 +326,7 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

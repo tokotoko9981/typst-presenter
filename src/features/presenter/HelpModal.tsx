@@ -88,7 +88,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
   const dialogRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<HelpModalTab, HTMLButtonElement | null>>>({});
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -349,9 +349,9 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
     >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="flex items-baseline gap-2.5">
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.helpModalTitle}
             </h2>
             <span
@@ -374,7 +374,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
         <div
           role="tablist"
           aria-label={isJa ? 'ヘルプセクション' : 'Help sections'}
-          className="flex items-center gap-6 border-b border-[var(--tp-border-hairline)] px-5 text-xs"
+          className="flex shrink-0 items-center gap-6 border-b border-[var(--tp-border-hairline)] px-5 text-xs"
         >
           {(() => {
             const tabs: Array<[HelpModalTab, string]> = [
@@ -507,8 +507,8 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   key={row.id}
                   className="grid grid-cols-1 gap-4 px-5 py-4 md:grid-cols-12"
                 >
-                  <div className="md:col-span-5">
-                    <h3 className="font-mono text-xs font-semibold text-[var(--tp-text-primary)]">
+                  <div className="min-w-0 md:col-span-5">
+                    <h3 className="text-xs font-semibold text-[var(--tp-text-primary)]">
                       {row.title}
                     </h3>
                     <ul className="mt-1.5 space-y-1.5 text-[11px] leading-relaxed text-[var(--tp-text-muted)]">
@@ -518,7 +518,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                     </ul>
                   </div>
 
-                  <div className="md:col-span-7">
+                  <div className="min-w-0 md:col-span-7">
                     <div className="flex items-center justify-between border border-b-0 border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1">
                       <span className="text-[11px] text-[var(--tp-text-muted)]">
                         {isJa ? '記述例' : 'Example'}
@@ -529,7 +529,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                         className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] px-2 py-0.5 font-mono text-[10px] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
                       >
                         {copiedId === row.id ? (
-                          <Check className="h-2.5 w-2.5 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                          <Check className="h-2.5 w-2.5 text-[var(--tp-ok)]" aria-hidden="true" />
                         ) : (
                           <Copy className="h-2.5 w-2.5 text-[var(--tp-text-muted)]" aria-hidden="true" />
                         )}
@@ -549,14 +549,14 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
         {tauriMode && updater && (
           <div
             data-testid="help-updater-section"
-            className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-5 py-2.5 text-xs"
+            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-5 py-2.5 text-xs"
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 {updater.status === 'error' ? (
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-700 dark:text-red-400" aria-hidden="true" />
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--tp-danger)]" aria-hidden="true" />
                 ) : updater.status === 'up-to-date' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--tp-ok)]" aria-hidden="true" />
                 ) : updater.status === 'available' ? (
                   <Download className="h-3.5 w-3.5 shrink-0 text-[var(--tp-text-muted)]" aria-hidden="true" />
                 ) : updater.status === 'idle' ? null : (
@@ -588,7 +588,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
                   )}
                   {updater.status === 'installing' && t.updaterInstalling}
                   {updater.status === 'error' && (
-                    <span className="text-red-700 dark:text-red-400">
+                    <span className="text-[var(--tp-danger)]">
                       {t.updaterErrorPrefix} {updater.errorMessage ?? ''}
                     </span>
                   )}
@@ -599,7 +599,7 @@ export function HelpModal({ initialTab = 'shortcuts', tauriMode = false, updater
               </div>
 
               {updater.status === 'available' && !updater.canInstallNow && updater.safetyReasons.length > 0 && (
-                <div className="flex items-center gap-1.5 text-[11px] text-amber-800 dark:text-amber-400">
+                <div className="flex items-center gap-1.5 text-[11px] text-[var(--tp-warn)]">
                   <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>
                     {t.updaterBlockedPrefix} {formatUpdateBlockReasons(updater.safetyReasons, t)}

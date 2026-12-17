@@ -168,7 +168,7 @@ export function TimerPacingPanel({
       data-coachmark-group="timer"
       data-coachmark-block="timer-instrument"
       aria-label={t.ariaTimerPanel}
-      className="relative col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
+      className="relative col-span-7 flex min-w-0 flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
     >
       {/* Header Row: Mode Label + Quiet Bell Indicator + Gear Popover */}
       <div className="flex items-center justify-between gap-2">
@@ -213,8 +213,8 @@ export function TimerPacingPanel({
             onClick={onToggleTimerSettings}
             className={`inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors ${
               timerSettingsOpen
-                ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
+                ? 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
             }`}
           >
             <Settings className="h-3 w-3" aria-hidden="true" />
@@ -347,7 +347,7 @@ export function TimerPacingPanel({
                   onChange={(e) =>
                     onChangeChimeVolume(clampChimeVolume(Number.parseFloat(e.target.value)))
                   }
-                  className="h-1.5 w-full cursor-pointer accent-amber-500"
+                  className="h-1.5 w-full cursor-pointer accent-[var(--tp-warn)]"
                 />
               </div>
             </div>
@@ -492,7 +492,7 @@ export function TimerPacingPanel({
         <button
           type="button"
           onClick={onResetTimer}
-          className="inline-flex h-7 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
+          className="inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
         >
           {t.reset}
         </button>

@@ -73,18 +73,18 @@ export function PresenterNotifications({
   );
   const updaterBorderClass =
     updater?.status === 'error'
-      ? 'border-l-[var(--tp-danger-border)]'
+      ? 'border-[var(--tp-danger-border)]'
       : updater?.status === 'available' && updaterBlocked
-        ? 'border-l-[var(--tp-warn-border)]'
-        : 'border-l-[var(--tp-ok-border)]';
+        ? 'border-[var(--tp-warn-border)]'
+        : 'border-[var(--tp-ok-border)]';
 
   return (
-    <div className="pointer-events-none fixed right-3 bottom-[4.5rem] z-[25] flex w-[min(26rem,calc(100vw-1.5rem))] flex-col gap-1.5 lg:bottom-12">
+    <div className="pointer-events-none fixed right-3 bottom-[4.5rem] z-[45] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-1.5 lg:bottom-12">
       {errorMessage && (
         <div
           role="alert"
           data-testid="error-banner"
-          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <span className="min-w-0 break-words text-[var(--tp-danger)]">{errorMessage}</span>
           <button
@@ -102,7 +102,7 @@ export function PresenterNotifications({
         <div
           role="status"
           data-testid="info-banner"
-          className="pointer-events-auto flex items-center justify-between gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex items-center justify-between gap-2 rounded-[2px] border border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <span className="min-w-0 break-words">{infoMessage}</span>
           <button
@@ -120,7 +120,7 @@ export function PresenterNotifications({
         <div
           role="alert"
           data-testid="popup-blocked-banner"
-          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <div className="break-all">
             {t.popupBlockedPrefix}{' '}
@@ -153,7 +153,7 @@ export function PresenterNotifications({
         <div
           role="alert"
           data-testid="split-banner"
-          className="pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 border-l-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
+          className="pointer-events-auto flex flex-col gap-2 rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]"
         >
           <span>{t.splitDetectedMessage}</span>
           <div className="flex items-center justify-end gap-1.5">
@@ -179,7 +179,7 @@ export function PresenterNotifications({
         <div
           role={updater.status === 'error' ? 'alert' : 'status'}
           data-testid="updater-banner"
-          className={`pointer-events-auto flex flex-col gap-2 border border-[var(--tp-border-strong)] border-l-2 ${updaterBorderClass} bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]`}
+          className={`pointer-events-auto flex flex-col gap-2 rounded-[2px] border ${updaterBorderClass} bg-[var(--tp-bg-elevated)] px-3 py-2 text-xs text-[var(--tp-text-primary)]`}
         >
           {updater.status === 'available' && updater.availableUpdate && (
             <>

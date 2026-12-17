@@ -7,7 +7,7 @@ import {
 } from '../../src/components/ThumbnailCanvas.tsx';
 import { PdfEngine, type PdfPageLike } from '../../src/core/pdf/PdfEngine.ts';
 import { isValidSyncMessage, SyncBridge } from '../../src/core/sync/SyncBridge.ts';
-import { computeTimerSnapshot } from '../../src/core/timer/TimerEngine.ts';
+import { computeSlideWarningWindowMs, computeTimerSnapshot } from '../../src/core/timer/TimerEngine.ts';
 import { useDesktopPlatform } from '../../src/features/presenter/hooks/useDesktopPlatform.ts';
 
 class MockBroadcastChannel {
@@ -341,78 +341,95 @@ describe('PR-4 Performance & Coverage Hardening', () => {
       nowMs: 100_000,
     };
 
-    it('covers idle, ahead, on-track, warning, and overtime boundaries with slideTargetSeconds', () => {
-      // idle
-      expect(
-        computeTimerSnapshot({
-          ...base,
-          running: false,
-          accumulatedElapsedMs: 0,
-          slideAccumulatedElapsedMs: 0,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
-      ).toBe('idle');
+    it('computes hybrid per-slide warning window (min of seconds window and ratio cap) with custom overrides', () => {
+      // Default: min(10s, 25% of target)
+      expect(computeSlideWarningWindowMs(0)).toBe(0);
+      expect(computeSlideWarningWindowMs(100_000)).toBe(10_000);
+      expect(computeSlideWarningWindowMs(60_000)).toBe(10_000);
+      expect(computeSlideWarningWindowMs(20_000)).toBe(5_000);
 
-      // ahead: <= 40% (40_000ms of 100_000ms)
+      // Custom config overrides for future customization
       expect(
-        computeTimerSnapshot({
-          ...base,
-          slideAccumulatedElapsedMs: 40_000,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
-      ).toBe('ahead');
+        computeSlideWarningWindowMs(120_000, { warningWindowSeconds: 15, warningMaxRatio: 0.2 }),
+      ).toBe(15_000);
+      expect(
+        computeSlideWarningWindowMs(30_000, { warningWindowSeconds: 15, warningMaxRatio: 0.2 }),
+      ).toBe(6_000);
+    });
 
-      // on-track: > 40% and < 80%
+    it('decouples overall and per-slide 3-state pacing (idle, on-track, warning, overtime)', () => {
+      // idle when stopped at 0
+      const idleSnap = computeTimerSnapshot({
+        ...base,
+        running: false,
+        accumulatedElapsedMs: 0,
+        slideAccumulatedElapsedMs: 0,
+        slideTargetSeconds: 100,
+      });
+      expect(idleSnap.overallPacingStatus).toBe('idle');
+      expect(idleSnap.pacingStatus).toBe('idle');
+      expect(idleSnap.slidePacingStatus).toBe('idle');
+
+      // 100s slide target -> 10s warning window (90_000ms..100_000ms)
+      // Overall stays on-track even when current slide enters warning/overtime
+      const slideOnTrack = computeTimerSnapshot({
+        ...base,
+        slideAccumulatedElapsedMs: 89_999,
+        slideTargetSeconds: 100,
+      });
+      expect(slideOnTrack.overallPacingStatus).toBe('on-track');
+      expect(slideOnTrack.slidePacingStatus).toBe('on-track');
+
+      const slideWarnStart = computeTimerSnapshot({
+        ...base,
+        slideAccumulatedElapsedMs: 90_000,
+        slideTargetSeconds: 100,
+      });
+      expect(slideWarnStart.overallPacingStatus).toBe('on-track');
+      expect(slideWarnStart.slidePacingStatus).toBe('warning');
+
+      const slideWarnEnd = computeTimerSnapshot({
+        ...base,
+        slideAccumulatedElapsedMs: 100_000,
+        slideTargetSeconds: 100,
+      });
+      expect(slideWarnEnd.overallPacingStatus).toBe('on-track');
+      expect(slideWarnEnd.slidePacingStatus).toBe('warning');
+
+      const slideOver = computeTimerSnapshot({
+        ...base,
+        slideAccumulatedElapsedMs: 100_001,
+        slideTargetSeconds: 100,
+      });
+      expect(slideOver.overallPacingStatus).toBe('on-track');
+      expect(slideOver.slidePacingStatus).toBe('overtime');
+
+      // Short 20s slide target -> 25% cap = 5s warning window (15_000ms..20_000ms)
       expect(
         computeTimerSnapshot({
           ...base,
-          slideAccumulatedElapsedMs: 40_001,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
+          slideAccumulatedElapsedMs: 14_999,
+          slideTargetSeconds: 20,
+        }).slidePacingStatus,
       ).toBe('on-track');
       expect(
         computeTimerSnapshot({
           ...base,
-          slideAccumulatedElapsedMs: 79_999,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
-      ).toBe('on-track');
-
-      // warning: >= 80% and <= 100%
-      expect(
-        computeTimerSnapshot({
-          ...base,
-          slideAccumulatedElapsedMs: 80_000,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
+          slideAccumulatedElapsedMs: 15_000,
+          slideTargetSeconds: 20,
+        }).slidePacingStatus,
       ).toBe('warning');
-      expect(
-        computeTimerSnapshot({
-          ...base,
-          slideAccumulatedElapsedMs: 100_000,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
-      ).toBe('warning');
-
-      // overtime: > 100%
-      expect(
-        computeTimerSnapshot({
-          ...base,
-          slideAccumulatedElapsedMs: 100_001,
-          slideTargetSeconds: 100,
-        }).pacingStatus,
-      ).toBe('overtime');
     });
 
     it('covers global on-track, warning (lastMinutesWarning), and overtime when no slideTargetSeconds', () => {
       // 10 min = 600_000ms, warning = 2 min = 120_000ms
-      expect(
-        computeTimerSnapshot({
-          ...base,
-          accumulatedElapsedMs: 479_999,
-          slideAccumulatedElapsedMs: 0,
-        }).pacingStatus,
-      ).toBe('on-track');
+      const onTrack = computeTimerSnapshot({
+        ...base,
+        accumulatedElapsedMs: 479_999,
+        slideAccumulatedElapsedMs: 0,
+      });
+      expect(onTrack.pacingStatus).toBe('on-track');
+      expect(onTrack.slidePacingStatus).toBeNull();
 
       expect(
         computeTimerSnapshot({

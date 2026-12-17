@@ -23,7 +23,8 @@ function buildTimerDisplayKey(state: TimerClockState, nowMs: number): string {
     formatCountdownMMSS(snap.remainingMs),
     formatDurationMMSS(snap.totalElapsedMs),
     formatDurationMMSS(snap.slideElapsedMs),
-    snap.pacingStatus,
+    snap.overallPacingStatus ?? snap.pacingStatus,
+    snap.slidePacingStatus ?? 'none',
     snap.lastMinutesWarning ? '1' : '0',
     formatWallClock(nowMs),
   ].join('|');
@@ -137,30 +138,60 @@ export function TimerPacingPanel({
           Math.min(100, ((countdownMinutes - lastMinutesWarning) / countdownMinutes) * 100),
         )
       : null;
+  const overallStatus = effectiveSnapshot.overallPacingStatus ?? effectiveSnapshot.pacingStatus;
   const barFillClass =
-    effectiveSnapshot.pacingStatus === 'overtime'
+    overallStatus === 'overtime'
       ? 'bg-[var(--tp-danger-dot)]'
-      : effectiveSnapshot.pacingStatus === 'warning'
+      : overallStatus === 'warning'
         ? 'bg-[var(--tp-warn-dot)]'
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? 'bg-[var(--tp-ok-dot)]'
-          : 'bg-[var(--tp-text-primary)]';
+        : 'bg-[var(--tp-text-primary)]';
   const compatLabel =
-    effectiveSnapshot.pacingStatus === 'overtime'
+    overallStatus === 'overtime'
       ? t.pacingOvertime
-      : effectiveSnapshot.pacingStatus === 'warning'
+      : overallStatus === 'warning'
         ? t.pacingWarning
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? t.pacingAhead
-          : t.pacingOnTrack;
+        : t.pacingOnTrack;
   const compatEnglish =
-    effectiveSnapshot.pacingStatus === 'overtime'
+    overallStatus === 'overtime'
       ? 'Overtime'
-      : effectiveSnapshot.pacingStatus === 'warning'
+      : overallStatus === 'warning'
         ? 'Warning'
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? 'Ahead'
-          : 'On track';
+        : 'On track';
+
+  const hasSlideTarget = effectiveSnapshot.slideTargetMs > 0;
+  const slideStatus = hasSlideTarget
+    ? (effectiveSnapshot.slidePacingStatus ??
+        (effectiveSnapshot.slideElapsedMs > effectiveSnapshot.slideTargetMs
+          ? 'overtime'
+          : 'on-track'))
+    : null;
+  const slideProgressPct = hasSlideTarget
+    ? Math.min(100, Math.max(0, (effectiveSnapshot.slideElapsedMs / effectiveSnapshot.slideTargetMs) * 100))
+    : 0;
+  const slideWarnWindowMs = effectiveSnapshot.slideWarningWindowMs ?? 0;
+  const slideWarnPct =
+    hasSlideTarget && slideWarnWindowMs > 0 && slideWarnWindowMs < effectiveSnapshot.slideTargetMs
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            ((effectiveSnapshot.slideTargetMs - slideWarnWindowMs) / effectiveSnapshot.slideTargetMs) * 100,
+          ),
+        )
+      : null;
+  const slideBarFillClass =
+    slideStatus === 'overtime'
+      ? 'bg-[var(--tp-danger-dot)]'
+      : slideStatus === 'warning'
+        ? 'bg-[var(--tp-warn-dot)]'
+        : 'bg-[var(--tp-text-primary)]/70';
+  const slideStatusLabel =
+    slideStatus === 'overtime'
+      ? t.pacingOvertime
+      : slideStatus === 'warning'
+        ? t.pacingWarning
+        : t.pacingOnTrack;
+  const slideWarnSecDisplay = Math.round(slideWarnWindowMs / 1000);
 
   return (
     <section
@@ -429,7 +460,13 @@ export function TimerPacingPanel({
           {t.timerShortSlide}{' '}
           <strong
             data-testid="slide-elapsed"
-            className="font-semibold text-[var(--tp-text-primary)]"
+            className={`font-semibold ${
+              slideStatus === 'overtime'
+                ? 'text-[var(--tp-danger)]'
+                : slideStatus === 'warning'
+                  ? 'text-[var(--tp-warn)]'
+                  : 'text-[var(--tp-text-primary)]'
+            }`}
           >
             {formatDurationMMSS(effectiveSnapshot.slideElapsedMs)}
           </strong>
@@ -439,37 +476,69 @@ export function TimerPacingPanel({
         </span>
       </div>
 
-      {/* Horizontal Timeline Pacing Bar */}
-      <div
-        data-testid="pacing-badge"
-        data-pacing={effectiveSnapshot.pacingStatus}
-        title={
-          warnPct !== null
-            ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
-            : compatLabel
-        }
-        className="my-2 flex items-center"
-      >
-        <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)]">
-          <div className="h-full w-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-200 ${barFillClass}`}
-              style={{ width: `${progressPct}%` }}
-            />
+      {/* Horizontal Timeline Pacing Bars (Overall + Optional Per-Slide Target) */}
+      <div className="my-2 flex flex-col gap-1">
+        <div
+          data-testid="pacing-badge"
+          data-pacing={overallStatus}
+          title={
+            warnPct !== null
+              ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
+              : compatLabel
+          }
+          className="flex items-center"
+        >
+          <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)]">
+            <div className="h-full w-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-200 ${barFillClass}`}
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            {warnPct !== null && (
+              <span
+                data-testid="timer-warning-marker"
+                title={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
+                aria-label={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
+                style={{ left: `${warnPct}%` }}
+                className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
+              >
+                <span aria-hidden="true" className="w-[2px] bg-[var(--tp-warn-dot)]" />
+              </span>
+            )}
           </div>
-          {warnPct !== null && (
-            <span
-              data-testid="timer-warning-marker"
-              title={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-              aria-label={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-              style={{ left: `${warnPct}%` }}
-              className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
-            >
-              <span aria-hidden="true" className="w-[2px] bg-[var(--tp-warn-dot)]" />
-            </span>
-          )}
+          <span className="sr-only">{compatEnglish}</span>
         </div>
-        <span className="sr-only">{compatEnglish}</span>
+
+        {hasSlideTarget && slideStatus && (
+          <div
+            data-testid="slide-pacing-bar"
+            data-slide-pacing={slideStatus}
+            title={
+              slideWarnSecDisplay > 0
+                ? `${slideStatusLabel} — ${t.slidePacingBarTooltip.replace('{sec}', String(slideWarnSecDisplay))}`
+                : `${slideStatusLabel} — ${t.slidePacingBarLabel}`
+            }
+            className="flex items-center"
+          >
+            <div className="relative h-[3px] flex-1 bg-[var(--tp-border-hairline)]">
+              <div className="h-full w-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-200 ${slideBarFillClass}`}
+                  style={{ width: `${slideProgressPct}%` }}
+                />
+              </div>
+              {slideWarnPct !== null && (
+                <span
+                  aria-hidden="true"
+                  data-testid="slide-warning-marker"
+                  style={{ left: `${slideWarnPct}%` }}
+                  className="pointer-events-none absolute -top-[1px] -bottom-[1px] w-[1px] -translate-x-1/2 bg-[var(--tp-warn-dot)]/80"
+                />
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Controls: Single Start/Pause Toggle + Reset (Neutral, Never Lit Orange When Stopped) */}

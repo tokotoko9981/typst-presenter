@@ -374,6 +374,8 @@ export interface TranslationDict {
   updaterBlockFullscreen: string;
   pacingWarningLineTooltip: string;
   pacingBarTooltip: string;
+  slidePacingBarLabel: string;
+  slidePacingBarTooltip: string;
   ariaPresenterControls: string;
   ariaCropMode: string;
   ariaJumpToSlide: string;
@@ -752,7 +754,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: 'Audience display connected',
     updaterBlockFullscreen: 'Fullscreen active',
     pacingWarningLineTooltip: 'Warning line ({min} min remaining)',
-    pacingBarTooltip: 'Timeline progress (amber line = {min} min left)',
+    pacingBarTooltip: 'Overall talk progress (amber line = {min} min left)',
+    slidePacingBarLabel: 'Current slide target progress',
+    slidePacingBarTooltip: 'Current slide progress (warns at {sec}s left)',
     ariaPresenterControls: 'Presenter controls',
     ariaCropMode: 'Page split',
     ariaJumpToSlide: 'Jump to slide',
@@ -1130,7 +1134,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: '聴衆画面が接続中',
     updaterBlockFullscreen: 'フルスクリーン中',
     pacingWarningLineTooltip: '残り {min} 分の警告ライン',
-    pacingBarTooltip: '発表時間の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    pacingBarTooltip: '発表全体の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    slidePacingBarLabel: '現在のスライドの目標進捗',
+    slidePacingBarTooltip: '現在のスライドの進捗バー（残り {sec} 秒で警告）',
     ariaPresenterControls: '発表者コントロール',
     ariaCropMode: 'ページ分割',
     ariaJumpToSlide: 'スライド番号へ移動',

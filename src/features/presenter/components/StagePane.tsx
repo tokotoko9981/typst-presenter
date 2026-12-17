@@ -33,7 +33,7 @@ import { isZoomed, zoomAtPoint } from '../../../core/zoom/zoomMath.ts';
 import { BlackoutScreenIcon, WhiteoutScreenIcon } from './CurtainIcons.tsx';
 
 const ICON_BTN_CLASS =
-  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-40';
+  'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-transparent bg-transparent text-[var(--tp-text-primary)] transition-colors hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] disabled:pointer-events-none disabled:opacity-40';
 
 const PEN_COLOR_SWATCHES = [
   { id: 'red', label: 'Red', hex: '#ef4444' },
@@ -144,15 +144,15 @@ export function StagePane({
 }: StagePaneProps) {
   const tallyTone =
     curtainMode === 'black' || curtainMode === 'white' || frozen
-      ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+      ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-panel)] text-[var(--tp-warn)]'
       : audienceConnected
-        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+        ? 'border-[var(--tp-info-border)] bg-[var(--tp-bg-panel)] text-[var(--tp-info)]'
         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)]';
   const tallyDot =
     curtainMode === 'black' || curtainMode === 'white' || frozen
-      ? 'bg-amber-500'
+      ? 'bg-[var(--tp-warn-dot)]'
       : audienceConnected
-        ? 'bg-emerald-500'
+        ? 'bg-[var(--tp-info-dot)]'
         : 'bg-[var(--tp-text-muted)]/50';
   const tallyLabel =
     curtainMode === 'black'
@@ -215,7 +215,7 @@ export function StagePane({
             data-testid="presenter-qr-active-badge"
             className="absolute top-3 left-3 z-20 flex items-center gap-1.5 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--tp-text-primary)]"
           >
-            <QrCode className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+            <QrCode className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
             <span>{t.qrActiveBadge}</span>
             <button
               type="button"
@@ -460,7 +460,7 @@ export function StagePane({
                 className={`inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
                   inkVisible
                     ? 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
-                    : 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    : 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
                 }`}
               >
                 {inkVisible ? (
@@ -494,8 +494,8 @@ export function StagePane({
             onClick={() => onToggleCurtain('black')}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               curtainMode === 'black'
-                ? 'border-red-500/80 bg-red-500/20 text-red-700 dark:text-red-400'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <BlackoutScreenIcon />
@@ -509,8 +509,8 @@ export function StagePane({
             onClick={() => onToggleCurtain('white')}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               curtainMode === 'white'
-                ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <WhiteoutScreenIcon />
@@ -524,8 +524,8 @@ export function StagePane({
             onClick={onToggleFreeze}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               frozen
-                ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <Snowflake className="h-3.5 w-3.5" aria-hidden="true" />
@@ -548,7 +548,7 @@ export function StagePane({
               onClick={() => onToggleTool('laser')}
               className={`relative inline-flex h-full w-7 shrink-0 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
                 pointerTool === 'laser'
-                  ? 'bg-red-500/20 text-red-700 dark:text-red-400'
+                  ? 'bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
                   : 'text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
               }`}
             >
@@ -582,8 +582,8 @@ export function StagePane({
             onClick={() => onToggleTool('spotlight')}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               pointerTool === 'spotlight'
-                ? 'border-amber-500/80 bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <Focus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -599,7 +599,7 @@ export function StagePane({
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               zoomMode || isZoomed(zoomState)
                 ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -613,8 +613,8 @@ export function StagePane({
             onClick={() => onToggleTool('pen')}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               pointerTool === 'pen'
-                ? 'border-red-500/80 bg-red-500/20 text-red-700 dark:text-red-400'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
@@ -637,8 +637,8 @@ export function StagePane({
             onClick={onToggleQrModal}
             className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)] ${
               qrOverlay.visible
-                ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >
             <QrCode className="h-3.5 w-3.5" aria-hidden="true" />

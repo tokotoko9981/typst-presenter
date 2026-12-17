@@ -258,7 +258,7 @@ export function TypstCompileDrawer({
               >
                 {recheckFeedback === 'checked' && !checkingCli ? (
                   <>
-                    <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                    <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
                     <span>{t.typstCliCheckedBadge}</span>
                   </>
                 ) : (
@@ -274,7 +274,7 @@ export function TypstCompileDrawer({
             </div>
 
             {cliStatus?.available ? (
-              <div className="flex items-center gap-1.5 text-emerald-800 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 text-[var(--tp-ok)]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate font-mono" title={displayCliPath ?? undefined}>
                   {cliStatus.version ?? 'typst'} {displayCliPath ? `(${displayCliPath})` : ''}
@@ -285,13 +285,13 @@ export function TypstCompileDrawer({
                 {cliStatus?.error && (
                   <div
                     data-testid="typst-cli-error"
-                    className="border border-red-500/60 bg-red-500/10 px-2.5 py-1.5 font-mono text-[11px] text-red-700 dark:text-red-300"
+                    className="border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--tp-danger)]"
                   >
                     {cliStatus.error}
                   </div>
                 )}
 
-                <p className="text-amber-800 dark:text-amber-300">{t.typstCliMissingGuide}</p>
+                <p className="text-[var(--tp-warn)]">{t.typstCliMissingGuide}</p>
 
                 {/* Primary OS Install Command */}
                 <div className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
@@ -316,7 +316,7 @@ export function TypstCompileDrawer({
                   >
                     {copiedId === installPlan.primary.id ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                        <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
                         <span>{t.typstInstallCopiedBtn}</span>
                       </>
                     ) : (
@@ -353,7 +353,7 @@ export function TypstCompileDrawer({
                         >
                           {copiedId === opt.id ? (
                             <>
-                              <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                              <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
                               <span>{t.typstInstallCopiedBtn}</span>
                             </>
                           ) : (
@@ -424,7 +424,7 @@ export function TypstCompileDrawer({
                     </>
                   ) : applyFeedback === 'applied' ? (
                     <>
-                      <Check className="h-3 w-3 text-emerald-800 dark:text-emerald-400" aria-hidden="true" />
+                      <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
                       <span>{t.typstBinaryAppliedBtn}</span>
                     </>
                   ) : (
@@ -494,7 +494,7 @@ export function TypstCompileDrawer({
                   <button
                     type="button"
                     onClick={onStopWatch}
-                    className="inline-flex items-center gap-1 rounded-[2px] border border-red-500/70 bg-red-500/15 px-2.5 py-1.5 font-medium text-red-700 hover:bg-red-500/20 dark:text-red-400"
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-medium text-[var(--tp-danger)] hover:bg-[var(--tp-bg-hover)]"
                   >
                     <Square className="h-3 w-3" aria-hidden="true" />
                     <span>{t.typstStopWatchBtn}</span>
@@ -512,9 +512,9 @@ export function TypstCompileDrawer({
                 data-build-status={buildStatus}
                 className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                   buildStatus === 'error'
-                    ? 'border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400'
+                    ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
                     : buildStatus === 'ok'
-                      ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+                      ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
                       : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)]'
                 }`}
               >
@@ -529,7 +529,7 @@ export function TypstCompileDrawer({
             </div>
 
             {buildStatus === 'error' && (
-              <div className="mb-2 flex items-start gap-2 border border-amber-500/60 bg-amber-500/15 px-2.5 py-2 text-[11px] text-amber-800 dark:text-amber-300">
+              <div className="mb-2 flex items-start gap-2 border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-2 text-[11px] text-[var(--tp-warn)]">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>{t.typstLiveGuardNotice}</span>
               </div>
@@ -578,8 +578,8 @@ export function TypstCompileDrawer({
                     data-testid="typst-diagnostic-item"
                     className={`border p-2 font-mono text-[11px] ${
                       d.severity === 'error'
-                        ? 'border-red-500/70 bg-red-500/10 text-red-700 dark:text-red-300'
-                        : 'border-amber-500/70 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                        ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                        : 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
                     }`}
                   >
                     {(d.file || d.line !== undefined) && (

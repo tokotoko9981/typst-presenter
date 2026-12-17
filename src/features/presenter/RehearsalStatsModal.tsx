@@ -24,9 +24,9 @@ export interface RehearsalStatsModalProps {
 function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'border border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400';
+      return 'border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]';
     case 'ahead':
-      return 'border border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400';
+      return 'border border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]';
     case 'on-track':
       return 'border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]';
     case 'no-target':
@@ -38,9 +38,9 @@ function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
 function getProgressBarClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'bg-red-500';
+      return 'bg-[var(--tp-danger-dot)]';
     case 'ahead':
-      return 'bg-emerald-500';
+      return 'bg-[var(--tp-ok-dot)]';
     case 'on-track':
       return 'bg-[var(--tp-text-primary)]';
     case 'no-target':
@@ -176,8 +176,8 @@ export function RehearsalStatsModal({
               <span
                 className={`shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                   totalDelta > 0
-                    ? 'border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400'
-                    : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+                    ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                    : 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
                 }`}
               >
                 {t.totalDeltaPrefix} {formatDeltaSeconds(totalDelta)}

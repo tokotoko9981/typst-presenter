@@ -227,8 +227,8 @@ describe('RehearsalStatsModal', () => {
 
     const aheadRow = screen.getByTestId('rehearsal-slide-row-1');
     const overtimeRow = screen.getByTestId('rehearsal-slide-row-2');
-    expect(aheadRow.querySelector('[data-status="ahead"]')?.className).toContain('emerald');
-    expect(overtimeRow.querySelector('[data-status="overtime"]')?.className).toContain('red');
+    expect(aheadRow.querySelector('[data-status="ahead"]')?.className).toContain('--tp-ok');
+    expect(overtimeRow.querySelector('[data-status="overtime"]')?.className).toContain('--tp-danger');
 
     fireEvent.click(overtimeRow);
     expect(onJumpToSlide).toHaveBeenCalledWith(2);

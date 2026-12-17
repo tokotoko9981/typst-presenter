@@ -359,10 +359,10 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
       }),
     });
 
-    expect(screen.getByTestId('timer-warning-badge')).toHaveClass('text-amber-800', 'dark:text-amber-400');
-    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-amber-800', 'dark:text-amber-400');
-    expect(screen.getByTestId('countdown-timer')).toHaveClass('text-amber-800', 'dark:text-amber-400');
-    expect(screen.getByTestId('timer-toggle-button')).toHaveClass('text-emerald-800', 'dark:text-emerald-400');
+    expect(screen.getByTestId('timer-warning-badge')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('countdown-timer')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('timer-toggle-button')).toHaveClass('text-[var(--tp-ok)]');
     expect(screen.getByTestId('pacing-badge')).toHaveAttribute('data-pacing', 'warning');
 
     cleanup();
@@ -372,7 +372,7 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
         pacingStatus: 'overtime',
       }),
     });
-    expect(screen.getByTestId('countdown-timer')).toHaveClass('text-red-700', 'dark:text-red-400');
+    expect(screen.getByTestId('countdown-timer')).toHaveClass('text-[var(--tp-danger)]');
     expect(screen.getByTestId('pacing-badge')).toHaveAttribute('data-pacing', 'overtime');
   });
 
@@ -403,8 +403,8 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
     });
 
     const errText = screen.getByText('Compile failed');
-    expect(errText).toHaveClass('text-red-700', 'dark:text-red-400');
-    expect(screen.getByTestId('updater-blocked-reason')).toHaveClass('text-amber-800', 'dark:text-amber-400');
+    expect(errText).toHaveClass('text-[var(--tp-danger)]');
+    expect(screen.getByTestId('updater-blocked-reason')).toHaveClass('text-[var(--tp-warn)]');
   });
 
   it('applies WCAG AA light-theme signal classes in StagePane and keeps stage-context-bar bottom-9', () => {
@@ -415,13 +415,13 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
       qrOverlay: { visible: true, url: 'https://example.com' },
     });
 
-    expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-amber-800', 'dark:text-amber-300');
+    expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('stage-context-bar')).toHaveClass('bottom-9');
-    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-emerald-800', 'dark:text-emerald-400');
+    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-[var(--tp-ok)]');
 
     cleanup();
     renderStagePane({ audienceConnected: true });
-    expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-emerald-800', 'dark:text-emerald-400');
+    expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-[var(--tp-info)]');
   });
 
   it('applies WCAG AA light-theme signal classes and narrow-width layout in MasterBar', () => {
@@ -436,18 +436,12 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Presenter controls' });
     expect(toolbar).toHaveClass('h-10');
-    expect(screen.getByTestId('guard-active-indicator')).toHaveClass(
-      'text-amber-800',
-      'dark:text-amber-300',
-    );
+    expect(screen.getByTestId('guard-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
     const guardMenuItem = screen.getByTestId('guard-toggle');
     expect(guardMenuItem).toHaveAttribute('role', 'menuitemcheckbox');
     expect(guardMenuItem).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByTestId('typst-status-badge')).toHaveClass('text-red-700', 'dark:text-red-400');
-    expect(screen.getByTestId('audience-status').closest('button')).toHaveClass(
-      'text-emerald-800',
-      'dark:text-emerald-400',
-    );
+    expect(screen.getByTestId('typst-status-badge')).toHaveClass('text-[var(--tp-danger)]');
+    expect(screen.getByTestId('audience-status').closest('button')).toHaveClass('text-[var(--tp-info)]');
   });
 });
 

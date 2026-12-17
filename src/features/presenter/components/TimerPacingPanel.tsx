@@ -139,11 +139,11 @@ export function TimerPacingPanel({
       : null;
   const barFillClass =
     effectiveSnapshot.pacingStatus === 'overtime'
-      ? 'bg-red-500'
+      ? 'bg-[var(--tp-danger-dot)]'
       : effectiveSnapshot.pacingStatus === 'warning'
-        ? 'bg-amber-500'
+        ? 'bg-[var(--tp-warn-dot)]'
         : effectiveSnapshot.pacingStatus === 'ahead'
-          ? 'bg-emerald-500'
+          ? 'bg-[var(--tp-ok-dot)]'
           : 'bg-[var(--tp-text-primary)]';
   const compatLabel =
     effectiveSnapshot.pacingStatus === 'overtime'
@@ -186,7 +186,7 @@ export function TimerPacingPanel({
               data-status="warning"
               data-warning="true"
               data-testid="timer-warning-badge"
-              className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-800 dark:text-amber-400"
+              className="rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[var(--tp-warn)]"
             >
               {t.warn}
             </span>
@@ -198,7 +198,7 @@ export function TimerPacingPanel({
             <span
               data-testid="chime-active-indicator"
               title={t.chimeToggleTooltip}
-              className="inline-flex items-center text-amber-800 dark:text-amber-400"
+              className="inline-flex items-center text-[var(--tp-warn)]"
             >
               <Bell className="h-3 w-3" aria-hidden="true" />
             </span>
@@ -297,7 +297,7 @@ export function TimerPacingPanel({
                     onClick={onToggleChime}
                     className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-medium transition-colors ${
                       chimeEnabled
-                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
                         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
                     }`}
                   >
@@ -367,9 +367,9 @@ export function TimerPacingPanel({
             data-testid="countdown-timer"
             className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
               effectiveSnapshot.remainingMs < 0
-                ? 'text-red-700 dark:text-red-400 overtime'
+                ? 'text-[var(--tp-danger)] overtime'
                 : effectiveSnapshot.lastMinutesWarning
-                  ? 'text-amber-800 dark:text-amber-400 warning'
+                  ? 'text-[var(--tp-warn)] warning'
                   : 'text-[var(--tp-text-primary)]'
             }`}
           >
@@ -415,9 +415,9 @@ export function TimerPacingPanel({
               data-testid="countdown-timer"
               className={`font-semibold ${
                 effectiveSnapshot.remainingMs < 0
-                  ? 'text-red-700 dark:text-red-400 overtime'
+                  ? 'text-[var(--tp-danger)] overtime'
                   : effectiveSnapshot.lastMinutesWarning
-                    ? 'text-amber-800 dark:text-amber-400 warning'
+                    ? 'text-[var(--tp-warn)] warning'
                     : 'text-[var(--tp-text-primary)]'
               }`}
             >
@@ -465,7 +465,7 @@ export function TimerPacingPanel({
               style={{ left: `${warnPct}%` }}
               className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
             >
-              <span aria-hidden="true" className="w-[2px] bg-amber-500/90" />
+              <span aria-hidden="true" className="w-[2px] bg-[var(--tp-warn-dot)]" />
             </span>
           )}
         </div>
@@ -480,12 +480,12 @@ export function TimerPacingPanel({
           onClick={onToggleTimerRunning}
           className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium transition-colors ${
             timerRunning
-              ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+              ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)] hover:bg-[var(--tp-bg-hover)]'
               : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
           }`}
         >
           {timerRunning && (
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--tp-ok-dot)]" />
           )}
           <span>{timerRunning ? t.pause : t.start}</span>
         </button>

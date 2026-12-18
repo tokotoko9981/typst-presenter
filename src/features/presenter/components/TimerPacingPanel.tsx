@@ -136,9 +136,9 @@ export function TimerPacingPanel({
   const overallStatus = effectiveSnapshot.overallPacingStatus ?? effectiveSnapshot.pacingStatus;
   const barFillClass =
     overallStatus === 'overtime'
-      ? 'bg-[var(--tp-danger-dot)]'
+      ? 'bg-[var(--tp-danger-dot)] tp-bar-overtime'
       : overallStatus === 'warning'
-        ? 'bg-[var(--tp-warn-dot)]'
+        ? 'bg-[var(--tp-warn-dot)] tp-bar-warning'
         : 'bg-[var(--tp-text-primary)]';
   const compatLabel =
     overallStatus === 'overtime'
@@ -166,9 +166,9 @@ export function TimerPacingPanel({
   const slideWarnWindowMs = effectiveSnapshot.slideWarningWindowMs ?? 0;
   const slideBarFillClass =
     slideStatus === 'overtime'
-      ? 'bg-[var(--tp-danger-dot)]'
+      ? 'bg-[var(--tp-danger-dot)] tp-bar-overtime'
       : slideStatus === 'warning'
-        ? 'bg-[var(--tp-warn-dot)]'
+        ? 'bg-[var(--tp-warn-dot)] tp-bar-warning'
         : 'bg-[var(--tp-text-primary)]/50';
   const slideStatusLabel =
     slideStatus === 'overtime'

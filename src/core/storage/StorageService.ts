@@ -199,6 +199,9 @@ export function sanitizePresenterPrefs(raw: unknown): PresenterPrefs {
   if (obj.theme === 'dark' || obj.theme === 'light') {
     sanitized.theme = obj.theme;
   }
+  if (typeof obj.colorblindSafe === 'boolean') {
+    sanitized.colorblindSafe = obj.colorblindSafe;
+  }
 
   return sanitized;
 }

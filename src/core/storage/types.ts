@@ -62,6 +62,7 @@ export interface PresenterPrefs {
   activeDeckId: string | null;
   locale?: 'ja' | 'en';
   theme?: 'dark' | 'light';
+  colorblindSafe?: boolean;
   chimeEnabled?: boolean;
   chimeVolume?: number;
   audienceProgressBar?: boolean;

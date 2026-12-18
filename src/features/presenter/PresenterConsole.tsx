@@ -22,6 +22,8 @@ export function PresenterConsole() {
     t,
     theme,
     toggleTheme,
+    colorblindSafe,
+    toggleColorblindSafe,
     ui,
     paneSplit,
     deck,
@@ -131,6 +133,8 @@ export function PresenterConsole() {
         updaterAvailableVersion={updater.availableUpdate?.version ?? null}
         onCheckForUpdates={() => void updater.checkForUpdates()}
         onToggleTheme={toggleTheme}
+        colorblindSafe={colorblindSafe}
+        onToggleColorblindSafe={toggleColorblindSafe}
         onToggleLocale={toggleLocale}
       />
 

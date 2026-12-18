@@ -63,6 +63,8 @@ export interface TranslationDict {
   qrHideFromAudience: string;
   qrActiveBadge: string;
   progressBarToggle: string;
+  colorblindToggle: string;
+  colorblindToggleTooltip: string;
   chimeLabel: string;
   chimeToggleTooltip: string;
   chimeVolumeLabel: string;
@@ -441,6 +443,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrHideFromAudience: 'Hide from Audience',
     qrActiveBadge: 'QR Active',
     progressBarToggle: 'Audience Progress Bar',
+    colorblindToggle: 'Colorblind-safe mode',
+    colorblindToggleTooltip: 'Use a colorblind-safe palette and pattern cues on pacing bars',
     chimeLabel: 'Chime',
     chimeToggleTooltip: 'Toggle conference timer chime (1=warn, 2=end, 3=+1m)',
     chimeVolumeLabel: 'Chime volume',
@@ -824,6 +828,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrHideFromAudience: '聴衆画面から消す',
     qrActiveBadge: 'QR 投影中',
     progressBarToggle: '聴衆画面のプログレスバー',
+    colorblindToggle: '色覚対応モード',
+    colorblindToggleTooltip: '色覚多様性に配慮した配色とバーのパターン表示に切り替えます',
     chimeLabel: 'チャイム',
     chimeToggleTooltip: '学会チャイムを切替（警告: 1鈴 / 終了: 2鈴 / +1分: 3鈴）',
     chimeVolumeLabel: 'チャイム音量',

@@ -84,6 +84,8 @@ export interface MasterBarProps {
   updaterAvailableVersion?: string | null;
   onCheckForUpdates?: () => void;
   onToggleTheme: () => void;
+  colorblindSafe?: boolean;
+  onToggleColorblindSafe?: () => void;
   onToggleLocale: () => void;
 }
 
@@ -138,6 +140,8 @@ export function MasterBar({
   updaterAvailableVersion = null,
   onCheckForUpdates,
   onToggleTheme,
+  colorblindSafe = false,
+  onToggleColorblindSafe,
   onToggleLocale,
 }: MasterBarProps) {
   const showTypstBadge =
@@ -280,6 +284,28 @@ export function MasterBar({
                   {audienceProgressBar ? 'ON' : 'OFF'}
                 </span>
               </button>
+
+              {onToggleColorblindSafe && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  data-testid="colorblind-toggle"
+                  aria-label={t.colorblindToggle}
+                  title={t.colorblindToggleTooltip}
+                  aria-checked={colorblindSafe}
+                  onClick={onToggleColorblindSafe}
+                  className="flex w-full items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-3 py-1.5 text-left hover:bg-[var(--tp-bg-hover)]"
+                >
+                  <span className="truncate">{t.colorblindToggle}</span>
+                  <span
+                    className={`shrink-0 font-mono text-[10px] font-semibold uppercase ${
+                      colorblindSafe ? 'text-[var(--tp-ok)]' : 'text-[var(--tp-text-muted)]'
+                    }`}
+                  >
+                    {colorblindSafe ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

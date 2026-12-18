@@ -2,13 +2,14 @@
 import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
 import { TRANSLATIONS } from '../../src/core/i18n/translations.ts';
 import type { PdfEngine } from '../../src/core/pdf/PdfEngine.ts';
 import type { AppUpdateHandle } from '../../src/core/platform/DesktopBridge.ts';
+import { applyColorblindToDocument } from '../../src/core/theme/ThemeContext.tsx';
 import type { TimerSnapshot } from '../../src/core/timer/types.ts';
 import { DEFAULT_ZOOM_STATE } from '../../src/core/zoom/zoomMath.ts';
 import { MasterBar, type MasterBarProps } from '../../src/features/presenter/components/MasterBar.tsx';
@@ -457,5 +458,82 @@ describe('PR-6 [H-15] Narrow-width clipping prevention in SpeakerNotesPanel', ()
     const editBtn = screen.getByRole('button', { name: TRANSLATIONS.en.editNotesBtn });
     expect(editBtn).toHaveClass('shrink-0');
     expect(editBtn.parentElement).toHaveClass('shrink-0');
+  });
+});
+
+describe('Colorblind-safe mode (lightweight ON/OFF customization)', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.colorblind;
+  });
+
+  it('defines light and dark CUD token overrides and pacing bar pattern classes in src/index.css', () => {
+    const css = readSource('src/index.css');
+    expect(css).toContain('html[data-colorblind="true"]');
+    expect(css).toContain('html.dark[data-colorblind="true"]');
+    expect(css).toContain('.tp-bar-warning');
+    expect(css).toContain('.tp-bar-overtime');
+  });
+
+  it('toggles document.documentElement.dataset.colorblind via applyColorblindToDocument', () => {
+    applyColorblindToDocument(true);
+    expect(document.documentElement.dataset.colorblind).toBe('true');
+
+    applyColorblindToDocument(false);
+    expect(document.documentElement.dataset.colorblind).toBeUndefined();
+  });
+
+  it('renders colorblind-toggle menuitemcheckbox in MasterBar and invokes onToggleColorblindSafe', () => {
+    const onToggle = vi.fn();
+    renderMasterBar({
+      masterMenuOpen: true,
+      colorblindSafe: false,
+      onToggleColorblindSafe: onToggle,
+    });
+
+    const toggleItem = screen.getByTestId('colorblind-toggle');
+    expect(toggleItem).toHaveAttribute('role', 'menuitemcheckbox');
+    expect(toggleItem).toHaveAttribute('aria-checked', 'false');
+    expect(toggleItem).toHaveTextContent('OFF');
+
+    fireEvent.click(toggleItem);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderMasterBar({
+      masterMenuOpen: true,
+      colorblindSafe: true,
+      onToggleColorblindSafe: onToggle,
+    });
+    const activeItem = screen.getByTestId('colorblind-toggle');
+    expect(activeItem).toHaveAttribute('aria-checked', 'true');
+    expect(activeItem).toHaveTextContent('ON');
+  });
+
+  it('applies non-color pattern hook classes on TimerPacingPanel bars only in warning and overtime states', () => {
+    const { container: okContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({ pacingStatus: 'on-track' }),
+    });
+    expect(okContainer.querySelector('.tp-bar-warning')).toBeNull();
+    expect(okContainer.querySelector('.tp-bar-overtime')).toBeNull();
+    cleanup();
+
+    const { container: warnContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({
+        remainingMs: 30_000,
+        lastMinutesWarning: true,
+        pacingStatus: 'warning',
+      }),
+    });
+    expect(warnContainer.querySelector('.tp-bar-warning')).not.toBeNull();
+    expect(warnContainer.querySelector('.tp-bar-overtime')).toBeNull();
+    cleanup();
+
+    const { container: overContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({
+        remainingMs: -5_000,
+        pacingStatus: 'overtime',
+      }),
+    });
+    expect(overContainer.querySelector('.tp-bar-overtime')).not.toBeNull();
   });
 });

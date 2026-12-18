@@ -220,7 +220,7 @@ describe('RehearsalStatsModal', () => {
     const modal = screen.getByTestId('rehearsal-stats-modal');
     expect(modal).toHaveAttribute('role', 'dialog');
     expect(modal).toHaveAttribute('aria-modal', 'true');
-    expect(modal).toHaveAttribute('aria-label', 'Rehearsal timing analytics');
+    expect(modal).toHaveAttribute('aria-label', 'Rehearsal Timing Analytics');
     expect(screen.getByTestId('rehearsal-total-actual')).toHaveTextContent('01:35');
     expect(screen.getByTestId('rehearsal-total-target')).toHaveTextContent('01:30');
     expect(screen.getByTestId('rehearsal-slides-visited')).toHaveTextContent('2 / 3');

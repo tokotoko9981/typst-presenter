@@ -131,13 +131,8 @@ export function TimerPacingPanel({
 
   const targetMs = Math.max(1, effectiveSnapshot.countdownTargetMs);
   const progressPct = Math.min(100, Math.max(0, (effectiveSnapshot.totalElapsedMs / targetMs) * 100));
-  const warnPct =
-    lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes
-      ? Math.max(
-          0,
-          Math.min(100, ((countdownMinutes - lastMinutesWarning) / countdownMinutes) * 100),
-        )
-      : null;
+  const hasOverallWarnWindow =
+    lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes;
   const overallStatus = effectiveSnapshot.overallPacingStatus ?? effectiveSnapshot.pacingStatus;
   const barFillClass =
     overallStatus === 'overtime'
@@ -169,22 +164,12 @@ export function TimerPacingPanel({
     ? Math.min(100, Math.max(0, (effectiveSnapshot.slideElapsedMs / effectiveSnapshot.slideTargetMs) * 100))
     : 0;
   const slideWarnWindowMs = effectiveSnapshot.slideWarningWindowMs ?? 0;
-  const slideWarnPct =
-    hasSlideTarget && slideWarnWindowMs > 0 && slideWarnWindowMs < effectiveSnapshot.slideTargetMs
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            ((effectiveSnapshot.slideTargetMs - slideWarnWindowMs) / effectiveSnapshot.slideTargetMs) * 100,
-          ),
-        )
-      : null;
   const slideBarFillClass =
     slideStatus === 'overtime'
       ? 'bg-[var(--tp-danger-dot)]'
       : slideStatus === 'warning'
         ? 'bg-[var(--tp-warn-dot)]'
-        : 'bg-[var(--tp-text-primary)]/70';
+        : 'bg-[var(--tp-text-primary)]/50';
   const slideStatusLabel =
     slideStatus === 'overtime'
       ? t.pacingOvertime
@@ -212,16 +197,6 @@ export function TimerPacingPanel({
           >
             {primaryTimerView === 'remaining' ? t.remaining : t.elapsed}
           </button>
-          {effectiveSnapshot.lastMinutesWarning && (
-            <span
-              data-status="warning"
-              data-warning="true"
-              data-testid="timer-warning-badge"
-              className="rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium leading-none text-[var(--tp-warn)]"
-            >
-              {t.warn}
-            </span>
-          )}
         </div>
 
         <div ref={timerSettingsRef} className="relative flex items-center gap-1.5">
@@ -477,12 +452,12 @@ export function TimerPacingPanel({
       </div>
 
       {/* Horizontal Timeline Pacing Bars (Overall + Optional Per-Slide Target) */}
-      <div className="my-2 flex flex-col gap-1">
+      <div className="my-2 flex flex-col gap-1.5">
         <div
           data-testid="pacing-badge"
           data-pacing={overallStatus}
           title={
-            warnPct !== null
+            hasOverallWarnWindow
               ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
               : compatLabel
           }
@@ -495,17 +470,6 @@ export function TimerPacingPanel({
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            {warnPct !== null && (
-              <span
-                data-testid="timer-warning-marker"
-                title={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-                aria-label={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-                style={{ left: `${warnPct}%` }}
-                className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
-              >
-                <span aria-hidden="true" className="w-[2px] bg-[var(--tp-warn-dot)]" />
-              </span>
-            )}
           </div>
           <span className="sr-only">{compatEnglish}</span>
         </div>
@@ -521,21 +485,13 @@ export function TimerPacingPanel({
             }
             className="flex items-center"
           >
-            <div className="relative h-[3px] flex-1 bg-[var(--tp-border-hairline)]">
+            <div className="relative h-1 flex-1 bg-[var(--tp-border-hairline)]">
               <div className="h-full w-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-200 ${slideBarFillClass}`}
                   style={{ width: `${slideProgressPct}%` }}
                 />
               </div>
-              {slideWarnPct !== null && (
-                <span
-                  aria-hidden="true"
-                  data-testid="slide-warning-marker"
-                  style={{ left: `${slideWarnPct}%` }}
-                  className="pointer-events-none absolute -top-[1px] -bottom-[1px] w-[1px] -translate-x-1/2 bg-[var(--tp-warn-dot)]/80"
-                />
-              )}
             </div>
           </div>
         )}

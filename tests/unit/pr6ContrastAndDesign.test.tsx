@@ -359,7 +359,9 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
       }),
     });
 
-    expect(screen.getByTestId('timer-warning-badge')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.queryByTestId('timer-warning-badge')).toBeNull();
+    expect(screen.queryByTestId('timer-warning-marker')).toBeNull();
+    expect(screen.queryByTestId('slide-warning-marker')).toBeNull();
     expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('countdown-timer')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('timer-toggle-button')).toHaveClass('text-[var(--tp-ok)]');

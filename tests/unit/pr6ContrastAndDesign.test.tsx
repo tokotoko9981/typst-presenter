@@ -573,14 +573,17 @@ describe('Colorblind-safe mode (lightweight ON/OFF customization)', () => {
       showCurrentClock: false,
       timerSnapshot: createTimerSnapshot({
         slideTargetMs: 60_000,
-        slideElapsedMs: 15_000,
-        slidePacingStatus: 'on-track',
+        slideElapsedMs: 75_000,
+        slidePacingStatus: 'overtime',
       }),
     });
 
     expect(screen.queryByTestId('wall-clock')).toBeNull();
     expect(screen.queryByTestId('slide-pacing-bar')).toBeNull();
     expect(screen.getByTestId('pacing-badge')).toBeInTheDocument();
-    expect(screen.getByTestId('slide-elapsed')).toBeInTheDocument();
+    const slideElapsed = screen.getByTestId('slide-elapsed');
+    expect(slideElapsed).toBeInTheDocument();
+    expect(slideElapsed.className).toContain('text-[var(--tp-text-primary)]');
+    expect(slideElapsed.className).not.toContain('text-[var(--tp-danger)]');
   });
 });

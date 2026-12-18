@@ -137,8 +137,15 @@ export function TimerPacingPanel({
     ? computeTimerSnapshot({ ...timerClockState, nowMs: effectiveNowMs })
     : timerSnapshot;
 
+  const displayTotalMs = timerRunning
+    ? Math.floor(effectiveSnapshot.totalElapsedMs / 1000) * 1000
+    : effectiveSnapshot.totalElapsedMs;
+  const displaySlideMs = timerRunning
+    ? Math.floor(effectiveSnapshot.slideElapsedMs / 1000) * 1000
+    : effectiveSnapshot.slideElapsedMs;
+
   const targetMs = Math.max(1, effectiveSnapshot.countdownTargetMs);
-  const progressPct = Math.min(100, Math.max(0, (effectiveSnapshot.totalElapsedMs / targetMs) * 100));
+  const progressPct = Math.min(100, Math.max(0, (displayTotalMs / targetMs) * 100));
   const hasOverallWarnWindow =
     lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes;
   const overallStatus = effectiveSnapshot.overallPacingStatus ?? effectiveSnapshot.pacingStatus;
@@ -168,9 +175,30 @@ export function TimerPacingPanel({
           ? 'overtime'
           : 'on-track'))
     : null;
+  const effectiveSlideStatus = showSlidePacingBar ? slideStatus : null;
   const slideProgressPct = hasSlideTarget
-    ? Math.min(100, Math.max(0, (effectiveSnapshot.slideElapsedMs / effectiveSnapshot.slideTargetMs) * 100))
+    ? Math.min(100, Math.max(0, (displaySlideMs / effectiveSnapshot.slideTargetMs) * 100))
     : 0;
+  const prevProgressPctRef = useRef(progressPct);
+  const isOverallResetting = progressPct < prevProgressPctRef.current;
+  useEffect(() => {
+    prevProgressPctRef.current = progressPct;
+  }, [progressPct]);
+
+  const prevSlideProgressPctRef = useRef(slideProgressPct);
+  const isSlideResetting = slideProgressPct < prevSlideProgressPctRef.current;
+  useEffect(() => {
+    prevSlideProgressPctRef.current = slideProgressPct;
+  }, [slideProgressPct]);
+
+  const overallMotionClass =
+    timerRunning && !isOverallResetting
+      ? 'transition-[clip-path] duration-1000 ease-linear motion-reduce:transition-none'
+      : 'transition-none';
+  const slideMotionClass =
+    timerRunning && !isSlideResetting
+      ? 'transition-[clip-path] duration-1000 ease-linear motion-reduce:transition-none'
+      : 'transition-none';
   const slideWarnWindowMs = effectiveSnapshot.slideWarningWindowMs ?? 0;
   const slideBarFillClass =
     slideStatus === 'overtime'
@@ -433,10 +461,10 @@ export function TimerPacingPanel({
       </button>
 
       {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
+      <div className="flex h-4 min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden whitespace-nowrap font-mono text-[11px] leading-4 tabular-nums text-[var(--tp-text-muted)]">
         {showCurrentClock && (
           <>
-            <span className="whitespace-nowrap">
+            <span className="shrink-0 whitespace-nowrap">
               {t.timerShortClock}{' '}
               <strong
                 data-testid="wall-clock"
@@ -448,7 +476,7 @@ export function TimerPacingPanel({
           </>
         )}
         {primaryTimerView === 'remaining' ? (
-          <span className="whitespace-nowrap">
+          <span className="shrink-0 whitespace-nowrap">
             {t.timerShortElapsed}{' '}
             <strong
               data-testid="elapsed-timer"
@@ -459,7 +487,7 @@ export function TimerPacingPanel({
             </strong>
           </span>
         ) : (
-          <span className="whitespace-nowrap">
+          <span className="shrink-0 whitespace-nowrap">
             {t.timerShortRemaining}{' '}
             <strong
               data-testid="countdown-timer"
@@ -475,14 +503,14 @@ export function TimerPacingPanel({
             </strong>
           </span>
         )}{' '}
-        <span className="whitespace-nowrap">
+        <span className="shrink-0 whitespace-nowrap">
           {t.timerShortSlide}{' '}
           <strong
             data-testid="slide-elapsed"
             className={`font-semibold ${
-              slideStatus === 'overtime'
+              effectiveSlideStatus === 'overtime'
                 ? 'text-[var(--tp-danger)]'
-                : slideStatus === 'warning'
+                : effectiveSlideStatus === 'warning'
                   ? 'text-[var(--tp-warn)]'
                   : 'text-[var(--tp-text-primary)]'
             }`}
@@ -496,7 +524,7 @@ export function TimerPacingPanel({
       </div>
 
       {/* Horizontal Timeline Pacing Bars (Overall + Optional Per-Slide Target) */}
-      <div className="my-2 flex flex-col gap-1.5">
+      <div className="my-2 flex h-4 shrink-0 flex-col justify-start gap-1.5">
         <div
           data-testid="pacing-badge"
           data-pacing={overallStatus}
@@ -505,13 +533,13 @@ export function TimerPacingPanel({
               ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
               : compatLabel
           }
-          className="flex items-center"
+          className="flex shrink-0 items-center"
         >
-          <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)]">
+          <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)] [contain:strict]">
             <div className="h-full w-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-200 ${barFillClass}`}
-                style={{ width: `${progressPct}%` }}
+                className={`h-full w-full ${overallMotionClass} ${barFillClass}`}
+                style={{ clipPath: `inset(0 ${100 - progressPct}% 0 0)` }}
               />
             </div>
           </div>
@@ -527,13 +555,13 @@ export function TimerPacingPanel({
                 ? `${slideStatusLabel} — ${t.slidePacingBarTooltip.replace('{sec}', String(slideWarnSecDisplay))}`
                 : `${slideStatusLabel} — ${t.slidePacingBarLabel}`
             }
-            className="flex items-center"
+            className="flex shrink-0 items-center"
           >
-            <div className="relative h-1 flex-1 bg-[var(--tp-border-hairline)]">
+            <div className="relative h-1 flex-1 bg-[var(--tp-border-hairline)] [contain:strict]">
               <div className="h-full w-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-200 ${slideBarFillClass}`}
-                  style={{ width: `${slideProgressPct}%` }}
+                  className={`h-full w-full ${slideMotionClass} ${slideBarFillClass}`}
+                  style={{ clipPath: `inset(0 ${100 - slideProgressPct}% 0 0)` }}
                 />
               </div>
             </div>

@@ -117,6 +117,29 @@ describe('TypstCompileDrawer custom binary path & OS install copy', () => {
     );
   });
 
+  it('shows localized re-auth guidance and Use Auto-Detect button instead of install commands on custom binary auth error', () => {
+    const onClearTypstBinaryPath = vi.fn();
+    renderDrawer({
+      typstBinaryPath: 'C:\\Custom\\typst.exe',
+      onClearTypstBinaryPath,
+      cliStatus: {
+        available: false,
+        version: null,
+        path: 'C:\\Custom\\typst.exe',
+        source: 'custom',
+        error:
+          'Access denied: Custom Typst binary is not authorized; select it via Browse (C:\\Custom\\typst.exe)',
+      },
+    });
+
+    const errBox = screen.getByTestId('typst-cli-error');
+    expect(errBox.textContent).toMatch(/re-select this custom typst binary|再起動後はセキュリティのため/);
+    expect(screen.queryByTestId('typst-install-primary-command')).toBeNull();
+
+    fireEvent.click(screen.getByTestId('typst-binary-use-auto-btn'));
+    expect(onClearTypstBinaryPath).toHaveBeenCalledTimes(1);
+  });
+
   it('shows checking and applied feedback on Apply button and disables picker buttons while dialogs are opening', async () => {
     let resolveApply!: (val: TypstCompileDrawerProps['cliStatus']) => void;
     const onApplyTypstBinaryPath = vi.fn(

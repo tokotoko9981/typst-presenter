@@ -306,6 +306,23 @@ fn default_typst_search_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+pub fn is_same_as_known_typst_in_dirs(validated: &Path, dirs: &[PathBuf]) -> bool {
+    let Ok(canonical_validated) = std::fs::canonicalize(validated) else {
+        return false;
+    };
+    for dir in dirs {
+        let candidate = dir.join(TYPST_EXE_NAME);
+        if candidate.is_file() {
+            if let Ok(canonical_candidate) = std::fs::canonicalize(&candidate) {
+                if canonical_candidate == canonical_validated {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 pub fn resolve_typst_command_with_allowlist(
     custom_path: Option<&str>,
     allowed_binaries: Option<&AllowedTypstBinariesState>,
@@ -313,7 +330,10 @@ pub fn resolve_typst_command_with_allowlist(
     if let Some(raw) = normalize_custom_typst_path(custom_path) {
         let validated = validate_custom_typst_path(&raw)?;
         if let Some(allowlist) = allowed_binaries {
-            if !allowlist.is_allowed_binary(&validated)? {
+            let allowed_by_user = allowlist.is_allowed_binary(&validated)?;
+            let matches_default = !allowed_by_user
+                && is_same_as_known_typst_in_dirs(&validated, &default_typst_search_dirs());
+            if !allowed_by_user && !matches_default {
                 return Err(format!(
                     "Access denied: Custom Typst binary is not authorized; select it via Browse ({})",
                     validated.display()
@@ -720,6 +740,28 @@ mod tests {
         assert_eq!(invocations, 1, "expected exactly 1 --version invocation on cache miss");
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn is_same_as_known_typst_in_dirs_matches_only_known_dirs() {
+        let known_dir = unique_temp_dir("tp-typst-known-dir");
+        let unknown_dir = unique_temp_dir("tp-typst-unknown-dir");
+        std::fs::create_dir_all(&known_dir).unwrap();
+        std::fs::create_dir_all(&unknown_dir).unwrap();
+
+        let known_bin = known_dir.join(TYPST_EXE_NAME);
+        let unknown_bin = unknown_dir.join(TYPST_EXE_NAME);
+        std::fs::write(&known_bin, b"stub").unwrap();
+        std::fs::write(&unknown_bin, b"stub").unwrap();
+
+        let known_canon = std::fs::canonicalize(&known_bin).unwrap();
+        let unknown_canon = std::fs::canonicalize(&unknown_bin).unwrap();
+
+        assert!(is_same_as_known_typst_in_dirs(&known_canon, &[known_dir.clone()]));
+        assert!(!is_same_as_known_typst_in_dirs(&unknown_canon, &[known_dir.clone()]));
+
+        let _ = std::fs::remove_dir_all(&known_dir);
+        let _ = std::fs::remove_dir_all(&unknown_dir);
     }
 
     #[cfg(windows)]

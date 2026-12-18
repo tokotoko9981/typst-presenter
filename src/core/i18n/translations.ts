@@ -245,6 +245,8 @@ export interface TranslationDict {
   typstBinaryAppliedBtn: string;
   typstBinaryCheckingBtn: string;
   typstBinaryClearBtn: string;
+  typstBinaryReauthGuide: string;
+  typstBinaryUseAutoBtn: string;
   typstDialogOpeningBtn: string;
   typstCliCheckedBadge: string;
   typstInstallCopyBtn: string;
@@ -623,6 +625,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: 'Applied',
     typstBinaryCheckingBtn: 'Checking...',
     typstBinaryClearBtn: 'Clear',
+    typstBinaryReauthGuide:
+      'For security, re-select this custom typst binary via Browse after restarting, or switch back to auto-detection.',
+    typstBinaryUseAutoBtn: 'Use Auto-Detect',
     typstDialogOpeningBtn: 'Opening...',
     typstCliCheckedBadge: 'Verified',
     typstInstallCopyBtn: 'Copy',
@@ -1003,6 +1008,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: '適用済',
     typstBinaryCheckingBtn: '確認中...',
     typstBinaryClearBtn: 'クリア',
+    typstBinaryReauthGuide:
+      'セキュリティ保護のため、再起動後は「参照」から typst を選び直すか、「自動検出に戻す」を押してください。',
+    typstBinaryUseAutoBtn: '自動検出に戻す',
     typstDialogOpeningBtn: '開いています...',
     typstCliCheckedBadge: '確認済',
     typstInstallCopyBtn: 'コピー',

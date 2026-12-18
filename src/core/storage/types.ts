@@ -63,6 +63,8 @@ export interface PresenterPrefs {
   locale?: 'ja' | 'en';
   theme?: 'dark' | 'light';
   colorblindSafe?: boolean;
+  showSlidePacingBar?: boolean;
+  showCurrentClock?: boolean;
   chimeEnabled?: boolean;
   chimeVolume?: number;
   audienceProgressBar?: boolean;

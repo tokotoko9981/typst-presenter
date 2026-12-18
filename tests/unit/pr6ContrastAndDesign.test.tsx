@@ -536,4 +536,51 @@ describe('Colorblind-safe mode (lightweight ON/OFF customization)', () => {
     });
     expect(overContainer.querySelector('.tp-bar-overtime')).not.toBeNull();
   });
+
+  it('toggles per-slide pacing bar and current clock visibility via TimerPacingPanel settings', () => {
+    const onChangeShowSlidePacingBar = vi.fn();
+    const onChangeShowCurrentClock = vi.fn();
+
+    renderTimerPanel({
+      timerSettingsOpen: true,
+      showSlidePacingBar: true,
+      showCurrentClock: true,
+      onChangeShowSlidePacingBar,
+      onChangeShowCurrentClock,
+      timerSnapshot: createTimerSnapshot({
+        slideTargetMs: 60_000,
+        slideElapsedMs: 15_000,
+        slidePacingStatus: 'on-track',
+      }),
+    });
+
+    expect(screen.getByTestId('wall-clock')).toBeInTheDocument();
+    expect(screen.getByTestId('slide-pacing-bar')).toBeInTheDocument();
+
+    const slideBarCheckbox = screen.getByTestId('toggle-slide-pacing-bar');
+    const clockCheckbox = screen.getByTestId('toggle-current-clock');
+    expect(slideBarCheckbox).toBeChecked();
+    expect(clockCheckbox).toBeChecked();
+
+    fireEvent.click(slideBarCheckbox);
+    fireEvent.click(clockCheckbox);
+    expect(onChangeShowSlidePacingBar).toHaveBeenCalledWith(false);
+    expect(onChangeShowCurrentClock).toHaveBeenCalledWith(false);
+
+    cleanup();
+    renderTimerPanel({
+      showSlidePacingBar: false,
+      showCurrentClock: false,
+      timerSnapshot: createTimerSnapshot({
+        slideTargetMs: 60_000,
+        slideElapsedMs: 15_000,
+        slidePacingStatus: 'on-track',
+      }),
+    });
+
+    expect(screen.queryByTestId('wall-clock')).toBeNull();
+    expect(screen.queryByTestId('slide-pacing-bar')).toBeNull();
+    expect(screen.getByTestId('pacing-badge')).toBeInTheDocument();
+    expect(screen.getByTestId('slide-elapsed')).toBeInTheDocument();
+  });
 });

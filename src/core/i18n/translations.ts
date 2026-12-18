@@ -65,6 +65,8 @@ export interface TranslationDict {
   progressBarToggle: string;
   colorblindToggle: string;
   colorblindToggleTooltip: string;
+  showSlidePacingBarToggle: string;
+  showCurrentClockToggle: string;
   chimeLabel: string;
   chimeToggleTooltip: string;
   chimeVolumeLabel: string;
@@ -445,6 +447,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     progressBarToggle: 'Audience Progress Bar',
     colorblindToggle: 'Colorblind-safe mode',
     colorblindToggleTooltip: 'Use a colorblind-safe palette and pattern cues on pacing bars',
+    showSlidePacingBarToggle: 'Show per-slide pacing bar',
+    showCurrentClockToggle: 'Show current clock',
     chimeLabel: 'Chime',
     chimeToggleTooltip: 'Toggle conference timer chime (1=warn, 2=end, 3=+1m)',
     chimeVolumeLabel: 'Chime volume',
@@ -830,6 +834,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     progressBarToggle: '聴衆画面のプログレスバー',
     colorblindToggle: '色覚対応モード',
     colorblindToggleTooltip: '色覚多様性に配慮した配色とバーのパターン表示に切り替えます',
+    showSlidePacingBarToggle: 'スライド別ペースバーを表示',
+    showCurrentClockToggle: '現在時刻を表示',
     chimeLabel: 'チャイム',
     chimeToggleTooltip: '学会チャイムを切替（警告: 1鈴 / 終了: 2鈴 / +1分: 3鈴）',
     chimeVolumeLabel: 'チャイム音量',

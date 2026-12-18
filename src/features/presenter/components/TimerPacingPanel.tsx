@@ -43,6 +43,8 @@ export interface TimerPacingPanelProps {
   lastMinutesWarning: number;
   lastMinutesInputText: string;
   autoStartTimerOnFirstNav: boolean;
+  showSlidePacingBar?: boolean;
+  showCurrentClock?: boolean;
   chimeEnabled: boolean;
   chimeVolume: number;
   lastBellCount: number | null;
@@ -55,6 +57,8 @@ export interface TimerPacingPanelProps {
   onChangeLastMinutesInput: (value: string) => void;
   onCommitWarningInput: (raw: string) => void;
   onChangeAutoStart: (checked: boolean) => void;
+  onChangeShowSlidePacingBar?: (checked: boolean) => void;
+  onChangeShowCurrentClock?: (checked: boolean) => void;
   onToggleChime: () => void;
   onRingManual: (count: 1 | 3) => void;
   onChangeChimeVolume: (next: number) => void;
@@ -75,6 +79,8 @@ export function TimerPacingPanel({
   lastMinutesWarning,
   lastMinutesInputText,
   autoStartTimerOnFirstNav,
+  showSlidePacingBar = true,
+  showCurrentClock = true,
   chimeEnabled,
   chimeVolume,
   lastBellCount,
@@ -87,6 +93,8 @@ export function TimerPacingPanel({
   onChangeLastMinutesInput,
   onCommitWarningInput,
   onChangeAutoStart,
+  onChangeShowSlidePacingBar,
+  onChangeShowCurrentClock,
   onToggleChime,
   onRingManual,
   onChangeChimeVolume,
@@ -288,6 +296,38 @@ export function TimerPacingPanel({
                 <span>{t.autoStart}</span>
               </label>
 
+              {onChangeShowSlidePacingBar && (
+                <label
+                  className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]"
+                  title={t.showSlidePacingBarToggle}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-slide-pacing-bar"
+                    aria-label={t.showSlidePacingBarToggle}
+                    checked={showSlidePacingBar}
+                    onChange={(e) => onChangeShowSlidePacingBar(e.target.checked)}
+                  />
+                  <span>{t.showSlidePacingBarToggle}</span>
+                </label>
+              )}
+
+              {onChangeShowCurrentClock && (
+                <label
+                  className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]"
+                  title={t.showCurrentClockToggle}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-current-clock"
+                    aria-label={t.showCurrentClockToggle}
+                    checked={showCurrentClock}
+                    onChange={(e) => onChangeShowCurrentClock(e.target.checked)}
+                  />
+                  <span>{t.showCurrentClockToggle}</span>
+                </label>
+              )}
+
               {/* Conference Chime Controls */}
               <div
                 data-testid="chime-controls"
@@ -394,15 +434,19 @@ export function TimerPacingPanel({
 
       {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
-        <span className="whitespace-nowrap">
-          {t.timerShortClock}{' '}
-          <strong
-            data-testid="wall-clock"
-            className="font-semibold text-[var(--tp-text-primary)]"
-          >
-            {formatWallClock(effectiveNowMs)}
-          </strong>
-        </span>{' '}
+        {showCurrentClock && (
+          <>
+            <span className="whitespace-nowrap">
+              {t.timerShortClock}{' '}
+              <strong
+                data-testid="wall-clock"
+                className="font-semibold text-[var(--tp-text-primary)]"
+              >
+                {formatWallClock(effectiveNowMs)}
+              </strong>
+            </span>{' '}
+          </>
+        )}
         {primaryTimerView === 'remaining' ? (
           <span className="whitespace-nowrap">
             {t.timerShortElapsed}{' '}
@@ -474,7 +518,7 @@ export function TimerPacingPanel({
           <span className="sr-only">{compatEnglish}</span>
         </div>
 
-        {hasSlideTarget && slideStatus && (
+        {showSlidePacingBar && hasSlideTarget && slideStatus && (
           <div
             data-testid="slide-pacing-bar"
             data-slide-pacing={slideStatus}

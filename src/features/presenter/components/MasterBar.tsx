@@ -320,7 +320,7 @@ export function MasterBar({
                 <span className="flex min-w-0 items-center gap-2">
                   {guardEnabled ? (
                     <ShieldCheck
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--tp-warn)]"
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--tp-info)]"
                       aria-hidden="true"
                     />
                   ) : (
@@ -333,7 +333,7 @@ export function MasterBar({
                 </span>
                 <span
                   className={`shrink-0 font-mono text-[10px] font-semibold uppercase ${
-                    guardEnabled ? 'text-[var(--tp-warn)]' : 'text-[var(--tp-text-muted)]'
+                    guardEnabled ? 'text-[var(--tp-info)]' : 'text-[var(--tp-text-muted)]'
                   }`}
                 >
                   {guardEnabled ? 'ON' : 'OFF'}
@@ -688,7 +688,7 @@ export function MasterBar({
             aria-label={t.guardBtn}
             title={t.guardBtn}
             onClick={onToggleMasterMenu}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)] transition-colors hover:bg-[var(--tp-bg-hover)]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] border border-[var(--tp-info-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-info)] transition-colors hover:bg-[var(--tp-bg-hover)]"
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </button>

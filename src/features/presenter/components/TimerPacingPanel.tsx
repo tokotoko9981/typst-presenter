@@ -240,7 +240,7 @@ export function TimerPacingPanel({
             <span
               data-testid="chime-active-indicator"
               title={t.chimeToggleTooltip}
-              className="inline-flex items-center text-[var(--tp-warn)]"
+              className="inline-flex items-center text-[var(--tp-info)]"
             >
               <Bell className="h-3 w-3" aria-hidden="true" />
             </span>
@@ -371,7 +371,7 @@ export function TimerPacingPanel({
                     onClick={onToggleChime}
                     className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-medium transition-colors ${
                       chimeEnabled
-                        ? 'border-[var(--tp-warn-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-warn)]'
+                        ? 'border-[var(--tp-info-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-info)]'
                         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
                     }`}
                   >
@@ -421,7 +421,7 @@ export function TimerPacingPanel({
                   onChange={(e) =>
                     onChangeChimeVolume(clampChimeVolume(Number.parseFloat(e.target.value)))
                   }
-                  className="h-1.5 w-full cursor-pointer accent-[var(--tp-warn)]"
+                  className="h-1.5 w-full cursor-pointer accent-[var(--tp-info)]"
                 />
               </div>
             </div>

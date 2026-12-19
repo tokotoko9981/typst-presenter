@@ -123,7 +123,7 @@ export function QrOverlayModal({
             onClick={onToggleAudience}
             className={`rounded-[2px] border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               visibleOnAudience
-                ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)] hover:bg-[var(--tp-bg-hover)]'
+                ? 'border-[var(--tp-info-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-info)] hover:bg-[var(--tp-bg-hover)]'
                 : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >

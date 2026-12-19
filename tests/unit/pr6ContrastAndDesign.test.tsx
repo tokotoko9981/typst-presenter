@@ -363,7 +363,7 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
     expect(screen.queryByTestId('timer-warning-badge')).toBeNull();
     expect(screen.queryByTestId('timer-warning-marker')).toBeNull();
     expect(screen.queryByTestId('slide-warning-marker')).toBeNull();
-    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-info)]');
     expect(screen.getByTestId('countdown-timer')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('timer-toggle-button')).toHaveClass('text-[var(--tp-ok)]');
     expect(screen.getByTestId('pacing-badge')).toHaveAttribute('data-pacing', 'warning');
@@ -420,7 +420,13 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('stage-context-bar')).toHaveClass('bottom-9');
-    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-[var(--tp-ok)]');
+    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-[var(--tp-info)]');
+    expect(screen.getByRole('button', { name: TRANSLATIONS.en.blackoutBtn })).toHaveClass(
+      'text-[var(--tp-warn)]',
+    );
+    expect(screen.getByRole('button', { name: TRANSLATIONS.en.penBtn })).toHaveClass(
+      'text-[var(--tp-info)]',
+    );
 
     cleanup();
     renderStagePane({ audienceConnected: true });
@@ -439,7 +445,7 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Presenter controls' });
     expect(toolbar).toHaveClass('h-10');
-    expect(screen.getByTestId('guard-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('guard-active-indicator')).toHaveClass('text-[var(--tp-info)]');
     const guardMenuItem = screen.getByTestId('guard-toggle');
     expect(guardMenuItem).toHaveAttribute('role', 'menuitemcheckbox');
     expect(guardMenuItem).toHaveAttribute('aria-checked', 'true');

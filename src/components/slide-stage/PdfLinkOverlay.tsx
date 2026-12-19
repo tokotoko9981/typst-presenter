@@ -49,7 +49,7 @@ export function PdfLinkOverlay({
               title={link.url}
               aria-label={link.url}
               style={style}
-              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:outline hover:outline-1 hover:outline-[var(--tp-ok-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-ok)] ${linkPointerClass}`}
+              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:outline hover:outline-1 hover:outline-[var(--tp-info-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-accent)] ${linkPointerClass}`}
             >
               <span className="sr-only">{link.url}</span>
             </a>

@@ -58,7 +58,7 @@ function getOrCreateSessionId(): string {
 
 export function usePresenterController() {
   const { locale, toggleLocale, t } = useI18n();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, colorblindSafe, toggleColorblindSafe } = useTheme();
   const [sessionId] = useState<string>(() => getOrCreateSessionId());
 
   const syncBridgeRef = useRef<SyncBridge | null>(null);
@@ -451,6 +451,8 @@ export function usePresenterController() {
     t,
     theme,
     toggleTheme,
+    colorblindSafe,
+    toggleColorblindSafe,
     ui,
     paneSplit,
     deck,

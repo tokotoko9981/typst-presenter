@@ -194,6 +194,9 @@ export function TypstCompileDrawer({
   };
 
   const hasCustomPath = typstBinaryPath.trim().length > 0 || binaryPathDraft.trim().length > 0;
+  const isBinaryAuthError = Boolean(
+    cliStatus?.error && /Custom Typst binary is not authorized/i.test(cliStatus.error),
+  );
   const binaryPlaceholder =
     hostOs === 'windows' ? 'C:\\Users\\you\\bin\\typst.exe' : '/usr/local/bin/typst';
   const displayCliPath = cliStatus?.path ? formatDisplayPath(cliStatus.path) : null;
@@ -285,88 +288,126 @@ export function TypstCompileDrawer({
                 {cliStatus?.error && (
                   <div
                     data-testid="typst-cli-error"
-                    className="rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-1.5 font-mono text-[11px] break-all [overflow-wrap:anywhere] text-[var(--tp-danger)]"
+                    className="space-y-2 rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] px-2.5 py-2 text-[11px]"
                   >
-                    {cliStatus.error}
+                    {isBinaryAuthError ? (
+                      <>
+                        <p className="leading-relaxed text-[var(--tp-text-primary)]">
+                          {t.typstBinaryReauthGuide}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={pickingBinary}
+                            onClick={onPickTypstBinary}
+                            className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-strong)] bg-[var(--tp-bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <FolderOpen className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.typstBinaryBrowseBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="typst-binary-use-auto-btn"
+                            onClick={() => {
+                              setBinaryPathDraft('');
+                              onClearTypstBinaryPath();
+                            }}
+                            className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                          >
+                            <span>{t.typstBinaryUseAutoBtn}</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="font-mono break-all [overflow-wrap:anywhere] text-[var(--tp-danger)]">
+                        {cliStatus.error}
+                      </div>
+                    )}
                   </div>
                 )}
 
-                <p className="text-[var(--tp-warn)]">{t.typstCliMissingGuide}</p>
+                {!isBinaryAuthError && (
+                  <>
+                    <p className="text-[var(--tp-warn)]">{t.typstCliMissingGuide}</p>
 
-                {/* Primary OS Install Command */}
-                <div className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[10px] text-[var(--tp-text-muted)]">
-                      {installPlan.primary.label}
-                    </div>
-                    <code
-                      data-testid="typst-install-primary-command"
-                      className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]"
-                    >
-                      {installPlan.primary.command}
-                    </code>
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="typst-install-copy-primary"
-                    onClick={() =>
-                      void handleCopyCommand(installPlan.primary.id, installPlan.primary.command)
-                    }
-                    className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
-                  >
-                    {copiedId === installPlan.primary.id ? (
-                      <>
-                        <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
-                        <span>{t.typstInstallCopiedBtn}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" aria-hidden="true" />
-                        <span>{t.typstInstallCopyBtn}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Alternate OS / Package Manager Commands */}
-                <details className="border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
-                  <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]">
-                    {t.typstInstallOtherOptions}
-                  </summary>
-                  <div className="space-y-1.5 border-t border-[var(--tp-border-hairline)] p-2">
-                    {installPlan.alternatives.map((opt) => (
-                      <div
-                        key={opt.id}
-                        className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[10px] text-[var(--tp-text-muted)]">{opt.label}</div>
-                          <code className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]">
-                            {opt.command}
-                          </code>
+                    {/* Primary OS Install Command */}
+                    <div className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2.5 py-1.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[10px] text-[var(--tp-text-muted)]">
+                          {installPlan.primary.label}
                         </div>
-                        <button
-                          type="button"
-                          data-testid={`typst-install-copy-${opt.id}`}
-                          onClick={() => void handleCopyCommand(opt.id, opt.command)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                        <code
+                          data-testid="typst-install-primary-command"
+                          className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]"
                         >
-                          {copiedId === opt.id ? (
-                            <>
-                              <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
-                              <span>{t.typstInstallCopiedBtn}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3 w-3" aria-hidden="true" />
-                              <span>{t.typstInstallCopyBtn}</span>
-                            </>
-                          )}
-                        </button>
+                          {installPlan.primary.command}
+                        </code>
                       </div>
-                    ))}
-                  </div>
-                </details>
+                      <button
+                        type="button"
+                        data-testid="typst-install-copy-primary"
+                        onClick={() =>
+                          void handleCopyCommand(installPlan.primary.id, installPlan.primary.command)
+                        }
+                        className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                      >
+                        {copiedId === installPlan.primary.id ? (
+                          <>
+                            <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
+                            <span>{t.typstInstallCopiedBtn}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.typstInstallCopyBtn}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Alternate OS / Package Manager Commands */}
+                    <details className="border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)]">
+                      <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[11px] font-medium text-[var(--tp-text-muted)] hover:text-[var(--tp-text-primary)]">
+                        {t.typstInstallOtherOptions}
+                      </summary>
+                      <div className="space-y-1.5 border-t border-[var(--tp-border-hairline)] p-2">
+                        {installPlan.alternatives.map((opt) => (
+                          <div
+                            key={opt.id}
+                            className="flex items-center justify-between gap-2 border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] px-2 py-1"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[10px] text-[var(--tp-text-muted)]">
+                                {opt.label}
+                              </div>
+                              <code className="block truncate font-mono text-[11px] text-[var(--tp-text-primary)]">
+                                {opt.command}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              data-testid={`typst-install-copy-${opt.id}`}
+                              onClick={() => void handleCopyCommand(opt.id, opt.command)}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+                            >
+                              {copiedId === opt.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-[var(--tp-ok)]" aria-hidden="true" />
+                                  <span>{t.typstInstallCopiedBtn}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>{t.typstInstallCopyBtn}</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  </>
+                )}
               </div>
             )}
 

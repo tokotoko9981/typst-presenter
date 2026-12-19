@@ -2,13 +2,14 @@
 import '@testing-library/jest-dom/vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../src/core/i18n/I18nContext.tsx';
 import { TRANSLATIONS } from '../../src/core/i18n/translations.ts';
 import type { PdfEngine } from '../../src/core/pdf/PdfEngine.ts';
 import type { AppUpdateHandle } from '../../src/core/platform/DesktopBridge.ts';
+import { applyColorblindToDocument } from '../../src/core/theme/ThemeContext.tsx';
 import type { TimerSnapshot } from '../../src/core/timer/types.ts';
 import { DEFAULT_ZOOM_STATE } from '../../src/core/zoom/zoomMath.ts';
 import { MasterBar, type MasterBarProps } from '../../src/features/presenter/components/MasterBar.tsx';
@@ -359,8 +360,10 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
       }),
     });
 
-    expect(screen.getByTestId('timer-warning-badge')).toHaveClass('text-[var(--tp-warn)]');
-    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.queryByTestId('timer-warning-badge')).toBeNull();
+    expect(screen.queryByTestId('timer-warning-marker')).toBeNull();
+    expect(screen.queryByTestId('slide-warning-marker')).toBeNull();
+    expect(screen.getByTestId('chime-active-indicator')).toHaveClass('text-[var(--tp-info)]');
     expect(screen.getByTestId('countdown-timer')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('timer-toggle-button')).toHaveClass('text-[var(--tp-ok)]');
     expect(screen.getByTestId('pacing-badge')).toHaveAttribute('data-pacing', 'warning');
@@ -417,7 +420,13 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     expect(screen.getByTestId('stage-tally-bar')).toHaveClass('text-[var(--tp-warn)]');
     expect(screen.getByTestId('stage-context-bar')).toHaveClass('bottom-9');
-    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-[var(--tp-ok)]');
+    expect(screen.getByTestId('qr-overlay-button')).toHaveClass('text-[var(--tp-info)]');
+    expect(screen.getByRole('button', { name: TRANSLATIONS.en.blackoutBtn })).toHaveClass(
+      'text-[var(--tp-warn)]',
+    );
+    expect(screen.getByRole('button', { name: TRANSLATIONS.en.penBtn })).toHaveClass(
+      'text-[var(--tp-info)]',
+    );
 
     cleanup();
     renderStagePane({ audienceConnected: true });
@@ -436,7 +445,7 @@ describe('PR-6 [H-15] Light-theme WCAG AA signal contrast', () => {
 
     const toolbar = screen.getByRole('toolbar', { name: 'Presenter controls' });
     expect(toolbar).toHaveClass('h-10');
-    expect(screen.getByTestId('guard-active-indicator')).toHaveClass('text-[var(--tp-warn)]');
+    expect(screen.getByTestId('guard-active-indicator')).toHaveClass('text-[var(--tp-info)]');
     const guardMenuItem = screen.getByTestId('guard-toggle');
     expect(guardMenuItem).toHaveAttribute('role', 'menuitemcheckbox');
     expect(guardMenuItem).toHaveAttribute('aria-checked', 'true');
@@ -455,5 +464,132 @@ describe('PR-6 [H-15] Narrow-width clipping prevention in SpeakerNotesPanel', ()
     const editBtn = screen.getByRole('button', { name: TRANSLATIONS.en.editNotesBtn });
     expect(editBtn).toHaveClass('shrink-0');
     expect(editBtn.parentElement).toHaveClass('shrink-0');
+  });
+});
+
+describe('Colorblind-safe mode (lightweight ON/OFF customization)', () => {
+  afterEach(() => {
+    delete document.documentElement.dataset.colorblind;
+  });
+
+  it('defines light and dark CUD token overrides and pacing bar pattern classes in src/index.css', () => {
+    const css = readSource('src/index.css');
+    expect(css).toContain('html[data-colorblind="true"]');
+    expect(css).toContain('html.dark[data-colorblind="true"]');
+    expect(css).toContain('.tp-bar-warning');
+    expect(css).toContain('.tp-bar-overtime');
+  });
+
+  it('toggles document.documentElement.dataset.colorblind via applyColorblindToDocument', () => {
+    applyColorblindToDocument(true);
+    expect(document.documentElement.dataset.colorblind).toBe('true');
+
+    applyColorblindToDocument(false);
+    expect(document.documentElement.dataset.colorblind).toBeUndefined();
+  });
+
+  it('renders colorblind-toggle menuitemcheckbox in MasterBar and invokes onToggleColorblindSafe', () => {
+    const onToggle = vi.fn();
+    renderMasterBar({
+      masterMenuOpen: true,
+      colorblindSafe: false,
+      onToggleColorblindSafe: onToggle,
+    });
+
+    const toggleItem = screen.getByTestId('colorblind-toggle');
+    expect(toggleItem).toHaveAttribute('role', 'menuitemcheckbox');
+    expect(toggleItem).toHaveAttribute('aria-checked', 'false');
+    expect(toggleItem).toHaveTextContent('OFF');
+
+    fireEvent.click(toggleItem);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderMasterBar({
+      masterMenuOpen: true,
+      colorblindSafe: true,
+      onToggleColorblindSafe: onToggle,
+    });
+    const activeItem = screen.getByTestId('colorblind-toggle');
+    expect(activeItem).toHaveAttribute('aria-checked', 'true');
+    expect(activeItem).toHaveTextContent('ON');
+  });
+
+  it('applies non-color pattern hook classes on TimerPacingPanel bars only in warning and overtime states', () => {
+    const { container: okContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({ pacingStatus: 'on-track' }),
+    });
+    expect(okContainer.querySelector('.tp-bar-warning')).toBeNull();
+    expect(okContainer.querySelector('.tp-bar-overtime')).toBeNull();
+    cleanup();
+
+    const { container: warnContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({
+        remainingMs: 30_000,
+        lastMinutesWarning: true,
+        pacingStatus: 'warning',
+      }),
+    });
+    expect(warnContainer.querySelector('.tp-bar-warning')).not.toBeNull();
+    expect(warnContainer.querySelector('.tp-bar-overtime')).toBeNull();
+    cleanup();
+
+    const { container: overContainer } = renderTimerPanel({
+      timerSnapshot: createTimerSnapshot({
+        remainingMs: -5_000,
+        pacingStatus: 'overtime',
+      }),
+    });
+    expect(overContainer.querySelector('.tp-bar-overtime')).not.toBeNull();
+  });
+
+  it('toggles per-slide pacing bar and current clock visibility via TimerPacingPanel settings', () => {
+    const onChangeShowSlidePacingBar = vi.fn();
+    const onChangeShowCurrentClock = vi.fn();
+
+    renderTimerPanel({
+      timerSettingsOpen: true,
+      showSlidePacingBar: true,
+      showCurrentClock: true,
+      onChangeShowSlidePacingBar,
+      onChangeShowCurrentClock,
+      timerSnapshot: createTimerSnapshot({
+        slideTargetMs: 60_000,
+        slideElapsedMs: 15_000,
+        slidePacingStatus: 'on-track',
+      }),
+    });
+
+    expect(screen.getByTestId('wall-clock')).toBeInTheDocument();
+    expect(screen.getByTestId('slide-pacing-bar')).toBeInTheDocument();
+
+    const slideBarCheckbox = screen.getByTestId('toggle-slide-pacing-bar');
+    const clockCheckbox = screen.getByTestId('toggle-current-clock');
+    expect(slideBarCheckbox).toBeChecked();
+    expect(clockCheckbox).toBeChecked();
+
+    fireEvent.click(slideBarCheckbox);
+    fireEvent.click(clockCheckbox);
+    expect(onChangeShowSlidePacingBar).toHaveBeenCalledWith(false);
+    expect(onChangeShowCurrentClock).toHaveBeenCalledWith(false);
+
+    cleanup();
+    renderTimerPanel({
+      showSlidePacingBar: false,
+      showCurrentClock: false,
+      timerSnapshot: createTimerSnapshot({
+        slideTargetMs: 60_000,
+        slideElapsedMs: 75_000,
+        slidePacingStatus: 'overtime',
+      }),
+    });
+
+    expect(screen.queryByTestId('wall-clock')).toBeNull();
+    expect(screen.queryByTestId('slide-pacing-bar')).toBeNull();
+    expect(screen.getByTestId('pacing-badge')).toBeInTheDocument();
+    const slideElapsed = screen.getByTestId('slide-elapsed');
+    expect(slideElapsed).toBeInTheDocument();
+    expect(slideElapsed.className).toContain('text-[var(--tp-text-primary)]');
+    expect(slideElapsed.className).not.toContain('text-[var(--tp-danger)]');
   });
 });

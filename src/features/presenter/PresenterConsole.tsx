@@ -22,6 +22,8 @@ export function PresenterConsole() {
     t,
     theme,
     toggleTheme,
+    colorblindSafe,
+    toggleColorblindSafe,
     ui,
     paneSplit,
     deck,
@@ -131,6 +133,8 @@ export function PresenterConsole() {
         updaterAvailableVersion={updater.availableUpdate?.version ?? null}
         onCheckForUpdates={() => void updater.checkForUpdates()}
         onToggleTheme={toggleTheme}
+        colorblindSafe={colorblindSafe}
+        onToggleColorblindSafe={toggleColorblindSafe}
         onToggleLocale={toggleLocale}
       />
 
@@ -333,6 +337,8 @@ export function PresenterConsole() {
                 lastMinutesWarning={timer.lastMinutesWarning}
                 lastMinutesInputText={timer.lastMinutesInputText}
                 autoStartTimerOnFirstNav={timer.autoStartTimerOnFirstNav}
+                showSlidePacingBar={timer.showSlidePacingBar}
+                showCurrentClock={timer.showCurrentClock}
                 chimeEnabled={timer.chimeEnabled}
                 chimeVolume={timer.chimeVolume}
                 lastBellCount={timer.lastBell ? timer.lastBell.count : null}
@@ -345,6 +351,8 @@ export function PresenterConsole() {
                 onChangeLastMinutesInput={timer.setLastMinutesInputText}
                 onCommitWarningInput={timer.commitWarningInput}
                 onChangeAutoStart={timer.handleChangeAutoStart}
+                onChangeShowSlidePacingBar={timer.handleChangeShowSlidePacingBar}
+                onChangeShowCurrentClock={timer.handleChangeShowCurrentClock}
                 onToggleChime={timer.handleToggleChime}
                 onRingManual={(count) => timer.ringManual(count)}
                 onChangeChimeVolume={timer.handleChangeChimeVolume}

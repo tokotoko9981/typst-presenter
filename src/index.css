@@ -12,17 +12,17 @@
   --tp-text-primary: #111317;
   --tp-text-muted: #5c6370;
   --tp-info: #006da8;
-  --tp-info-border: #1a88c7;
-  --tp-info-dot: #0077b8;
+  --tp-info-border: rgba(0, 109, 168, 0.45);
+  --tp-info-dot: #006da8;
   --tp-warn: #856500;
-  --tp-warn-border: #a88400;
-  --tp-warn-dot: #9a7400;
+  --tp-warn-border: rgba(133, 101, 0, 0.45);
+  --tp-warn-dot: #856500;
   --tp-danger: #c22525;
-  --tp-danger-border: #db4444;
-  --tp-danger-dot: #d62f2f;
-  --tp-ok: #566b00;
-  --tp-ok-border: #6f8a00;
-  --tp-ok-dot: #637d00;
+  --tp-danger-border: rgba(194, 37, 37, 0.45);
+  --tp-danger-dot: #c22525;
+  --tp-ok: #1a7f37;
+  --tp-ok-border: rgba(26, 127, 55, 0.45);
+  --tp-ok-dot: #1a7f37;
   --tp-accent: var(--tp-info);
 }
 
@@ -37,18 +37,92 @@ html.dark {
   --tp-text-primary: #f2f4f7;
   --tp-text-muted: #8e95a2;
   --tp-info: #33aaee;
-  --tp-info-border: #267fb3;
+  --tp-info-border: rgba(51, 170, 238, 0.48);
   --tp-info-dot: #33aaee;
-  --tp-warn: #d9bc45;
-  --tp-warn-border: #8c792b;
-  --tp-warn-dot: #ffdd44;
+  --tp-warn: #facc15;
+  --tp-warn-border: rgba(250, 204, 21, 0.48);
+  --tp-warn-dot: #facc15;
   --tp-danger: #ff6666;
-  --tp-danger-border: #b84747;
+  --tp-danger-border: rgba(255, 102, 102, 0.50);
   --tp-danger-dot: #ff6666;
-  --tp-ok: #9ec02e;
-  --tp-ok-border: #667d1e;
+  --tp-ok: #bbdd22;
+  --tp-ok-border: rgba(187, 221, 34, 0.48);
   --tp-ok-dot: #bbdd22;
   --tp-accent: var(--tp-info);
+}
+
+/* Colorblind-safe (CUD / Okabe-Ito inspired) semantic signal overrides */
+html[data-colorblind="true"] {
+  --tp-info: #0066a4;
+  --tp-info-border: rgba(0, 102, 164, 0.48);
+  --tp-info-dot: #0066a4;
+  --tp-ok: #007a60;
+  --tp-ok-border: rgba(0, 122, 96, 0.48);
+  --tp-ok-dot: #007a60;
+  --tp-warn: #946200;
+  --tp-warn-border: rgba(148, 98, 0, 0.48);
+  --tp-warn-dot: #946200;
+  --tp-danger: #c41e3a;
+  --tp-danger-border: rgba(196, 30, 58, 0.48);
+  --tp-danger-dot: #c41e3a;
+  --tp-accent: var(--tp-info);
+}
+
+html.dark[data-colorblind="true"] {
+  --tp-info: #56b4e9;
+  --tp-info-border: rgba(86, 180, 233, 0.50);
+  --tp-info-dot: #56b4e9;
+  --tp-ok: #2dd4bf;
+  --tp-ok-border: rgba(45, 212, 191, 0.50);
+  --tp-ok-dot: #2dd4bf;
+  --tp-warn: #facc15;
+  --tp-warn-border: rgba(250, 204, 21, 0.50);
+  --tp-warn-dot: #facc15;
+  --tp-danger: #ff6b6b;
+  --tp-danger-border: rgba(255, 107, 107, 0.52);
+  --tp-danger-dot: #ff6b6b;
+  --tp-accent: var(--tp-info);
+}
+
+/* Non-color pattern cues on pacing bars when colorblind-safe mode is ON */
+html[data-colorblind="true"] .tp-bar-warning {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 6px,
+    rgba(255, 255, 255, 0.45) 6px,
+    rgba(255, 255, 255, 0.45) 8px
+  );
+}
+
+html.dark[data-colorblind="true"] .tp-bar-warning {
+  background-image: repeating-linear-gradient(
+    90deg,
+    transparent 0,
+    transparent 6px,
+    rgba(11, 12, 14, 0.55) 6px,
+    rgba(11, 12, 14, 0.55) 8px
+  );
+}
+
+html[data-colorblind="true"] .tp-bar-overtime {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0,
+    transparent 3px,
+    rgba(255, 255, 255, 0.42) 3px,
+    rgba(255, 255, 255, 0.42) 5px
+  );
+}
+
+html.dark[data-colorblind="true"] .tp-bar-overtime {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0,
+    transparent 3px,
+    rgba(11, 12, 14, 0.52) 3px,
+    rgba(11, 12, 14, 0.52) 5px
+  );
 }
 
 @layer base {

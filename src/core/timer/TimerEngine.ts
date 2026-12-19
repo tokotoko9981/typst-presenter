@@ -1,4 +1,34 @@
-import type { PacingStatus, TimerSnapshot } from './types.ts';
+import type {
+  LivePacingStatus,
+  SlidePacingWarningConfig,
+  TimerSnapshot,
+} from './types.ts';
+
+export const DEFAULT_SLIDE_WARNING_WINDOW_SECONDS = 10;
+export const DEFAULT_SLIDE_WARNING_MAX_RATIO = 0.25;
+
+export function computeSlideWarningWindowMs(
+  slideTargetMs: number,
+  config?: SlidePacingWarningConfig,
+): number {
+  if (!Number.isFinite(slideTargetMs) || slideTargetMs <= 0) {
+    return 0;
+  }
+
+  const rawWindowSec = config?.warningWindowSeconds;
+  const windowSec =
+    typeof rawWindowSec === 'number' && Number.isFinite(rawWindowSec)
+      ? Math.max(0, rawWindowSec)
+      : DEFAULT_SLIDE_WARNING_WINDOW_SECONDS;
+
+  const rawMaxRatio = config?.warningMaxRatio;
+  const maxRatio =
+    typeof rawMaxRatio === 'number' && Number.isFinite(rawMaxRatio)
+      ? Math.min(1, Math.max(0, rawMaxRatio))
+      : DEFAULT_SLIDE_WARNING_MAX_RATIO;
+
+  return Math.min(windowSec * 1000, slideTargetMs * maxRatio);
+}
 
 export function parseValidHHMM(raw: string | undefined): { hh: number; mm: number } | null {
   if (!raw || typeof raw !== 'string') return null;
@@ -77,6 +107,7 @@ export function computeTimerSnapshot(params: {
   countdownMinutes: number;
   lastMinutesWarning: number;
   slideTargetSeconds?: number;
+  slideWarningConfig?: SlidePacingWarningConfig;
   nowMs?: number;
 }): TimerSnapshot {
   const now =
@@ -125,25 +156,32 @@ export function computeTimerSnapshot(params: {
       ? params.slideTargetSeconds * 1000
       : 0;
 
-  let pacingStatus: PacingStatus = 'on-track';
+  // Overall talk pacing: strictly 3-state live signal (on-track / warning / overtime) or idle
+  let overallPacingStatus: LivePacingStatus = 'on-track';
   if (!params.running && totalElapsedMs === 0) {
-    pacingStatus = 'idle';
-  } else if (slideTargetMs > 0) {
-    if (slideElapsedMs > slideTargetMs) {
-      pacingStatus = 'overtime';
-    } else if (slideElapsedMs >= slideTargetMs * 0.8) {
-      pacingStatus = 'warning';
-    } else if (slideElapsedMs <= slideTargetMs * 0.4) {
-      pacingStatus = 'ahead';
-    } else {
-      pacingStatus = 'on-track';
-    }
+    overallPacingStatus = 'idle';
   } else if (remainingMs < 0) {
-    pacingStatus = 'overtime';
+    overallPacingStatus = 'overtime';
   } else if (isLastMinutesWarning) {
-    pacingStatus = 'warning';
-  } else {
-    pacingStatus = 'on-track';
+    overallPacingStatus = 'warning';
+  }
+
+  // Per-slide pacing: hybrid remaining-seconds window capped by ratio for short slides
+  const slideWarningWindowMs = computeSlideWarningWindowMs(
+    slideTargetMs,
+    params.slideWarningConfig,
+  );
+  let slidePacingStatus: LivePacingStatus | null = null;
+  if (slideTargetMs > 0) {
+    if (!params.running && totalElapsedMs === 0 && slideElapsedMs === 0) {
+      slidePacingStatus = 'idle';
+    } else if (slideElapsedMs > slideTargetMs) {
+      slidePacingStatus = 'overtime';
+    } else if (slideWarningWindowMs > 0 && slideTargetMs - slideElapsedMs <= slideWarningWindowMs) {
+      slidePacingStatus = 'warning';
+    } else {
+      slidePacingStatus = 'on-track';
+    }
   }
 
   return {
@@ -154,6 +192,9 @@ export function computeTimerSnapshot(params: {
     lastMinutesWarning: isLastMinutesWarning,
     slideElapsedMs,
     slideTargetMs,
-    pacingStatus,
+    overallPacingStatus,
+    slidePacingStatus,
+    slideWarningWindowMs,
+    pacingStatus: overallPacingStatus,
   };
 }

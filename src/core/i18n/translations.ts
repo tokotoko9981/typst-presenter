@@ -63,6 +63,10 @@ export interface TranslationDict {
   qrHideFromAudience: string;
   qrActiveBadge: string;
   progressBarToggle: string;
+  colorblindToggle: string;
+  colorblindToggleTooltip: string;
+  showSlidePacingBarToggle: string;
+  showCurrentClockToggle: string;
   chimeLabel: string;
   chimeToggleTooltip: string;
   chimeVolumeLabel: string;
@@ -245,6 +249,8 @@ export interface TranslationDict {
   typstBinaryAppliedBtn: string;
   typstBinaryCheckingBtn: string;
   typstBinaryClearBtn: string;
+  typstBinaryReauthGuide: string;
+  typstBinaryUseAutoBtn: string;
   typstDialogOpeningBtn: string;
   typstCliCheckedBadge: string;
   typstInstallCopyBtn: string;
@@ -374,6 +380,8 @@ export interface TranslationDict {
   updaterBlockFullscreen: string;
   pacingWarningLineTooltip: string;
   pacingBarTooltip: string;
+  slidePacingBarLabel: string;
+  slidePacingBarTooltip: string;
   ariaPresenterControls: string;
   ariaCropMode: string;
   ariaJumpToSlide: string;
@@ -437,6 +445,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrHideFromAudience: 'Hide from Audience',
     qrActiveBadge: 'QR Active',
     progressBarToggle: 'Audience Progress Bar',
+    colorblindToggle: 'Colorblind-safe mode',
+    colorblindToggleTooltip: 'Use a colorblind-safe palette and pattern cues on pacing bars',
+    showSlidePacingBarToggle: 'Show per-slide pacing bar',
+    showCurrentClockToggle: 'Show current clock',
     chimeLabel: 'Chime',
     chimeToggleTooltip: 'Toggle conference timer chime (1=warn, 2=end, 3=+1m)',
     chimeVolumeLabel: 'Chime volume',
@@ -621,6 +633,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: 'Applied',
     typstBinaryCheckingBtn: 'Checking...',
     typstBinaryClearBtn: 'Clear',
+    typstBinaryReauthGuide:
+      'For security, re-select this custom typst binary via Browse after restarting, or switch back to auto-detection.',
+    typstBinaryUseAutoBtn: 'Use Auto-Detect',
     typstDialogOpeningBtn: 'Opening...',
     typstCliCheckedBadge: 'Verified',
     typstInstallCopyBtn: 'Copy',
@@ -752,7 +767,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: 'Audience display connected',
     updaterBlockFullscreen: 'Fullscreen active',
     pacingWarningLineTooltip: 'Warning line ({min} min remaining)',
-    pacingBarTooltip: 'Timeline progress (amber line = {min} min left)',
+    pacingBarTooltip: 'Overall talk progress (amber line = {min} min left)',
+    slidePacingBarLabel: 'Current slide target progress',
+    slidePacingBarTooltip: 'Current slide progress (warns at {sec}s left)',
     ariaPresenterControls: 'Presenter controls',
     ariaCropMode: 'Page split',
     ariaJumpToSlide: 'Jump to slide',
@@ -815,6 +832,10 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrHideFromAudience: '聴衆画面から消す',
     qrActiveBadge: 'QR 投影中',
     progressBarToggle: '聴衆画面のプログレスバー',
+    colorblindToggle: '色覚対応モード',
+    colorblindToggleTooltip: '色覚多様性に配慮した配色とバーのパターン表示に切り替えます',
+    showSlidePacingBarToggle: 'スライド別ペースバーを表示',
+    showCurrentClockToggle: '現在時刻を表示',
     chimeLabel: 'チャイム',
     chimeToggleTooltip: '学会チャイムを切替（警告: 1鈴 / 終了: 2鈴 / +1分: 3鈴）',
     chimeVolumeLabel: 'チャイム音量',
@@ -999,6 +1020,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: '適用済',
     typstBinaryCheckingBtn: '確認中...',
     typstBinaryClearBtn: 'クリア',
+    typstBinaryReauthGuide:
+      'セキュリティ保護のため、再起動後は「参照」から typst を選び直すか、「自動検出に戻す」を押してください。',
+    typstBinaryUseAutoBtn: '自動検出に戻す',
     typstDialogOpeningBtn: '開いています...',
     typstCliCheckedBadge: '確認済',
     typstInstallCopyBtn: 'コピー',
@@ -1130,7 +1154,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: '聴衆画面が接続中',
     updaterBlockFullscreen: 'フルスクリーン中',
     pacingWarningLineTooltip: '残り {min} 分の警告ライン',
-    pacingBarTooltip: '発表時間の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    pacingBarTooltip: '発表全体の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    slidePacingBarLabel: '現在のスライドの目標進捗',
+    slidePacingBarTooltip: '現在のスライドの進捗バー（残り {sec} 秒で警告）',
     ariaPresenterControls: '発表者コントロール',
     ariaCropMode: 'ページ分割',
     ariaJumpToSlide: 'スライド番号へ移動',

@@ -308,6 +308,41 @@ describe('PR-4 Performance & Coverage Hardening', () => {
       presenter.destroy();
     });
 
+    it('keeps background-throttled peer steadily connected via rate-limited HEARTBEAT pong without flickering', () => {
+      vi.useFakeTimers();
+      const presenter = new SyncBridge('throttle-sess', 'presenter');
+      const audience = new SyncBridge('throttle-sess', 'audience');
+
+      const states: Array<{ connected: boolean; count: number }> = [];
+      presenter.onConnectionChange((connected, count) => {
+        states.push({ connected, count });
+      });
+
+      presenter.start();
+      audience.start();
+      expect(presenter.isConnected()).toBe(true);
+
+      // Simulate Chromium throttling a background/occluded audience tab's setInterval
+      // while its BroadcastChannel stays alive.
+      const audienceInternal = audience as unknown as {
+        heartbeatTimer: ReturnType<typeof setInterval> | null;
+      };
+      if (audienceInternal.heartbeatTimer) {
+        clearInterval(audienceInternal.heartbeatTimer);
+        audienceInternal.heartbeatTimer = null;
+      }
+
+      const statesAfterConnect = states.length;
+      vi.advanceTimersByTime(10_000);
+
+      expect(presenter.isConnected()).toBe(true);
+      // Zero disconnect/reconnect flicker while throttled peer is alive
+      expect(states.length).toBe(statesAfterConnect);
+
+      audience.destroy();
+      presenter.destroy();
+    });
+
     it('rejects malformed SyncMessage payloads', () => {
       expect(isValidSyncMessage(null)).toBe(false);
       expect(isValidSyncMessage({ type: 'UNKNOWN_TYPE' })).toBe(false);

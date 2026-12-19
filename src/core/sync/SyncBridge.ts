@@ -1,6 +1,7 @@
 import type { SyncMessage } from './types.ts';
 
 const HEARTBEAT_INTERVAL_MS = 450;
+const HEARTBEAT_REPLY_MIN_INTERVAL_MS = 350;
 const PEER_TIMEOUT_MS = 1600;
 
 function isFiniteNumber(value: unknown): value is number {
@@ -157,6 +158,7 @@ export class SyncBridge {
   private readonly connectionListeners = new Set<(connected: boolean, count: number) => void>();
   private lastConnectedState = false;
   private lastPeerCount = 0;
+  private lastHeartbeatSentAt = -Infinity;
 
   constructor(sessionId: string, role: 'presenter' | 'audience') {
     this.sessionId = sessionId;
@@ -183,24 +185,40 @@ export class SyncBridge {
       window.addEventListener('beforeunload', this.handleUnload);
       window.addEventListener('pagehide', this.handleUnload);
     }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
 
+    const now = Date.now();
+    this.lastHeartbeatSentAt = now;
     this.post({
       type: 'HELLO',
       role: this.role,
       clientId: this.clientId,
-      ts: Date.now(),
+      ts: now,
     });
 
     this.heartbeatTimer = setInterval(() => {
-      this.post({
-        type: 'HEARTBEAT',
-        role: this.role,
-        clientId: this.clientId,
-        ts: Date.now(),
-      });
+      this.sendHeartbeat();
       this.pruneStalePeers();
     }, HEARTBEAT_INTERVAL_MS);
   }
+
+  private sendHeartbeat(now = Date.now()): void {
+    this.lastHeartbeatSentAt = now;
+    this.post({
+      type: 'HEARTBEAT',
+      role: this.role,
+      clientId: this.clientId,
+      ts: now,
+    });
+  }
+
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      this.sendHeartbeat();
+    }
+  };
 
   private readonly handleUnload = (): void => {
     this.post({
@@ -216,17 +234,17 @@ export class SyncBridge {
 
     if (msg.type === 'HELLO' || msg.type === 'HEARTBEAT') {
       if (msg.role === targetRole) {
-        this.peers.set(msg.clientId, Date.now());
+        const now = Date.now();
+        this.peers.set(msg.clientId, now);
         this.notifyConnectionChange();
-      }
-      if (msg.type === 'HELLO' && msg.role === targetRole) {
-        // Reply with a heartbeat immediately so the peer also marks us connected
-        this.post({
-          type: 'HEARTBEAT',
-          role: this.role,
-          clientId: this.clientId,
-          ts: Date.now(),
-        });
+        if (
+          msg.type === 'HELLO' ||
+          now - this.lastHeartbeatSentAt >= HEARTBEAT_REPLY_MIN_INTERVAL_MS
+        ) {
+          // Reply immediately on HELLO, and rate-limited pong on HEARTBEAT so
+          // background-throttled tabs stay steadily connected without flickering.
+          this.sendHeartbeat(now);
+        }
       }
     } else if (msg.type === 'BYE') {
       if (msg.role === targetRole) {
@@ -303,6 +321,9 @@ export class SyncBridge {
       window.removeEventListener('beforeunload', this.handleUnload);
       window.removeEventListener('pagehide', this.handleUnload);
     }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
     this.handleUnload();
     if (this.channel) {
       try {
@@ -315,6 +336,7 @@ export class SyncBridge {
     this.peers.clear();
     this.lastConnectedState = false;
     this.lastPeerCount = 0;
+    this.lastHeartbeatSentAt = -Infinity;
     this.messageListeners.clear();
     this.connectionListeners.clear();
   }

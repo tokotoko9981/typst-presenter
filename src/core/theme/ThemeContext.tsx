@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -98,6 +99,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [colorblindSafe, setColorblindSafeState] = useState<boolean>(() =>
     detectInitialColorblindSafe(),
   );
+  const themeDirtyRef = useRef(false);
+  const colorblindDirtyRef = useRef(false);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -111,7 +114,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     let active = true;
     void storageService.getPrefs().then((prefs) => {
       if (!active) return;
-      if (prefs.theme === 'dark' || prefs.theme === 'light') {
+      if (!themeDirtyRef.current && (prefs.theme === 'dark' || prefs.theme === 'light')) {
         setThemeState(prefs.theme);
         try {
           localStorage.setItem(THEME_STORAGE_KEY, prefs.theme);
@@ -119,7 +122,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           // Ignore storage error
         }
       }
-      if (typeof prefs.colorblindSafe === 'boolean') {
+      if (!colorblindDirtyRef.current && typeof prefs.colorblindSafe === 'boolean') {
         setColorblindSafeState(prefs.colorblindSafe);
         try {
           localStorage.setItem(COLORBLIND_STORAGE_KEY, String(prefs.colorblindSafe));
@@ -134,6 +137,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = useCallback((next: Theme) => {
+    themeDirtyRef.current = true;
     setThemeState(next);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -148,6 +152,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [theme, setTheme]);
 
   const setColorblindSafe = useCallback((next: boolean) => {
+    colorblindDirtyRef.current = true;
     setColorblindSafeState(next);
     try {
       localStorage.setItem(COLORBLIND_STORAGE_KEY, String(next));

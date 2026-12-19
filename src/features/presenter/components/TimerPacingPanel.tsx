@@ -137,12 +137,8 @@ export function TimerPacingPanel({
     ? computeTimerSnapshot({ ...timerClockState, nowMs: effectiveNowMs })
     : timerSnapshot;
 
-  const displayTotalMs = timerRunning
-    ? Math.floor(effectiveSnapshot.totalElapsedMs / 1000) * 1000
-    : effectiveSnapshot.totalElapsedMs;
-  const displaySlideMs = timerRunning
-    ? Math.floor(effectiveSnapshot.slideElapsedMs / 1000) * 1000
-    : effectiveSnapshot.slideElapsedMs;
+  const displayTotalMs = Math.floor(effectiveSnapshot.totalElapsedMs / 1000) * 1000;
+  const displaySlideMs = Math.floor(effectiveSnapshot.slideElapsedMs / 1000) * 1000;
 
   const targetMs = Math.max(1, effectiveSnapshot.countdownTargetMs);
   const progressPct = Math.min(100, Math.max(0, (displayTotalMs / targetMs) * 100));
@@ -460,8 +456,8 @@ export function TimerPacingPanel({
         )}
       </button>
 
-      {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-      <div className="flex h-4 min-w-0 flex-nowrap items-center gap-x-3 overflow-hidden whitespace-nowrap font-mono text-[11px] leading-4 tabular-nums text-[var(--tp-text-muted)]">
+      {/* Mono Secondary Readout: Clock · Secondary Timer · Slide Timer (wraps cleanly on narrow viewports) */}
+      <div className="flex min-h-4 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] leading-4 tabular-nums text-[var(--tp-text-muted)]">
         {showCurrentClock && (
           <>
             <span className="shrink-0 whitespace-nowrap">

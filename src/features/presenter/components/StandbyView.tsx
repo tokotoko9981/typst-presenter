@@ -47,15 +47,15 @@ export function StandbyView({
               onTriggerPdfPicker();
             }
           }}
-          className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
+          className="cursor-pointer px-6 py-7 transition hover:bg-[var(--tp-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--tp-accent)]"
         >
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h1 className="text-lg font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <h1 className="text-lg font-semibold text-[var(--tp-text-primary)]">
               {t.onboardingDropTitle}
             </h1>
           </div>
           <p className="mt-1.5 text-xs text-[var(--tp-text-muted)]">{t.onboardingDropDesc}</p>
-          <p className="mt-1 font-mono text-[11px] text-[var(--tp-text-muted)]">
+          <p className="mt-1 text-[11px] text-[var(--tp-text-muted)]">
             {t.onboardingSupports}
           </p>
 
@@ -101,7 +101,7 @@ export function StandbyView({
                 onClick={onToggleWatchPdf}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] border px-3 text-xs font-medium transition ${
                   pdfWatchActive
-                    ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+                    ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)] hover:bg-[var(--tp-bg-hover)]'
                     : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]'
                 }`}
               >
@@ -138,7 +138,7 @@ export function StandbyView({
               {recentDecks.map((deck) => (
                 <li
                   key={deck.deckId}
-                  className="flex items-center justify-between gap-3 px-4 py-2 text-xs transition hover:bg-[var(--tp-bg-hover)]/50"
+                  className="flex items-center justify-between gap-3 px-4 py-2 text-xs transition hover:bg-[var(--tp-bg-hover)]"
                 >
                   <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
                     <span className="truncate font-medium text-[var(--tp-text-primary)]">
@@ -161,7 +161,7 @@ export function StandbyView({
                       type="button"
                       data-testid={`delete-recent-${deck.deckId}`}
                       onClick={() => onDeleteRecentDeck(deck.deckId)}
-                      className="h-6 rounded-[2px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-red-500/60 hover:text-red-700 dark:hover:text-red-400"
+                      className="h-6 rounded-[2px] border border-[var(--tp-border-hairline)] bg-transparent px-2 text-[11px] text-[var(--tp-text-muted)] transition hover:border-[var(--tp-danger-border)] hover:text-[var(--tp-danger)]"
                     >
                       {t.deleteRecent}
                     </button>

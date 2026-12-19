@@ -75,7 +75,7 @@ npm run tauri:build
 
 | ファイル | 役割 |
 | --- | --- |
-| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v0.7.2`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`・`tauri-plugin-updater` v2・`tauri-plugin-process` v2（デスクトップ限定）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
+| [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml) | クレート名 `typst-presenter`（`v1.0.0`, MIT）、ライブラリ `typst_presenter_lib`（`staticlib`, `cdylib`, `rlib`）、`tauri` v2・`tauri-plugin-dialog`・`tauri-plugin-single-instance`・`tauri-plugin-updater` v2・`tauri-plugin-process` v2（デスクトップ限定）・`notify`・`serde`・`serde_json`・`tauri-build` v2 の依存定義 |
 | [`src-tauri/build.rs`](../src-tauri/build.rs) | `tauri_build::build()` によるビルド時スキーマ・リソース生成 |
 | [`src-tauri/tauri.conf.json`](../src-tauri/tauri.conf.json) | Tauri v2 設定。`productName: "Typst Presenter"`, `identifier: "io.github.tokotoko9981.typst-presenter"`, メインウィンドウ `main`（`1200x720`・最小 `1024x680`）、`app.security.csp`（`default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'`, `worker-src 'self' blob:`, `connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost blob: data:`, `object-src 'none'`, `frame-ancestors 'none'` 等）、`frontendDist: "../dist"`、`bundle.createUpdaterArtifacts: true`、`plugins.updater`（GitHub Releases `latest.json` エンドポイント + minisign 公開鍵）、アイコン 6 ファイル構成（`.icns` 含む）、Windows NSIS（`installMode: "currentUser"`, `English` / `Japanese`） |
 | [`src-tauri/capabilities/default.json`](../src-tauri/capabilities/default.json) | `main` ウィンドウのみに限定した最小権限セット（`core:event:allow-listen`, `core:event:allow-unlisten`）。ウィンドウ操作・ダイアログは Rust 側コマンド経由で実行 |

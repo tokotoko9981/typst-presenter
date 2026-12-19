@@ -191,10 +191,10 @@ function computeCalloutLayout(
   const dockTop = stageItems.length > 0 ? Math.min(...stageItems.map((a) => a.top)) : vh - 36;
   const rightPaneLeft =
     rightItems.length > 0 ? Math.min(...rightItems.map((a) => a.left)) : Math.round(vw * 0.58);
-  const sysMaxRight = timerAnchor ? Math.max(280, Math.floor(timerAnchor.left) - 12) : vw - 8;
+  const sysMaxRight = timerAnchor ? Math.max(280, Math.floor(timerAnchor.left) - 24) : vw - 8;
   const sysRowStartY = Math.max(
-    headerBottom + 10,
-    timerAnchor ? Math.floor(timerAnchor.top) + 8 : headerBottom + 10,
+    headerBottom + 14,
+    timerAnchor ? Math.floor(timerAnchor.top) + 12 : headerBottom + 14,
   );
 
   const placed: PlacedCallout[] = [];
@@ -244,7 +244,7 @@ function computeCalloutLayout(
       .slice(i + 1)
       .filter((s) => clamp(s.left + s.width / 2, 8, vw - 8) > sysMaxRight).length;
     const pillW = Math.min(rawW, sysMaxRight - 8);
-    const itemMaxRight = Math.max(8 + pillW, Math.min(sysMaxRight, sysMaxRight - trailingShifted * 16));
+    const itemMaxRight = Math.max(8 + pillW, Math.min(sysMaxRight, sysMaxRight - trailingShifted * 24));
     const idealX = clamp(anchorX - pillW / 2, 8, itemMaxRight - pillW);
 
     let chosenX = idealX;
@@ -252,14 +252,14 @@ function computeCalloutLayout(
     let found = false;
 
     for (let row = 0; row < 4 && !found; row++) {
-      const y = sysRowStartY + row * (pillH + 8);
+      const y = sysRowStartY + row * (pillH + 12);
       for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240]) {
         const x = clamp(idealX + dx, 8, itemMaxRight - pillW);
         const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
         const candidateDropX = clamp(anchorX, x + 8, x + pillW - 8);
         if (
-          !placedBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
-          !sysObstacleBoxes.some((b) => boxesOverlap(candidate, b, 8, 6)) &&
+          !placedBoxes.some((b) => boxesOverlap(candidate, b, 10, 8)) &&
+          !sysObstacleBoxes.some((b) => boxesOverlap(candidate, b, 10, 8)) &&
           !verticalLeaderCrossesBoxes(candidateDropX, anchorY, y, sysPillBoxes) &&
           !boxCrossesLeaders(candidate, placedSysLeaders)
         ) {
@@ -272,7 +272,7 @@ function computeCalloutLayout(
     }
     if (!found) {
       for (let row = 0; row < 6 && !found; row++) {
-        const y = sysRowStartY + row * (pillH + 8);
+        const y = sysRowStartY + row * (pillH + 12);
         for (const dx of [0, -24, 24, -56, 56, -96, 96, -140, 140, -184, 184, -240, 240, -300, 300]) {
           const x = clamp(idealX + dx, 8, itemMaxRight - pillW);
           const candidate: Box = { left: x, top: y, right: x + pillW, bottom: y + pillH };
@@ -302,9 +302,9 @@ function computeCalloutLayout(
     const targetY = chosenY;
     let elbowY = anchorY + Math.round((targetY - anchorY) * 0.55);
     if (timerAnchor && anchorX > timerAnchor.left - 8 && Math.abs(anchorX - targetX) >= 2) {
-      const seamMinY = anchorY + 2;
-      const seamMaxY = Math.max(seamMinY, Math.floor(timerAnchor.top) - 1);
-      elbowY = Math.min(seamMaxY, seamMinY + shiftedAboveTimerCount * 2);
+      const seamMinY = anchorY + 3;
+      const maxSafeY = Math.max(seamMinY, targetY - 6);
+      elbowY = Math.min(maxSafeY, seamMinY + shiftedAboveTimerCount * 6);
       shiftedAboveTimerCount += 1;
     }
     const pathD =
@@ -484,7 +484,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
   const measureRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   const refreshAnchors = useCallback(() => {
     setViewport({ w: window.innerWidth, h: window.innerHeight });
@@ -568,7 +568,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
         ))}
       </div>
 
-      {/* Orthogonal 1px Monochrome Leader Lines + 4px Anchor Dots */}
+      {/* Orthogonal Monochrome Leader Lines with Halo + Anchor Dots */}
       <svg
         width={viewport.w}
         height={viewport.h}
@@ -580,11 +580,18 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             <path
               d={item.pathD}
               fill="none"
-              stroke="#D1D5DB"
-              strokeWidth={1}
-              strokeOpacity={0.85}
+              stroke="#0B0C0E"
+              strokeWidth={3.5}
+              strokeOpacity={0.75}
             />
-            <circle cx={item.anchorX} cy={item.anchorY} r={2} fill="#F2F4F7" />
+            <path
+              d={item.pathD}
+              fill="none"
+              stroke="#E5E7EB"
+              strokeWidth={1.25}
+              strokeOpacity={0.92}
+            />
+            <circle cx={item.anchorX} cy={item.anchorY} r={2.5} fill="#FFFFFF" />
           </g>
         ))}
       </svg>
@@ -600,7 +607,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             width: `${item.width + 2}px`,
             height: `${item.height + 2}px`,
           }}
-          className="pointer-events-none fixed rounded-[2px] border border-white/75 bg-white/5"
+          className="pointer-events-none fixed rounded-[2px] border border-white/80 bg-white/5"
         />
       ))}
 
@@ -616,7 +623,7 @@ export function UiGuideOverlay({ onClose }: UiGuideOverlayProps) {
             top: `${item.pillY}px`,
             maxWidth: `${item.pillW + 2}px`,
           }}
-          className="pointer-events-none fixed inline-flex items-center gap-1.5 border border-[#363C47] bg-[#111317] px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap text-[#F2F4F7]"
+          className="pointer-events-none fixed inline-flex items-center gap-1.5 border border-[#4B5563] bg-[#111317] px-2 py-0.5 text-[11px] leading-tight font-medium whitespace-nowrap text-[#F2F4F7]"
         >
           {renderCalloutContent(item)}
         </div>

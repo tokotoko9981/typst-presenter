@@ -49,7 +49,7 @@ export function PdfLinkOverlay({
               title={link.url}
               aria-label={link.url}
               style={style}
-              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:bg-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-emerald-400 ${linkPointerClass}`}
+              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:outline hover:outline-1 hover:outline-[var(--tp-info-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-accent)] ${linkPointerClass}`}
             >
               <span className="sr-only">{link.url}</span>
             </a>
@@ -72,7 +72,7 @@ export function PdfLinkOverlay({
                 onNavigatePage?.(targetPage);
               }}
               style={style}
-              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:bg-blue-500/20 focus:outline-none focus:ring-2 focus:ring-blue-400 ${linkPointerClass}`}
+              className={`absolute block cursor-pointer rounded-[2px] transition-colors hover:outline hover:outline-1 hover:outline-[var(--tp-info-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tp-accent)] ${linkPointerClass}`}
             >
               <span className="sr-only">
                 Jump to Slide {targetPage} Back to Slide {targetPage}

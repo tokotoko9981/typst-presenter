@@ -16,6 +16,7 @@ const FOCUSABLE_SELECTOR = [
 
 export interface UseDialogFocusTrapOptions {
   fallbackFocusRef?: RefObject<HTMLElement | null>;
+  initialFocus?: 'first' | 'container';
 }
 
 function isVisibleAndFocusable(el: HTMLElement, container: HTMLElement): boolean {
@@ -137,6 +138,7 @@ export function useDialogFocusTrap(
   options?: UseDialogFocusTrapOptions,
 ): void {
   const fallbackFocusRef = options?.fallbackFocusRef;
+  const initialFocus = options?.initialFocus ?? 'first';
 
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') {
@@ -165,11 +167,15 @@ export function useDialogFocusTrap(
     }
 
     if (!activeOnOpen || !container.contains(activeOnOpen)) {
-      const focusables = getFocusableElements(container);
-      if (focusables.length > 0) {
-        focusables[0]!.focus();
+      if (initialFocus === 'container') {
+        container.focus({ preventScroll: true });
       } else {
-        container.focus();
+        const focusables = getFocusableElements(container);
+        if (focusables.length > 0) {
+          focusables[0]!.focus();
+        } else {
+          container.focus();
+        }
       }
     }
 
@@ -207,7 +213,12 @@ export function useDialogFocusTrap(
           e.preventDefault();
           last.focus();
         }
-      } else if (!active || !currentContainer.contains(active) || active === last) {
+      } else if (
+        !active ||
+        !currentContainer.contains(active) ||
+        active === last ||
+        active === currentContainer
+      ) {
         e.preventDefault();
         first.focus();
       }
@@ -226,5 +237,5 @@ export function useDialogFocusTrap(
         }
       }
     };
-  }, [containerRef, isOpen, fallbackFocusRef]);
+  }, [containerRef, isOpen, fallbackFocusRef, initialFocus]);
 }

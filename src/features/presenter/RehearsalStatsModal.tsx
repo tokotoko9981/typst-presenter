@@ -24,9 +24,9 @@ export interface RehearsalStatsModalProps {
 function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'border border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400';
+      return 'border border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]';
     case 'ahead':
-      return 'border border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400';
+      return 'border border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]';
     case 'on-track':
       return 'border border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]';
     case 'no-target':
@@ -38,9 +38,9 @@ function getStatusBadgeClasses(status: SlideTimingSummary['status']): string {
 function getProgressBarClasses(status: SlideTimingSummary['status']): string {
   switch (status) {
     case 'overtime':
-      return 'bg-red-500';
+      return 'bg-[var(--tp-danger-dot)]';
     case 'ahead':
-      return 'bg-emerald-500';
+      return 'bg-[var(--tp-ok-dot)]';
     case 'on-track':
       return 'bg-[var(--tp-text-primary)]';
     case 'no-target':
@@ -73,7 +73,7 @@ export function RehearsalStatsModal({
   const [groupByLogical, setGroupByLogical] = useState<boolean>(hasLogicalGroups);
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   const logicalAggregated = useMemo(() => {
     if (!hasLogicalGroups || !groupByLogical) {
@@ -136,7 +136,7 @@ export function RehearsalStatsModal({
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Rehearsal timing analytics"
+      aria-label={t.rehearsalTitle}
       data-testid="rehearsal-stats-modal"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -147,16 +147,16 @@ export function RehearsalStatsModal({
     >
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col border border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] px-5 py-3">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
               {t.rehearsalTitle}
             </h2>
             <p className="truncate font-mono text-xs text-[var(--tp-text-muted)]">
               {deckFileName || t.presentationFallback}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {hasLogicalGroups && (
               <button
                 type="button"
@@ -176,8 +176,8 @@ export function RehearsalStatsModal({
               <span
                 className={`shrink-0 rounded-[2px] border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
                   totalDelta > 0
-                    ? 'border-red-500/70 bg-red-500/15 text-red-700 dark:text-red-400'
-                    : 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
+                    ? 'border-[var(--tp-danger-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-danger)]'
+                    : 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)]'
                 }`}
               >
                 {t.totalDeltaPrefix} {formatDeltaSeconds(totalDelta)}
@@ -194,7 +194,7 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Summary 1px-Tiled Strip */}
-        <div className="grid grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
+        <div className="grid shrink-0 grid-cols-3 gap-px border-b border-[var(--tp-border-hairline)] bg-[var(--tp-border-hairline)]">
           <div className="bg-[var(--tp-bg-elevated)] px-4 py-2.5">
             <div className="text-[11px] font-medium text-[var(--tp-text-muted)]">
               {t.totalActual}
@@ -326,7 +326,7 @@ export function RehearsalStatsModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[var(--tp-border-hairline)] px-5 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"

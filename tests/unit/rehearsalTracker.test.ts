@@ -220,15 +220,15 @@ describe('RehearsalStatsModal', () => {
     const modal = screen.getByTestId('rehearsal-stats-modal');
     expect(modal).toHaveAttribute('role', 'dialog');
     expect(modal).toHaveAttribute('aria-modal', 'true');
-    expect(modal).toHaveAttribute('aria-label', 'Rehearsal timing analytics');
+    expect(modal).toHaveAttribute('aria-label', 'Rehearsal Timing Analytics');
     expect(screen.getByTestId('rehearsal-total-actual')).toHaveTextContent('01:35');
     expect(screen.getByTestId('rehearsal-total-target')).toHaveTextContent('01:30');
     expect(screen.getByTestId('rehearsal-slides-visited')).toHaveTextContent('2 / 3');
 
     const aheadRow = screen.getByTestId('rehearsal-slide-row-1');
     const overtimeRow = screen.getByTestId('rehearsal-slide-row-2');
-    expect(aheadRow.querySelector('[data-status="ahead"]')?.className).toContain('emerald');
-    expect(overtimeRow.querySelector('[data-status="overtime"]')?.className).toContain('red');
+    expect(aheadRow.querySelector('[data-status="ahead"]')?.className).toContain('--tp-ok');
+    expect(overtimeRow.querySelector('[data-status="overtime"]')?.className).toContain('--tp-danger');
 
     fireEvent.click(overtimeRow);
     expect(onJumpToSlide).toHaveBeenCalledWith(2);

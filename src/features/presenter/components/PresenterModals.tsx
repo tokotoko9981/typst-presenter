@@ -93,8 +93,8 @@ export function PresenterModals({
   const outlineDialogRef = useRef<HTMLDivElement>(null);
   const closeGuardDialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(outlineDialogRef, activeModal === 'outline');
-  useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen);
+  useDialogFocusTrap(outlineDialogRef, activeModal === 'outline', { initialFocus: 'container' });
+  useDialogFocusTrap(closeGuardDialogRef, closeGuardModalOpen, { initialFocus: 'container' });
 
   useEscapeLayer(
     ESCAPE_LAYER_PRIORITY.CLOSE_GUARD,
@@ -168,12 +168,12 @@ export function PresenterModals({
             tabIndex={-1}
             role="dialog"
             aria-modal="true"
-            aria-label="Document outline"
+            aria-label={t.outlineTitle}
             data-testid="outline-drawer"
             className="flex h-full w-80 max-w-full flex-col border-r border-[var(--tp-border-strong)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-primary)]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--tp-border-hairline)] px-5 py-3">
-              <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--tp-border-hairline)] px-5 py-3">
+              <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
                 {t.outlineTitle}
               </h2>
               <button
@@ -338,7 +338,7 @@ export function PresenterModals({
                 type="button"
                 data-testid="close-guard-force-exit"
                 onClick={onCloseGuardForceExit}
-                className="rounded-[2px] border border-red-500/80 bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-500"
+                className="rounded-[2px] border border-[var(--tp-danger-border)] bg-[var(--tp-danger)] px-3 py-1.5 font-medium text-[var(--tp-bg-canvas)] hover:opacity-90"
               >
                 {t.closeGuardForceExit}
               </button>

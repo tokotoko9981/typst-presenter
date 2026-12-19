@@ -23,7 +23,8 @@ function buildTimerDisplayKey(state: TimerClockState, nowMs: number): string {
     formatCountdownMMSS(snap.remainingMs),
     formatDurationMMSS(snap.totalElapsedMs),
     formatDurationMMSS(snap.slideElapsedMs),
-    snap.pacingStatus,
+    snap.overallPacingStatus ?? snap.pacingStatus,
+    snap.slidePacingStatus ?? 'none',
     snap.lastMinutesWarning ? '1' : '0',
     formatWallClock(nowMs),
   ].join('|');
@@ -42,6 +43,8 @@ export interface TimerPacingPanelProps {
   lastMinutesWarning: number;
   lastMinutesInputText: string;
   autoStartTimerOnFirstNav: boolean;
+  showSlidePacingBar?: boolean;
+  showCurrentClock?: boolean;
   chimeEnabled: boolean;
   chimeVolume: number;
   lastBellCount: number | null;
@@ -54,6 +57,8 @@ export interface TimerPacingPanelProps {
   onChangeLastMinutesInput: (value: string) => void;
   onCommitWarningInput: (raw: string) => void;
   onChangeAutoStart: (checked: boolean) => void;
+  onChangeShowSlidePacingBar?: (checked: boolean) => void;
+  onChangeShowCurrentClock?: (checked: boolean) => void;
   onToggleChime: () => void;
   onRingManual: (count: 1 | 3) => void;
   onChangeChimeVolume: (next: number) => void;
@@ -74,6 +79,8 @@ export function TimerPacingPanel({
   lastMinutesWarning,
   lastMinutesInputText,
   autoStartTimerOnFirstNav,
+  showSlidePacingBar = true,
+  showCurrentClock = true,
   chimeEnabled,
   chimeVolume,
   lastBellCount,
@@ -86,6 +93,8 @@ export function TimerPacingPanel({
   onChangeLastMinutesInput,
   onCommitWarningInput,
   onChangeAutoStart,
+  onChangeShowSlidePacingBar,
+  onChangeShowCurrentClock,
   onToggleChime,
   onRingManual,
   onChangeChimeVolume,
@@ -128,39 +137,78 @@ export function TimerPacingPanel({
     ? computeTimerSnapshot({ ...timerClockState, nowMs: effectiveNowMs })
     : timerSnapshot;
 
+  const displayTotalMs = Math.floor(effectiveSnapshot.totalElapsedMs / 1000) * 1000;
+  const displaySlideMs = Math.floor(effectiveSnapshot.slideElapsedMs / 1000) * 1000;
+
   const targetMs = Math.max(1, effectiveSnapshot.countdownTargetMs);
-  const progressPct = Math.min(100, Math.max(0, (effectiveSnapshot.totalElapsedMs / targetMs) * 100));
-  const warnPct =
-    lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes
-      ? Math.max(
-          0,
-          Math.min(100, ((countdownMinutes - lastMinutesWarning) / countdownMinutes) * 100),
-        )
-      : null;
+  const progressPct = Math.min(100, Math.max(0, (displayTotalMs / targetMs) * 100));
+  const hasOverallWarnWindow =
+    lastMinutesWarning > 0 && lastMinutesWarning < countdownMinutes;
+  const overallStatus = effectiveSnapshot.overallPacingStatus ?? effectiveSnapshot.pacingStatus;
   const barFillClass =
-    effectiveSnapshot.pacingStatus === 'overtime'
-      ? 'bg-red-500'
-      : effectiveSnapshot.pacingStatus === 'warning'
-        ? 'bg-amber-500'
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? 'bg-emerald-500'
-          : 'bg-[var(--tp-text-primary)]';
+    overallStatus === 'overtime'
+      ? 'bg-[var(--tp-danger-dot)] tp-bar-overtime'
+      : overallStatus === 'warning'
+        ? 'bg-[var(--tp-warn-dot)] tp-bar-warning'
+        : 'bg-[var(--tp-text-primary)]';
   const compatLabel =
-    effectiveSnapshot.pacingStatus === 'overtime'
+    overallStatus === 'overtime'
       ? t.pacingOvertime
-      : effectiveSnapshot.pacingStatus === 'warning'
+      : overallStatus === 'warning'
         ? t.pacingWarning
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? t.pacingAhead
-          : t.pacingOnTrack;
+        : t.pacingOnTrack;
   const compatEnglish =
-    effectiveSnapshot.pacingStatus === 'overtime'
+    overallStatus === 'overtime'
       ? 'Overtime'
-      : effectiveSnapshot.pacingStatus === 'warning'
+      : overallStatus === 'warning'
         ? 'Warning'
-        : effectiveSnapshot.pacingStatus === 'ahead'
-          ? 'Ahead'
-          : 'On track';
+        : 'On track';
+
+  const hasSlideTarget = effectiveSnapshot.slideTargetMs > 0;
+  const slideStatus = hasSlideTarget
+    ? (effectiveSnapshot.slidePacingStatus ??
+        (effectiveSnapshot.slideElapsedMs > effectiveSnapshot.slideTargetMs
+          ? 'overtime'
+          : 'on-track'))
+    : null;
+  const effectiveSlideStatus = showSlidePacingBar ? slideStatus : null;
+  const slideProgressPct = hasSlideTarget
+    ? Math.min(100, Math.max(0, (displaySlideMs / effectiveSnapshot.slideTargetMs) * 100))
+    : 0;
+  const prevProgressPctRef = useRef(progressPct);
+  const isOverallResetting = progressPct < prevProgressPctRef.current;
+  useEffect(() => {
+    prevProgressPctRef.current = progressPct;
+  }, [progressPct]);
+
+  const prevSlideProgressPctRef = useRef(slideProgressPct);
+  const isSlideResetting = slideProgressPct < prevSlideProgressPctRef.current;
+  useEffect(() => {
+    prevSlideProgressPctRef.current = slideProgressPct;
+  }, [slideProgressPct]);
+
+  const overallMotionClass =
+    timerRunning && !isOverallResetting
+      ? 'transition-[clip-path] duration-1000 ease-linear motion-reduce:transition-none'
+      : 'transition-none';
+  const slideMotionClass =
+    timerRunning && !isSlideResetting
+      ? 'transition-[clip-path] duration-1000 ease-linear motion-reduce:transition-none'
+      : 'transition-none';
+  const slideWarnWindowMs = effectiveSnapshot.slideWarningWindowMs ?? 0;
+  const slideBarFillClass =
+    slideStatus === 'overtime'
+      ? 'bg-[var(--tp-danger-dot)] tp-bar-overtime'
+      : slideStatus === 'warning'
+        ? 'bg-[var(--tp-warn-dot)] tp-bar-warning'
+        : 'bg-[var(--tp-text-primary)]/50';
+  const slideStatusLabel =
+    slideStatus === 'overtime'
+      ? t.pacingOvertime
+      : slideStatus === 'warning'
+        ? t.pacingWarning
+        : t.pacingOnTrack;
+  const slideWarnSecDisplay = Math.round(slideWarnWindowMs / 1000);
 
   return (
     <section
@@ -168,7 +216,7 @@ export function TimerPacingPanel({
       data-coachmark-group="timer"
       data-coachmark-block="timer-instrument"
       aria-label={t.ariaTimerPanel}
-      className="relative col-span-7 flex flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
+      className="relative col-span-7 flex min-w-0 flex-col justify-between bg-[var(--tp-bg-panel)] p-2.5 text-xs"
     >
       {/* Header Row: Mode Label + Quiet Bell Indicator + Gear Popover */}
       <div className="flex items-center justify-between gap-2">
@@ -181,16 +229,6 @@ export function TimerPacingPanel({
           >
             {primaryTimerView === 'remaining' ? t.remaining : t.elapsed}
           </button>
-          {effectiveSnapshot.lastMinutesWarning && (
-            <span
-              data-status="warning"
-              data-warning="true"
-              data-testid="timer-warning-badge"
-              className="rounded-[2px] border border-amber-500/60 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium leading-none text-amber-800 dark:text-amber-400"
-            >
-              {t.warn}
-            </span>
-          )}
         </div>
 
         <div ref={timerSettingsRef} className="relative flex items-center gap-1.5">
@@ -198,7 +236,7 @@ export function TimerPacingPanel({
             <span
               data-testid="chime-active-indicator"
               title={t.chimeToggleTooltip}
-              className="inline-flex items-center text-amber-800 dark:text-amber-400"
+              className="inline-flex items-center text-[var(--tp-info)]"
             >
               <Bell className="h-3 w-3" aria-hidden="true" />
             </span>
@@ -213,8 +251,8 @@ export function TimerPacingPanel({
             onClick={onToggleTimerSettings}
             className={`inline-flex h-6 w-6 items-center justify-center rounded-[2px] border transition-colors ${
               timerSettingsOpen
-                ? 'border-[var(--tp-text-primary)] bg-[var(--tp-text-primary)] text-[var(--tp-bg-canvas)]'
-                : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
+                ? 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)]'
+                : 'border-transparent bg-transparent text-[var(--tp-text-muted)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]'
             }`}
           >
             <Settings className="h-3 w-3" aria-hidden="true" />
@@ -282,6 +320,38 @@ export function TimerPacingPanel({
                 <span>{t.autoStart}</span>
               </label>
 
+              {onChangeShowSlidePacingBar && (
+                <label
+                  className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]"
+                  title={t.showSlidePacingBarToggle}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-slide-pacing-bar"
+                    aria-label={t.showSlidePacingBarToggle}
+                    checked={showSlidePacingBar}
+                    onChange={(e) => onChangeShowSlidePacingBar(e.target.checked)}
+                  />
+                  <span>{t.showSlidePacingBarToggle}</span>
+                </label>
+              )}
+
+              {onChangeShowCurrentClock && (
+                <label
+                  className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--tp-text-primary)]"
+                  title={t.showCurrentClockToggle}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-current-clock"
+                    aria-label={t.showCurrentClockToggle}
+                    checked={showCurrentClock}
+                    onChange={(e) => onChangeShowCurrentClock(e.target.checked)}
+                  />
+                  <span>{t.showCurrentClockToggle}</span>
+                </label>
+              )}
+
               {/* Conference Chime Controls */}
               <div
                 data-testid="chime-controls"
@@ -297,7 +367,7 @@ export function TimerPacingPanel({
                     onClick={onToggleChime}
                     className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-1 font-medium transition-colors ${
                       chimeEnabled
-                        ? 'border-amber-500/70 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        ? 'border-[var(--tp-info-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-info)]'
                         : 'border-[var(--tp-border-hairline)] bg-[var(--tp-bg-panel)] text-[var(--tp-text-muted)] hover:border-[var(--tp-border-strong)] hover:text-[var(--tp-text-primary)]'
                     }`}
                   >
@@ -347,7 +417,7 @@ export function TimerPacingPanel({
                   onChange={(e) =>
                     onChangeChimeVolume(clampChimeVolume(Number.parseFloat(e.target.value)))
                   }
-                  className="h-1.5 w-full cursor-pointer accent-amber-500"
+                  className="h-1.5 w-full cursor-pointer accent-[var(--tp-info)]"
                 />
               </div>
             </div>
@@ -367,9 +437,9 @@ export function TimerPacingPanel({
             data-testid="countdown-timer"
             className={`font-mono text-[40px] leading-none font-bold tracking-tight tabular-nums xl:text-[44px] ${
               effectiveSnapshot.remainingMs < 0
-                ? 'text-red-700 dark:text-red-400 overtime'
+                ? 'text-[var(--tp-danger)] overtime'
                 : effectiveSnapshot.lastMinutesWarning
-                  ? 'text-amber-800 dark:text-amber-400 warning'
+                  ? 'text-[var(--tp-warn)] warning'
                   : 'text-[var(--tp-text-primary)]'
             }`}
           >
@@ -386,19 +456,23 @@ export function TimerPacingPanel({
         )}
       </button>
 
-      {/* Single-Line Mono Secondary Readout: Clock · Secondary Timer · Slide Timer */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-[var(--tp-text-muted)]">
-        <span className="whitespace-nowrap">
-          {t.timerShortClock}{' '}
-          <strong
-            data-testid="wall-clock"
-            className="font-semibold text-[var(--tp-text-primary)]"
-          >
-            {formatWallClock(effectiveNowMs)}
-          </strong>
-        </span>{' '}
+      {/* Mono Secondary Readout: Clock · Secondary Timer · Slide Timer (wraps cleanly on narrow viewports) */}
+      <div className="flex min-h-4 min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] leading-4 tabular-nums text-[var(--tp-text-muted)]">
+        {showCurrentClock && (
+          <>
+            <span className="shrink-0 whitespace-nowrap">
+              {t.timerShortClock}{' '}
+              <strong
+                data-testid="wall-clock"
+                className="font-semibold text-[var(--tp-text-primary)]"
+              >
+                {formatWallClock(effectiveNowMs)}
+              </strong>
+            </span>{' '}
+          </>
+        )}
         {primaryTimerView === 'remaining' ? (
-          <span className="whitespace-nowrap">
+          <span className="shrink-0 whitespace-nowrap">
             {t.timerShortElapsed}{' '}
             <strong
               data-testid="elapsed-timer"
@@ -409,15 +483,15 @@ export function TimerPacingPanel({
             </strong>
           </span>
         ) : (
-          <span className="whitespace-nowrap">
+          <span className="shrink-0 whitespace-nowrap">
             {t.timerShortRemaining}{' '}
             <strong
               data-testid="countdown-timer"
               className={`font-semibold ${
                 effectiveSnapshot.remainingMs < 0
-                  ? 'text-red-700 dark:text-red-400 overtime'
+                  ? 'text-[var(--tp-danger)] overtime'
                   : effectiveSnapshot.lastMinutesWarning
-                    ? 'text-amber-800 dark:text-amber-400 warning'
+                    ? 'text-[var(--tp-warn)] warning'
                     : 'text-[var(--tp-text-primary)]'
               }`}
             >
@@ -425,11 +499,17 @@ export function TimerPacingPanel({
             </strong>
           </span>
         )}{' '}
-        <span className="whitespace-nowrap">
+        <span className="shrink-0 whitespace-nowrap">
           {t.timerShortSlide}{' '}
           <strong
             data-testid="slide-elapsed"
-            className="font-semibold text-[var(--tp-text-primary)]"
+            className={`font-semibold ${
+              effectiveSlideStatus === 'overtime'
+                ? 'text-[var(--tp-danger)]'
+                : effectiveSlideStatus === 'warning'
+                  ? 'text-[var(--tp-warn)]'
+                  : 'text-[var(--tp-text-primary)]'
+            }`}
           >
             {formatDurationMMSS(effectiveSnapshot.slideElapsedMs)}
           </strong>
@@ -439,37 +519,50 @@ export function TimerPacingPanel({
         </span>
       </div>
 
-      {/* Horizontal Timeline Pacing Bar */}
-      <div
-        data-testid="pacing-badge"
-        data-pacing={effectiveSnapshot.pacingStatus}
-        title={
-          warnPct !== null
-            ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
-            : compatLabel
-        }
-        className="my-2 flex items-center"
-      >
-        <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)]">
-          <div className="h-full w-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-200 ${barFillClass}`}
-              style={{ width: `${progressPct}%` }}
-            />
+      {/* Horizontal Timeline Pacing Bars (Overall + Optional Per-Slide Target) */}
+      <div className="my-2 flex h-4 shrink-0 flex-col justify-start gap-1.5">
+        <div
+          data-testid="pacing-badge"
+          data-pacing={overallStatus}
+          title={
+            hasOverallWarnWindow
+              ? `${compatLabel} — ${t.pacingBarTooltip.replace('{min}', String(lastMinutesWarning))}`
+              : compatLabel
+          }
+          className="flex shrink-0 items-center"
+        >
+          <div className="relative h-1.5 flex-1 bg-[var(--tp-border-hairline)] [contain:strict]">
+            <div className="h-full w-full overflow-hidden">
+              <div
+                className={`h-full w-full ${overallMotionClass} ${barFillClass}`}
+                style={{ clipPath: `inset(0 ${100 - progressPct}% 0 0)` }}
+              />
+            </div>
           </div>
-          {warnPct !== null && (
-            <span
-              data-testid="timer-warning-marker"
-              title={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-              aria-label={t.pacingWarningLineTooltip.replace('{min}', String(lastMinutesWarning))}
-              style={{ left: `${warnPct}%` }}
-              className="absolute -top-0.5 -bottom-0.5 flex w-2 -translate-x-1/2 cursor-help items-stretch justify-center"
-            >
-              <span aria-hidden="true" className="w-[2px] bg-amber-500/90" />
-            </span>
-          )}
+          <span className="sr-only">{compatEnglish}</span>
         </div>
-        <span className="sr-only">{compatEnglish}</span>
+
+        {showSlidePacingBar && hasSlideTarget && slideStatus && (
+          <div
+            data-testid="slide-pacing-bar"
+            data-slide-pacing={slideStatus}
+            title={
+              slideWarnSecDisplay > 0
+                ? `${slideStatusLabel} — ${t.slidePacingBarTooltip.replace('{sec}', String(slideWarnSecDisplay))}`
+                : `${slideStatusLabel} — ${t.slidePacingBarLabel}`
+            }
+            className="flex shrink-0 items-center"
+          >
+            <div className="relative h-1 flex-1 bg-[var(--tp-border-hairline)] [contain:strict]">
+              <div className="h-full w-full overflow-hidden">
+                <div
+                  className={`h-full w-full ${slideMotionClass} ${slideBarFillClass}`}
+                  style={{ clipPath: `inset(0 ${100 - slideProgressPct}% 0 0)` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Controls: Single Start/Pause Toggle + Reset (Neutral, Never Lit Orange When Stopped) */}
@@ -480,19 +573,19 @@ export function TimerPacingPanel({
           onClick={onToggleTimerRunning}
           className={`inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-[2px] border px-2 text-xs font-medium transition-colors ${
             timerRunning
-              ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+              ? 'border-[var(--tp-ok-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-ok)] hover:bg-[var(--tp-bg-hover)]'
               : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
           }`}
         >
           {timerRunning && (
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--tp-ok-dot)]" />
           )}
           <span>{timerRunning ? t.pause : t.start}</span>
         </button>
         <button
           type="button"
           onClick={onResetTimer}
-          className="inline-flex h-7 items-center justify-center rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
+          className="inline-flex h-7 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 text-xs font-medium text-[var(--tp-text-muted)] transition-colors hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)] hover:text-[var(--tp-text-primary)]"
         >
           {t.reset}
         </button>

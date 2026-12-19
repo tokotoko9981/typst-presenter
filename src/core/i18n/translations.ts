@@ -63,6 +63,10 @@ export interface TranslationDict {
   qrHideFromAudience: string;
   qrActiveBadge: string;
   progressBarToggle: string;
+  colorblindToggle: string;
+  colorblindToggleTooltip: string;
+  showSlidePacingBarToggle: string;
+  showCurrentClockToggle: string;
   chimeLabel: string;
   chimeToggleTooltip: string;
   chimeVolumeLabel: string;
@@ -245,6 +249,8 @@ export interface TranslationDict {
   typstBinaryAppliedBtn: string;
   typstBinaryCheckingBtn: string;
   typstBinaryClearBtn: string;
+  typstBinaryReauthGuide: string;
+  typstBinaryUseAutoBtn: string;
   typstDialogOpeningBtn: string;
   typstCliCheckedBadge: string;
   typstInstallCopyBtn: string;
@@ -374,6 +380,8 @@ export interface TranslationDict {
   updaterBlockFullscreen: string;
   pacingWarningLineTooltip: string;
   pacingBarTooltip: string;
+  slidePacingBarLabel: string;
+  slidePacingBarTooltip: string;
   ariaPresenterControls: string;
   ariaCropMode: string;
   ariaJumpToSlide: string;
@@ -397,8 +405,8 @@ export interface TranslationDict {
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   en: {
     openPdf: 'Open PDF',
-    loadSampleDeck: 'Load Sample Deck',
-    recentDecksTooltip: 'Recent Decks & Start Screen',
+    loadSampleDeck: 'Open Sample Deck',
+    recentDecksTooltip: 'Recent Decks',
     watchPdf: 'Watch',
     stopWatch: 'Watching',
     defaultDisplay: 'Default Display',
@@ -436,7 +444,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrShowOnAudience: 'Show on Audience',
     qrHideFromAudience: 'Hide from Audience',
     qrActiveBadge: 'QR Active',
-    progressBarToggle: 'Audience 2px Progress Bar',
+    progressBarToggle: 'Audience Progress Bar',
+    colorblindToggle: 'Colorblind-safe mode',
+    colorblindToggleTooltip: 'Use a colorblind-safe palette and pattern cues on pacing bars',
+    showSlidePacingBarToggle: 'Show per-slide pacing bar',
+    showCurrentClockToggle: 'Show current clock',
     chimeLabel: 'Chime',
     chimeToggleTooltip: 'Toggle conference timer chime (1=warn, 2=end, 3=+1m)',
     chimeVolumeLabel: 'Chime volume',
@@ -452,15 +464,15 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     penWidthLabel: 'Pen Width (- / +)',
     inkColorsLabel: 'Ink Colors (Red/Blue/Yellow/Green/White)',
     jumpInputTooltip: 'Jump to Slide Number (Enter)',
-    cropSelectTooltip: 'Split-Page Crop Mode',
+    cropSelectTooltip: 'Page Split',
     monitorSelectTooltip: 'Audience Target Display',
     audienceStatusTooltip: 'Audience Sync Connection',
     slideTargetTooltip: 'Target Seconds for This Slide',
     undoBtn: 'Undo Stroke',
     clearInkBtn: 'Clear Ink (C)',
     inkBtn: 'Toggle Ink Visibility (H)',
-    guardBtn: 'Presentation Guard (Prevent Reload / Exit)',
-    guardShortBtn: 'Guard',
+    guardBtn: 'Prevent accidental exit or reload while presenting',
+    guardShortBtn: 'Prevent Exit & Reload',
     statsBtn: 'Rehearsal Stats (R)',
     gridBtn: 'Slide Grid (G)',
     gridAria: 'Thumbnail Overview (G)',
@@ -483,8 +495,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
     popupBlockedPrefix: 'Popup blocked. Open this Audience URL manually:',
     copyUrl: 'Copy URL',
-    splitDetectedMessage:
-      'Wide split-page PDF detected (aspect ratio > 2.4). Apply Split L|R?',
+    splitDetectedMessage: 'Wide split-page PDF detected. Split left and right?',
     applySplitLR: 'Apply Split L|R',
     blackoutActive: 'Blackout Active (B)',
     whiteoutActive: 'Whiteout Active (W)',
@@ -562,7 +573,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
 
     gridOverviewTitle: 'Slide Grid Overview (G)',
-    outlineTitle: 'Outline / Table of Contents (O)',
+    outlineTitle: 'Outline (O)',
     noOutlineAvailable: 'No outline found in this PDF.',
     untitledSection: 'Untitled section',
 
@@ -622,6 +633,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: 'Applied',
     typstBinaryCheckingBtn: 'Checking...',
     typstBinaryClearBtn: 'Clear',
+    typstBinaryReauthGuide:
+      'For security, re-select this custom typst binary via Browse after restarting, or switch back to auto-detection.',
+    typstBinaryUseAutoBtn: 'Use Auto-Detect',
     typstDialogOpeningBtn: 'Opening...',
     typstCliCheckedBadge: 'Verified',
     typstInstallCopyBtn: 'Copy',
@@ -660,11 +674,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     msgExportNotesFailed: 'Error: Failed to export notes',
     msgOverwriteMarpProtected:
       'Direct overwrite is blocked for Marp/Slidev source files to protect slide content. Export as a separate file instead.',
-    closeGuardModalTitle: 'Presentation Guard Active',
+    closeGuardModalTitle: 'Exit & Reload Prevention Active',
     closeGuardModalDesc:
-      'Presentation Guard is active to prevent accidental reload or exit. Close the app anyway?',
+      'Exit protection is on to prevent closing the app by mistake. Close anyway?',
     closeGuardKeepPresenting: 'Keep Presenting',
-    closeGuardForceExit: 'Disable Guard & Exit',
+    closeGuardForceExit: 'Disable & Exit',
     formatBulletTypstSingle:
       'Single .typ file (Desktop): supports typst/package/lib.typ (#speaker-note / #presenter-config) or Polylux / Touying <pdfpc>.',
     paneSplitHandleAria: 'Resize presenter panes',
@@ -708,7 +722,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     openFileTooltip: 'Open slide file (.pdf / .typ)',
     onAirLabel: 'ON AIR',
     liveBadgeLabel: 'LIVE',
-    cropModeLabel: 'Crop Mode',
+    cropModeLabel: 'Page Split',
 
     tallyOffline: 'OFFLINE',
     tallyFrozen: 'FROZEN',
@@ -753,9 +767,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: 'Audience display connected',
     updaterBlockFullscreen: 'Fullscreen active',
     pacingWarningLineTooltip: 'Warning line ({min} min remaining)',
-    pacingBarTooltip: 'Timeline progress (amber line = {min} min left)',
+    pacingBarTooltip: 'Overall talk progress (amber line = {min} min left)',
+    slidePacingBarLabel: 'Current slide target progress',
+    slidePacingBarTooltip: 'Current slide progress (warns at {sec}s left)',
     ariaPresenterControls: 'Presenter controls',
-    ariaCropMode: 'Crop mode',
+    ariaCropMode: 'Page split',
     ariaJumpToSlide: 'Jump to slide',
     ariaTargetDisplay: 'Target display',
     ariaDropPdfHere: 'Drop PDF file here',
@@ -776,8 +792,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
   ja: {
     openPdf: 'PDF を開く',
-    loadSampleDeck: 'サンプル読込',
-    recentDecksTooltip: '最近開いた資料一覧へ戻る',
+    loadSampleDeck: 'サンプルを開く',
+    recentDecksTooltip: '最近開いた資料',
     watchPdf: '自動更新',
     stopWatch: '自動更新中',
     defaultDisplay: '既定ディスプレイ',
@@ -801,7 +817,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     laserColorRed: '赤',
     laserColorGreen: '緑',
     laserColorBlue: '青',
-    zoomBtn: 'スライド拡大・パン (Z)',
+    zoomBtn: '拡大・移動 (Z)',
     zoomResetBtn: 'リセット (0)',
     zoomInBtn: '拡大',
     zoomOutBtn: '縮小',
@@ -815,7 +831,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     qrShowOnAudience: '聴衆画面に表示',
     qrHideFromAudience: '聴衆画面から消す',
     qrActiveBadge: 'QR 投影中',
-    progressBarToggle: '聴衆画面にプログレスバーを表示',
+    progressBarToggle: '聴衆画面のプログレスバー',
+    colorblindToggle: '色覚対応モード',
+    colorblindToggleTooltip: '色覚多様性に配慮した配色とバーのパターン表示に切り替えます',
+    showSlidePacingBarToggle: 'スライド別ペースバーを表示',
+    showCurrentClockToggle: '現在時刻を表示',
     chimeLabel: 'チャイム',
     chimeToggleTooltip: '学会チャイムを切替（警告: 1鈴 / 終了: 2鈴 / +1分: 3鈴）',
     chimeVolumeLabel: 'チャイム音量',
@@ -831,19 +851,19 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     penWidthLabel: 'ペンの太さ (- / +)',
     inkColorsLabel: 'ペンの色（赤・青・黄・緑・白）',
     jumpInputTooltip: 'ページ番号で移動 (数字 + Enter)',
-    cropSelectTooltip: '画面分割モード切替',
+    cropSelectTooltip: 'ページ分割',
     monitorSelectTooltip: '聴衆用の投影先ディスプレイ',
     audienceStatusTooltip: '聴衆画面との接続状態',
     slideTargetTooltip: 'このスライドの目標時間 (秒)',
     undoBtn: '直前の手書きを取り消す',
     clearInkBtn: '手書きを消去 (C)',
     inkBtn: '手書きの表示切替 (H)',
-    guardBtn: '誤操作防止（終了・リロード防止）',
-    guardShortBtn: '誤操作防止',
+    guardBtn: '発表中の終了・再読み込みを防止',
+    guardShortBtn: '終了・再読み込みを防止',
     statsBtn: 'リハーサル時間分析 (R)',
     gridBtn: 'スライド一覧 (G)',
     gridAria: '一覧サムネイル (G)',
-    outlineBtn: '目次アウトライン (O)',
+    outlineBtn: '目次 (O)',
     helpBtn: 'ヘルプ・ショートカット (?)',
     uiGuideBtn: '操作ガイドを表示 (I)',
     uiGuideHeaderTitle: 'UI 操作ガイド (I)',
@@ -862,8 +882,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
     popupBlockedPrefix: 'ポップアップがブロックされました。次の URL を手動で開いてください:',
     copyUrl: 'URL をコピー',
-    splitDetectedMessage:
-      '横長分割 PDF（縦横比 2.4 超）を検出しました。左右分割 (Split L|R) を適用しますか？',
+    splitDetectedMessage: '左右 2 画面の横長 PDF を検出しました。左右分割に切り替えますか？',
     applySplitLR: '左右分割を適用',
     blackoutActive: '黒画面中 (B)',
     whiteoutActive: '白画面中 (W)',
@@ -899,9 +918,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     fontIncreaseTooltip: '文字サイズ拡大 (A+)',
     editNotesBtn: 'ノート編集 (E)',
     saveNotesBtn: '保存',
-    importNotesBtn: 'ノート取込',
+    importNotesBtn: 'ノート読み込み',
     importEmbeddedBtn: '埋込ノート取込',
-    exportNotesBtn: 'エクスポート',
+    exportNotesBtn: '書き出し',
     exportMdItem: 'Markdown (.md)',
     exportJsonItem: 'JSON (.json)',
     exportPdfpcItem: 'pdfpc (.pdfpc)',
@@ -910,7 +929,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     quickImportHintBtn: 'ノートを取り込む...',
     quickEditHintBtn: 'ノートを書く (E)',
 
-    notesImportTitle: '発表者ノートのインポート',
+    notesImportTitle: '発表者ノートを読み込む',
     notesImportSubtitle: '原稿ファイルを取り込むか、PDF 内の埋め込みノートを抽出します。',
     notesDropzoneTitle: 'ノートファイルをここへドロップ (.md, .markdown, .json, .pdfpc)',
     notesDropzoneHint: 'PDF とノートファイルを同時に画面へドロップしてまとめて読み込むこともできます。',
@@ -933,7 +952,7 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     copiedTemplateBtn: 'コピー済',
     downloadTemplateBtn: '.md テンプレートを保存',
 
-    helpModalTitle: 'ヘルプ ＆ ショートカット',
+    helpModalTitle: 'ヘルプ・ショートカット',
     helpTabQuickStart: '使い方',
     helpTabShortcuts: 'ショートカット',
     helpTabFormats: 'ノート書式',
@@ -941,13 +960,13 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
 
 
     gridOverviewTitle: 'スライド一覧 (G)',
-    outlineTitle: '目次アウトライン (O)',
+    outlineTitle: '目次 (O)',
     noOutlineAvailable: 'この PDF には見出しアウトラインがありません。',
     untitledSection: '無題のセクション',
 
     rehearsalTitle: 'リハーサル時間分析',
     presentationFallback: 'プレゼンテーション',
-    totalDeltaPrefix: '合計差分:',
+    totalDeltaPrefix: '目標との差:',
     totalActual: '実測合計',
     totalTarget: '目標合計',
     noTargetsSet: '目標未設定',
@@ -959,8 +978,8 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     applyActualAsTargets: '実測値を目標時間へ反映',
     exportReportMd: 'レポート保存 (.md)',
     exportReportCsv: 'レポート保存 (.csv)',
-    rehearsalGroupLogical: '論理スライド合算',
-    rehearsalGroupPhysical: '物理ページ別',
+    rehearsalGroupLogical: 'スライド単位で合算',
+    rehearsalGroupPhysical: 'ページごとに表示',
     pacingOnTrack: '順調',
     pacingAhead: '余裕',
     pacingWarning: '残りわずか',
@@ -1001,6 +1020,9 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     typstBinaryAppliedBtn: '適用済',
     typstBinaryCheckingBtn: '確認中...',
     typstBinaryClearBtn: 'クリア',
+    typstBinaryReauthGuide:
+      'セキュリティ保護のため、再起動後は「参照」から typst を選び直すか、「自動検出に戻す」を押してください。',
+    typstBinaryUseAutoBtn: '自動検出に戻す',
     typstDialogOpeningBtn: '開いています...',
     typstCliCheckedBadge: '確認済',
     typstInstallCopyBtn: 'コピー',
@@ -1032,27 +1054,27 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
       'プロジェクトルート外のファイル参照がブロックされました。以下の親ディレクトリを --root に設定して再コンパイルできます:',
     typstRootSuggestionApplyBtn: '適用して再コンパイル',
     logicalShareLabel: 'サブスライド間でノート共有',
-    logicalInheritedFrom: '継承元: p.',
+    logicalInheritedFrom: '共有元: p.',
     overwriteNotesMdItem: '元の .md へ直接上書き',
     msgOverwriteMdSuccess: '元の Markdown ノートを上書き保存しました:',
     msgExportNotesSuccess: 'ノートを書き出しました:',
     msgExportNotesFailed: 'エラー: ノートの書き出しに失敗しました',
     msgOverwriteMarpProtected:
       'Marp/Slidev 原稿の本文破壊を防ぐため、元の .md への直接上書きはブロックされました。別ファイルとして書き出してください。',
-    closeGuardModalTitle: '誤操作防止が有効です',
+    closeGuardModalTitle: '終了・再読み込み防止が有効です',
     closeGuardModalDesc:
-      '発表中の誤終了・リロードを防止中です。アプリを終了しますか？',
+      '発表中に誤って終了しないよう保護しています。このままアプリを終了しますか？',
     closeGuardKeepPresenting: '発表を続ける',
-    closeGuardForceExit: '誤操作防止を解除して終了',
+    closeGuardForceExit: '保護を解除して終了',
     formatBulletTypstSingle:
       '単一 .typ 原稿（デスクトップ版）: typst/package/lib.typ（#speaker-note / #presenter-config）または Polylux / Touying の <pdfpc> に対応します。',
     paneSplitHandleAria: 'スライドとノート領域の幅を調整',
     paneSplitHandleTitle: 'ドラッグで幅を調整（ダブルクリックで初期比率にリセット）',
     readingTimeBtnTooltip: '原稿文字数から目標時間を自動見積もり',
-    readingTimeBtnLabel: '自動見積もり',
+    readingTimeBtnLabel: '時間見積もり',
     readingTimeEstimatePrefix: '目安',
     readingTimeDeckTotalLabel: '全スライド合計',
-    readingTimeUnitSlides: '件',
+    readingTimeUnitSlides: '枚',
     readingTimeEmptyCount: '原稿なし',
     readingTimePopoverAria: '目標時間の自動見積もり',
     readingTimeTitle: '目標時間の自動見積もり',
@@ -1085,14 +1107,14 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     masterMenuAria: '入力・表示メニュー',
     openFileMenuBtn: '開く',
     openFileTooltip: 'スライドを開く (.pdf / .typ)',
-    onAirLabel: 'ON AIR',
-    liveBadgeLabel: 'LIVE',
-    cropModeLabel: '分割クロップ',
+    onAirLabel: '投影中',
+    liveBadgeLabel: '自動更新中',
+    cropModeLabel: 'ページ分割',
 
-    tallyOffline: 'OFFLINE',
-    tallyFrozen: 'FROZEN',
-    tallyBlackout: 'BLACKOUT',
-    tallyWhiteout: 'WHITEOUT',
+    tallyOffline: '未接続',
+    tallyFrozen: '画面固定',
+    tallyBlackout: '黒画面',
+    tallyWhiteout: '白画面',
     timerSettingsTitle: 'タイマー・チャイム設定',
     timerSettingsAria: 'タイマー・チャイム設定を開く',
     timerPrimarySwapTitle: 'クリックで残り時間 / 経過時間を切替',
@@ -1132,9 +1154,11 @@ export const TRANSLATIONS: Record<Locale, TranslationDict> = {
     updaterBlockAudienceConnected: '聴衆画面が接続中',
     updaterBlockFullscreen: 'フルスクリーン中',
     pacingWarningLineTooltip: '残り {min} 分の警告ライン',
-    pacingBarTooltip: '発表時間の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    pacingBarTooltip: '発表全体の進捗バー（黄色線＝残り {min} 分の警告ライン）',
+    slidePacingBarLabel: '現在のスライドの目標進捗',
+    slidePacingBarTooltip: '現在のスライドの進捗バー（残り {sec} 秒で警告）',
     ariaPresenterControls: '発表者コントロール',
-    ariaCropMode: '分割クロップモード',
+    ariaCropMode: 'ページ分割',
     ariaJumpToSlide: 'スライド番号へ移動',
     ariaTargetDisplay: '投影先ディスプレイ',
     ariaDropPdfHere: 'PDF ファイルをここへドロップ',

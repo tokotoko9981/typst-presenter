@@ -199,6 +199,15 @@ export function sanitizePresenterPrefs(raw: unknown): PresenterPrefs {
   if (obj.theme === 'dark' || obj.theme === 'light') {
     sanitized.theme = obj.theme;
   }
+  if (typeof obj.colorblindSafe === 'boolean') {
+    sanitized.colorblindSafe = obj.colorblindSafe;
+  }
+  if (typeof obj.showSlidePacingBar === 'boolean') {
+    sanitized.showSlidePacingBar = obj.showSlidePacingBar;
+  }
+  if (typeof obj.showCurrentClock === 'boolean') {
+    sanitized.showCurrentClock = obj.showCurrentClock;
+  }
 
   return sanitized;
 }

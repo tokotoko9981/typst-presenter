@@ -52,6 +52,8 @@ export function useTimerAndRehearsal({
     String(DEFAULT_PREFS.lastMinutesWarning),
   );
   const [autoStartTimerOnFirstNav, setAutoStartTimerOnFirstNav] = useState<boolean>(false);
+  const [showSlidePacingBar, setShowSlidePacingBar] = useState<boolean>(true);
+  const [showCurrentClock, setShowCurrentClock] = useState<boolean>(true);
   // Updated only on discrete timer events (start/pause/reset/navigate/refreshNowTick)
   // rather than a 200ms root interval, eliminating PresenterConsole re-renders while running.
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -87,6 +89,8 @@ export function useTimerAndRehearsal({
     setLastMinutesWarning(prefs.lastMinutesWarning);
     setLastMinutesInputText(String(prefs.lastMinutesWarning));
     setAutoStartTimerOnFirstNav(Boolean(prefs.autoStartTimerOnFirstNav));
+    setShowSlidePacingBar(prefs.showSlidePacingBar ?? true);
+    setShowCurrentClock(prefs.showCurrentClock ?? true);
     const nextChime = Boolean(prefs.chimeEnabled);
     chimeEnabledRef.current = nextChime;
     setChimeEnabled(nextChime);
@@ -104,6 +108,16 @@ export function useTimerAndRehearsal({
   const handleChangeAutoStart = useCallback((checked: boolean) => {
     setAutoStartTimerOnFirstNav(checked);
     void storageService.savePrefs({ autoStartTimerOnFirstNav: checked });
+  }, []);
+
+  const handleChangeShowSlidePacingBar = useCallback((checked: boolean) => {
+    setShowSlidePacingBar(checked);
+    void storageService.savePrefs({ showSlidePacingBar: checked });
+  }, []);
+
+  const handleChangeShowCurrentClock = useCallback((checked: boolean) => {
+    setShowCurrentClock(checked);
+    void storageService.savePrefs({ showCurrentClock: checked });
   }, []);
 
   const handleToggleChime = useCallback(() => {
@@ -288,6 +302,8 @@ export function useTimerAndRehearsal({
     lastMinutesInputText,
     setLastMinutesInputText,
     autoStartTimerOnFirstNav,
+    showSlidePacingBar,
+    showCurrentClock,
     nowTick,
     primaryTimerView,
     chimeEnabled,
@@ -303,6 +319,8 @@ export function useTimerAndRehearsal({
     refreshNowTick,
     togglePrimaryTimerView,
     handleChangeAutoStart,
+    handleChangeShowSlidePacingBar,
+    handleChangeShowCurrentClock,
     handleToggleChime,
     handleChangeChimeVolume,
     startTimer,

@@ -58,7 +58,7 @@ export function SlideGridModal({
   });
   const [scrollTop, setScrollTop] = useState<number>(0);
 
-  useDialogFocusTrap(gridDialogRef, true);
+  useDialogFocusTrap(gridDialogRef, true, { initialFocus: 'container' });
 
   // Measure scroll container via ResizeObserver (with window resize fallback)
   useLayoutEffect(() => {
@@ -302,18 +302,18 @@ export function SlideGridModal({
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Slide grid overview"
+      aria-label={t.gridOverviewTitle}
       data-testid="slide-grid-dialog"
       className="fixed inset-0 z-40 flex flex-col bg-[var(--tp-bg-canvas)] p-6 text-[var(--tp-text-primary)]"
     >
-      <div className="mb-4 flex items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
-        <h2 className="text-sm font-semibold tracking-tight text-[var(--tp-text-primary)]">
+      <div className="mb-4 flex shrink-0 items-center justify-between border-b border-[var(--tp-border-hairline)] pb-3">
+        <h2 className="text-sm font-semibold text-[var(--tp-text-primary)]">
           {t.gridOverviewTitle}
         </h2>
         <button
           type="button"
           onClick={onCloseModal}
-          className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-3 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
+          className="rounded-[2px] border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-elevated)] px-2.5 py-1 text-xs text-[var(--tp-text-primary)] hover:border-[var(--tp-border-strong)] hover:bg-[var(--tp-bg-hover)]"
         >
           {t.closeEsc}
         </button>

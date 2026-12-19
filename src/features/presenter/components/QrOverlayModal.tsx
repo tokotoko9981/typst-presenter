@@ -28,7 +28,7 @@ export function QrOverlayModal({
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  useDialogFocusTrap(dialogRef, true);
+  useDialogFocusTrap(dialogRef, true, { initialFocus: 'container' });
 
   useEscapeLayer(ESCAPE_LAYER_PRIORITY.MODAL, true, onClose);
 
@@ -99,7 +99,7 @@ export function QrOverlayModal({
             />
           </label>
 
-          <div className="flex flex-col items-center justify-center border border-[var(--tp-border-hairline)] bg-[var(--tp-bg-canvas)] p-4">
+          <div className="flex flex-col items-center justify-center rounded-[2px] bg-[var(--tp-bg-canvas)] p-4">
             {validUrl ? (
               <div
                 data-testid="qr-preview-svg"
@@ -123,7 +123,7 @@ export function QrOverlayModal({
             onClick={onToggleAudience}
             className={`rounded-[2px] border px-3.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               visibleOnAudience
-                ? 'border-emerald-500/70 bg-emerald-500/15 text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-400'
+                ? 'border-[var(--tp-info-border)] bg-[var(--tp-bg-elevated)] text-[var(--tp-info)] hover:bg-[var(--tp-bg-hover)]'
                 : 'border-[var(--tp-border-strong)] bg-[var(--tp-bg-elevated)] text-[var(--tp-text-primary)] hover:bg-[var(--tp-bg-hover)]'
             }`}
           >

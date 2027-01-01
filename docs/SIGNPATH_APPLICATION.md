@@ -11,7 +11,7 @@
 | 公開 OSS リポジトリ | 充足 | <https://github.com/tokotoko9981/typst-presenter> |
 | OSI 承認ライセンス | 充足 | [`LICENSE`](../LICENSE)（MIT License） |
 | 非商用・無償配布 | 充足 | GitHub Pages / GitHub Releases で無償公開 |
-| 正式リリース・CI ビルド実績 | 充足 | `v0.6.1`〜`v0.7.2` を [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) で自動ビルド・配布済み（最新公開 `v0.7.2` 17 アセット）。`v1.0.0`（`4765eee`）は CI `53150555452`（4/4 PASS）・Pages `53150555642`（2/2 PASS）通過済み、SignPath 承認・署名組込み完了まで Draft 保留中 |
+| 正式リリース・CI ビルド実績 | 充足 | `v0.6.1`〜`v0.7.2` を [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) で自動ビルド・配布済み（最新公開 `v0.7.2` 17 アセット）。`v1.0.0`（`4765eee`）は CI `53150555452`（4/4 PASS）・Pages `53150555642`（2/2 PASS）・`Release Desktop App` `53151327437`（17/17 アセット生成）通過済みで先行公開準備中（公開後に利用実績・外部言及を積んで SignPath へ申請し、`v1.0.1` 以降で Authenticode 署名を導入予定） |
 | セキュリティ報告窓口 | 充足 | [`SECURITY.md`](../SECURITY.md) |
 | 行動規範（Code of Conduct） | 充足 | [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) |
 | コード署名ポリシーの明示 | 充足 | [`README.md`](../README.md#code-signing-policy)（`## Code signing policy`） |

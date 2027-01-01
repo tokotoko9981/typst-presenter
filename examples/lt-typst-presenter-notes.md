@@ -27,7 +27,7 @@ qrLabel: Typst Presenter Repository
 
 <!-- slide: 3 -->
 <!-- target: 35 -->
-### 解決策：PDF と原稿のローカル統合（0:50 - 1:25）
+### 解決策：PDF と Markdown 原稿の疎結合（0:50 - 1:25）
 
 - そこで本アプリでは、投影するスライドを PDF、手元で読む原稿を Markdown・pdfpc・単一 `.typ` 埋め込みとして統合しました。
 - Typst に加え Marp・Slidev・Beamer・PowerPoint などの PDF をそのまま読み込め、Plain・Polylux・Touying のスターター 3 種も同梱しています。

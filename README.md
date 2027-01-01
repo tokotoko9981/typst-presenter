@@ -146,7 +146,11 @@ npm run tauri:build
 
 - **Current status**: Desktop installers published on GitHub Releases are currently unsigned; we are preparing an application to the [SignPath Foundation](https://signpath.org/) free open-source code signing program for Windows installers. See [`docs/SIGNPATH_APPLICATION.md`](./docs/SIGNPATH_APPLICATION.md) for the checklist and planned signing workflow.
 - **Privacy & local-first policy**: Slides, speaker notes, timer state, and annotations are processed strictly locally; no telemetry, usage analytics, personal data, or presentation content is ever transmitted to external servers. On startup (and when manually triggered by the user), the desktop app only fetches `latest.json` from GitHub Releases to check for available updates; downloading, installing, and restarting for an update only occur after explicit user approval. The Web/PWA build and offline environments perform no update network requests, and no other network connections are made unless explicitly requested by the user (for example, opening an external link inside a PDF).
-- **Security & team roles**: All official release binaries are built cleanly from public source via GitHub Actions (`.github/workflows/release-desktop.yml`) and maintained by `@tokotoko9981`. Vulnerability reporting guidelines are documented in [`SECURITY.md`](./SECURITY.md) and community standards in [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
+- **Team roles (SignPath policy)**:
+  - **Authors / Committers**: `@tokotoko9981`
+  - **Reviewers**: `@tokotoko9981`
+  - **Approvers**: `@tokotoko9981` (single-maintainer OSS project; planned signing requests are restricted to clean GitHub Actions builds triggered from `v*` tags via [`.github/workflows/release-desktop.yml`](./.github/workflows/release-desktop.yml) and require manual approval in SignPath before signing)
+- **Security & build provenance**: All official release binaries are built cleanly from public source via GitHub Actions (`.github/workflows/release-desktop.yml`). Vulnerability reporting guidelines are documented in [`SECURITY.md`](./SECURITY.md) and community standards in [`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md).
 
 ---
 

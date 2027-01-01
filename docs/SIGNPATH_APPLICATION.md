@@ -11,7 +11,7 @@
 | 公開 OSS リポジトリ | 充足 | <https://github.com/tokotoko9981/typst-presenter> |
 | OSI 承認ライセンス | 充足 | [`LICENSE`](../LICENSE)（MIT License） |
 | 非商用・無償配布 | 充足 | GitHub Pages / GitHub Releases で無償公開 |
-| 正式リリース・CI ビルド実績 | 充足 | `v0.6.1`〜`v0.6.3` を [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) で自動ビルド・配布 |
+| 正式リリース・CI ビルド実績 | 充足 | `v0.6.1`〜`v0.7.2` を [`.github/workflows/release-desktop.yml`](../.github/workflows/release-desktop.yml) で自動ビルド・配布済み（最新公開 `v0.7.2` 17 アセット）。`v1.0.0`（`4765eee`）は CI `53150555452`（4/4 PASS）・Pages `53150555642`（2/2 PASS）通過済み、SignPath 承認・署名組込み完了まで Draft 保留中 |
 | セキュリティ報告窓口 | 充足 | [`SECURITY.md`](../SECURITY.md) |
 | 行動規範（Code of Conduct） | 充足 | [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) |
 | コード署名ポリシーの明示 | 充足 | [`README.md`](../README.md#code-signing-policy)（`## Code signing policy`） |
@@ -32,7 +32,7 @@ SignPath Foundation の OSS プログラムでは、以下のロールとビル�
 
 ## 3. 申請フォーム下書き（英語・提出用）
 
-SignPath Foundation 申請フォーム（<https://signpath.org/about/>）へ入力する際の下書きです。提出前に連絡先メールアドレスと最新リリースバージョンを確認してください。
+SignPath Foundation OSS プログラム（要件: <https://signpath.org/terms> / 概要: <https://signpath.org/about/>・<https://signpath.io/solutions/open-source-community>）へ申請する際の下書きです。提出前に連絡先メールアドレスと最新リリースバージョン（現行公開 `v0.7.2` / 公開準備中 `v1.0.0`）を確認してください。
 
 - **Project Name**: `Typst Presenter`
 - **Project Website / Repository**: `https://github.com/tokotoko9981/typst-presenter`
@@ -61,7 +61,7 @@ Windows Authenticode 署名は `.exe` / `.msi` ファイルのバイナリ内容
 1. **`windows-latest` で未署名インストーラーをビルド**:
    - `tauri build` を実行し、`src-tauri/target/release/bundle/nsis/*.exe` および `msi/*.msi` を生成する。
 2. **SignPath へ署名リクエストを送信し、署名済みバイナリを取得**:
-   - `signpath/github-action-submit-signing-request` 等を用いて未署名インストーラーを提出し、承認完了後に Authenticode 署名済みの `.exe` / `.msi` を取得する。
+   - GitHub Actions 監査ログ評価用に [SignPath GitHub App](https://github.com/apps/signpath) を対象リポジトリへ導入したうえで、`signpath/github-action-submit-signing-request` 等を用いて未署名インストーラーを提出し、承認完了後に Authenticode 署名済みの `.exe` / `.msi` を取得する。
 3. **署名済みバイナリに対して Tauri Updater 署名（`.sig` / `latest.json`）を生成**:
    - Authenticode 署名済みの `.exe` / `.msi` を入力として `tauri signer sign` を実行し、対応する `.sig` と `latest.json` の Windows エントリを生成する。
 4. **GitHub Release へアップロード**:
